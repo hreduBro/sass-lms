@@ -9,6 +9,117 @@ export type AuthorKind = 'authorOnly' | 'instructor' | 'both';
 export type CourseStatus = 'draft' | 'published' | 'inactive';
 export type VersionState = 'draft' | 'published-current' | 'published-superseded';
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+export type SectionProgressionMode = 'sequential' | 'free' | '';
+export type CourseAccessType = 'open_to_all' | 'closed_batch' | '';
+
+export interface CourseGradingPolicy {
+  sectionProgression: SectionProgressionMode;
+}
+
+export interface CoursePassingRule {
+  completeAllContent: boolean;
+  passAssessment: boolean;
+  combinator: 'AND';
+}
+
+export interface CourseBatchMember {
+  userId: string;
+  name: string;
+  email: string;
+  bracPin?: string;
+  avatar?: string;
+  source: 'manual_tag' | 'bulk_upload';
+}
+
+export interface CourseBatch {
+  id: string;
+  name: string;
+  members: CourseBatchMember[];
+  createdAt: string;
+}
+
+export interface CourseUserTagging {
+  accessType: CourseAccessType;
+  taggedUserIds: string[];
+  batchIds: string[];
+}
+
+export interface CourseAuthorEntry {
+  rowId: string;
+  personId: string;
+  name: string;
+  email: string;
+  avatar: string;
+  specialization?: string;
+}
+
+/**
+ * C-04: Formats total minutes consistently across cards, tables, and trainee views.
+ * Examples: 150 -> "2h 30m", 45 -> "45m", 180 -> "3h", 0 -> "0m".
+ */
+export function formatCourseDuration(totalMinutes: number | null | undefined): string {
+  const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  if (safe === 0) return '0m';
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return `${hours}h`;
+  return `${hours}h ${mins}m`;
+}
+
+/**
+ * Parses DD/MM/YYYY (or YYYY-MM-DD fallback) into a local midnight Date.
+ */
+export function parseCourseDate(dateStr?: string | null): Date | null {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const trimmed = dateStr.trim();
+  const dmy = trimmed.split('/');
+  if (dmy.length === 3) {
+    const d = parseInt(dmy[0], 10);
+    const m = parseInt(dmy[1], 10) - 1;
+    const y = parseInt(dmy[2], 10);
+    if (!isNaN(d) && !isNaN(m) && !isNaN(y) && y >= 1900 && y <= 2100) {
+      const dt = new Date(y, m, d);
+      if (dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d) {
+        return dt;
+      }
+    }
+  }
+  const iso = trimmed.split('-');
+  if (iso.length === 3) {
+    const y = parseInt(iso[0], 10);
+    const m = parseInt(iso[1], 10) - 1;
+    const d = parseInt(iso[2], 10);
+    if (!isNaN(d) && !isNaN(m) && !isNaN(y)) {
+      const dt = new Date(y, m, d);
+      if (dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d) {
+        return dt;
+      }
+    }
+  }
+  return null;
+}
+
+export function isCourseDateInPast(dateStr?: string | null): boolean {
+  const dt = parseCourseDate(dateStr);
+  if (!dt) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return dt.getTime() < today;
+}
+
+export function isCourseDateInFuture(dateStr?: string | null): boolean {
+  const dt = parseCourseDate(dateStr);
+  if (!dt) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return dt.getTime() > today;
+}
+
+export function isCourseScheduled(course: CourseEntity): boolean {
+  return course.status === 'published' && isCourseDateInFuture(course.publishFrom);
+}
+
 
 export interface InstructorRef {
   id: string;
@@ -104,6 +215,41 @@ export interface CourseReviewsConfig {
   allowComments?: boolean;
 }
 
+export interface CourseAuthorVersionRecord {
+  id: string;
+  versionLabel: string; // e.g. "v1.0", "v1.1", "v2.0"
+  versionNumber: number;
+  authorId: string;
+  authorName: string;
+  authorEmail: string;
+  authorAvatar?: string;
+  authorRole: 'Primary Course Author' | 'Curriculum Architect' | 'Co-Author' | 'Instructional Designer' | 'Assessment Specialist';
+  timestamp: string; // e.g. "15/01/2026 10:00"
+  changeSummary: string; // e.g. "Initial curriculum drafting and lesson videos published."
+  affectedUnitsCount: number;
+  authoredUnits?: { contentId: string; title: string; family: 'learning' | 'assessment'; subtype?: string }[];
+}
+
+export interface CourseInstructorDeliveryRecord {
+  id: string;
+  layerNodeId?: string;
+  layerTitle: string; // e.g. "Chapter 1: Foundational Principles & Scope"
+  layerDepth?: number; // 1, 2, or 3
+  instructorId: string;
+  instructorName: string;
+  instructorEmail: string;
+  instructorAvatar?: string;
+  instructorTitle?: string;
+  cohortOrTerm: string; // e.g. "Cohort 2026-Q1", "Spring 2026 Session", "Active Term"
+  assignedDate: string;
+  releasedDate?: string;
+  assignedBy?: string;
+  status: 'Active' | 'Completed' | 'Reassigned' | 'Historical';
+  learnerCount: number;
+  averageRating?: number;
+  notes?: string;
+}
+
 export interface CourseVersionInfo {
   versionNumber: number;
   label: string; // e.g. "v1.0", "v2.0"
@@ -128,13 +274,15 @@ export interface CourseVersionSnapshot {
 
 export interface CourseValidationResult {
   hasMinStructure: boolean;            // Rule Engine #1: >=1 layer + >=1 content item
-  instructorExclusivityOk: boolean;    // Rule Engine #2: higher layer tag blocks lower layer tags
-  highestTaggedLayer: number | null;   // null if none, 1, 2, or 3
-  manualGradingCovered: boolean;       // Rule Engine #3: all manual assessments have instructor above them
+  instructorExclusivityOk: boolean;    // Legacy compatibility flag (always true under course-level tagging)
+  highestTaggedLayer: number | null;   // Legacy compatibility
+  manualGradingCovered: boolean;       // C-10: manually-graded assessment requires >=1 course-level instructor
   uncoveredManualAssessments: { contentId: string; title: string; nodeTitle: string }[];
-  missingMandatoryFields: string[];    // Title, Owner, etc.
+  missingMandatoryFields: string[];    // Missing blocking fields
+  blockingErrors: string[];            // §6 Blocking errors preventing publish
+  advisoryWarnings: string[];          // §6 Non-blocking advisory warnings
   publishable: boolean;
-  warnings: string[];
+  warnings: string[];                  // Combined blocking reasons for legacy consumers
 }
 
 export interface CoursePermissions {
@@ -174,16 +322,56 @@ export interface CourseEntity {
   structure: CourseStructureNode[]; // Tree with nodes and leaf content
   
   reviewsConfig: CourseReviewsConfig;
-  
-  // Competency & Credential Tagging (Step 4)
+
+  // Step 3: Grading Policy, Course Passing Rule & Course-Level Instructors (C-09, C-10, C-11)
+  gradingPolicy?: CourseGradingPolicy;
+  passingRule?: CoursePassingRule;
+  courseInstructors?: InstructorRef[];
+
+  // Step 4: Course-Level Authors, User Tagging, Batches & Publish Dates (C-12, C-13, C-14, C-15)
+  courseAuthors?: CourseAuthorEntry[];
+  userTagging?: CourseUserTagging;
+  courseBatches?: CourseBatch[];
+  publishFrom?: string;  // DD/MM/YYYY (required before publish)
+  publishUntil?: string; // DD/MM/YYYY (optional — open-ended if blank)
+
+  // Competency, Credential & Physical Delivery Tagging (Step 4)
   skills?: string[];
   badgeTemplateId?: string;
   badgeTemplateName?: string;
   certificateTemplateId?: string;
   certificateTemplateName?: string;
+  deliveryMode?: 'online' | 'in_person' | 'blended' | 'hybrid';
+  venueId?: string;
+  venueName?: string;
+  venueCategory?: 'brac_internal' | 'external';
+  venueCity?: string;
+  roomId?: string;
+  roomName?: string;
+  
+  // Embedded Offline Training & Classroom Session Specs (Single Form within Course/Class)
+  offlineSession?: {
+    enabled: boolean;
+    sessionTitle?: string;
+    sessionCode?: string;
+    startDate?: string;
+    endDate?: string;
+    startTime?: string;
+    endTime?: string;
+    totalHours?: number;
+    instructorId?: string;
+    instructorName?: string;
+    maxSeats?: number;
+    minAttendancePercent?: number;
+    evaluationMode?: 'auto' | 'trainer_rubric' | 'observation' | 'graded_exam';
+    materialsProvided?: string[];
+    specialInstructions?: string;
+  };
   
   version: CourseVersionInfo;
   versionHistory: CourseVersionSnapshot[];
+  authorHistory?: CourseAuthorVersionRecord[];
+  instructorHistory?: CourseInstructorDeliveryRecord[];
   
   status: CourseStatus; // draft | published | inactive
   
@@ -366,83 +554,84 @@ export const MOCK_CREATORS_REPO: CreatorRef[] = [
 // =========================================================================
 
 /**
- * Validates a Course Entity according to the 4 hard rule engines:
- * 1. Min Structure (>=1 layer + >=1 content item)
- * 2. Instructor Exclusivity (tagging at higher layer blocks lower layers)
- * 3. Mandatory Instructor for Manual Grading (blocks publish if manual grading lacks instructor above it)
- * 4. Mandatory Metadata fields
+ * Validates a Course Entity according to §6 of the Course Module Change Specification:
+ * Blocking before publish:
+ * - Course title empty
+ * - Course description empty, or over 500 characters (C-06)
+ * - No content in the course (>=1 layer + >=1 content item)
+ * - Section progression not selected (C-09)
+ * - Course passing rule not selected (C-11)
+ * - Passing rule includes "Pass the assessment" with no assessment in the course (C-11)
+ * - Access type not selected (C-12, C-17)
+ * - Access type is Closed batch with no users or batches selected (C-12)
+ * - Publish from date missing (C-14)
+ * - Manually-graded assessment with no instructor tagged on the course (C-10)
+ *
+ * Non-blocking warnings:
+ * - No image uploaded (placeholder will be used)
+ * - No skills mapped
+ * - Publish from date is in the past
  */
 export function validateCourseEntity(course: CourseEntity): CourseValidationResult {
   const missingMandatoryFields: string[] = [];
-  const warnings: string[] = [];
+  const blockingErrors: string[] = [];
+  const advisoryWarnings: string[] = [];
 
+  // 1. Course Title
   if (!course.title?.trim()) {
     missingMandatoryFields.push('Course Title');
+    blockingErrors.push('Course title is required.');
   }
-  if (!course.ownerId?.trim()) {
-    missingMandatoryFields.push('Course Owner');
+
+  // 2. C-06: Course Description mandatory & max 500 chars
+  const trimmedDesc = course.description?.trim() || '';
+  if (!trimmedDesc) {
+    missingMandatoryFields.push('Course Description');
+    blockingErrors.push('Course description is required (max 500 characters).');
+  } else if (trimmedDesc.length > 500) {
+    blockingErrors.push(`Course description exceeds 500 characters (${trimmedDesc.length} / 500).`);
   }
+
+  // Category
   if (!course.category?.trim()) {
     missingMandatoryFields.push('Category');
+    blockingErrors.push('Course category is required.');
   }
 
-  // Count structure nodes and leaf content items
+  // 3. Structure, assessments, and manual-graded inspection
   let totalLayerNodes = 0;
   let totalContentItems = 0;
-  const taggedLayers = new Set<number>();
+  let totalAssessments = 0;
+  const legacyTaggedInstructors: InstructorRef[] = [];
+  const manualAssessments: { contentId: string; title: string; nodeTitle: string }[] = [];
 
-  interface NodeInspection {
-    node: CourseStructureNode;
-    parentInstructorTags: InstructorRef[];
-  }
-
-  const uncoveredManualAssessments: { contentId: string; title: string; nodeTitle: string }[] = [];
-
-  function inspectNodes(
-    nodes: CourseStructureNode[], 
-    currentLayer: number, 
-    inheritedInstructorTags: InstructorRef[]
-  ) {
+  function inspectNodes(nodes: CourseStructureNode[]) {
     for (const node of nodes) {
       totalLayerNodes++;
-      
-      const nodeInstructors = (node.instructorTags || []).filter(i => i.id && i.id !== '__none__');
-      if (nodeInstructors.length > 0) {
-        taggedLayers.add(node.layer);
-      }
+      const nodeInsts = (node.instructorTags || []).filter(i => i.id && i.id !== '__none__');
+      legacyTaggedInstructors.push(...nodeInsts);
 
-      const effectiveInstructors = nodeInstructors.length > 0 
-        ? nodeInstructors 
-        : inheritedInstructorTags.filter(i => i.id && i.id !== '__none__');
-
-      // Inspect child nodes
       if (node.children && node.children.length > 0) {
-        inspectNodes(node.children, currentLayer + 1, effectiveInstructors);
+        inspectNodes(node.children);
       }
 
-      // Inspect leaf content
       if (node.content && node.content.length > 0) {
         for (const item of node.content) {
           totalContentItems++;
-          
-          // Check Rule Engine #3: Manual Grading mandatory instructor
           if (item.family === 'assessment') {
-            const isManualGraded = item.assessment?.gradingMode === 'manual' || 
-                                   item.assessment?.subtype === 'assignment' || 
-                                   item.assessment?.subtype === 'questionnaire' ||
-                                   !item.assessment?.gradingMode;
+            totalAssessments++;
+            const isManualGraded =
+              item.assessment?.gradingMode === 'manual' ||
+              item.assessment?.subtype === 'assignment' ||
+              item.assessment?.subtype === 'questionnaire' ||
+              !item.assessment?.gradingMode;
 
             if (isManualGraded) {
-              const itemInstructors = (item.instructorTags || []).filter(i => i.id && i.id !== '__none__');
-              const hasDirectInstructor = itemInstructors.length > 0;
-
-              if (effectiveInstructors.length === 0 && !hasDirectInstructor) {
-                uncoveredManualAssessments.push({
-                  contentId: item.contentId,
-                  title: item.title,
-                  nodeTitle: node.title
-                });
-              }
+              manualAssessments.push({
+                contentId: item.contentId,
+                title: item.title,
+                nodeTitle: node.title
+              });
             }
           }
         }
@@ -451,46 +640,99 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
   }
 
   if (course.structure && course.structure.length > 0) {
-    inspectNodes(course.structure, 1, []);
+    inspectNodes(course.structure);
   }
 
-  // Rule Engine #1: Min structure
   const hasMinStructure = totalLayerNodes >= 1 && totalContentItems >= 1;
   if (!hasMinStructure) {
-    warnings.push('A course needs at least one layer and at least one content item.');
+    blockingErrors.push('A course requires at least one section and at least one content item.');
   }
 
-  // Rule Engine #2: Topic and Lesson-Wise Instructor Coverage
-  // Instructors can be assigned flexibly per topic and per lesson/content item.
-  const taggedLayerArray = Array.from(taggedLayers).sort((a, b) => a - b);
-  let instructorExclusivityOk = true;
-  let highestTaggedLayer: number | null = null;
-
-  if (taggedLayerArray.length > 0) {
-    highestTaggedLayer = taggedLayerArray[0];
+  // 4. C-09: Section progression required
+  const progression = course.gradingPolicy?.sectionProgression;
+  if (progression !== 'sequential' && progression !== 'free') {
+    missingMandatoryFields.push('Section Progression');
+    blockingErrors.push('Select a Section Progression rule in Step 3 Grading Policy.');
   }
 
-  // Rule Engine #3: Mandatory Instructor for Manual Grading
+  // 5. C-11: Course passing rule required & assessment consistency
+  const rule = course.passingRule;
+  const hasAnyRule = !!(rule && (rule.completeAllContent || rule.passAssessment));
+  if (!hasAnyRule) {
+    missingMandatoryFields.push('Course Passing Rule');
+    blockingErrors.push('Select at least one Course Passing Rule in Step 3 Grading Policy.');
+  } else if (rule?.passAssessment && totalAssessments === 0) {
+    blockingErrors.push('Passing rule includes "Pass the assessment", but the course contains no assessment.');
+  }
+
+  // 6. C-10: Course-level instructor required if any manually-graded assessment exists
+  const courseLevelInstructors =
+    course.courseInstructors !== undefined
+      ? course.courseInstructors.filter(i => i.id && i.id !== '__none__')
+      : legacyTaggedInstructors;
+
+  const uncoveredManualAssessments =
+    manualAssessments.length > 0 && courseLevelInstructors.length === 0 ? manualAssessments : [];
   const manualGradingCovered = uncoveredManualAssessments.length === 0;
   if (!manualGradingCovered) {
-    warnings.push(`Publishing is blocked: ${uncoveredManualAssessments.length} manual-graded assessment(s) have no responsible instructor tagged above them.`);
+    blockingErrors.push(
+      `Publishing is blocked: ${uncoveredManualAssessments.length} manually-graded assessment(s) require at least one instructor tagged on the course (Step 3).`
+    );
   }
 
-  const publishable = 
-    missingMandatoryFields.length === 0 && 
-    hasMinStructure && 
-    instructorExclusivityOk && 
-    manualGradingCovered;
+  // 7. C-12 & C-17: User tagging / Access type required
+  const accessType = course.userTagging?.accessType;
+  if (accessType !== 'open_to_all' && accessType !== 'closed_batch') {
+    missingMandatoryFields.push('Access Type (User Tagging)');
+    blockingErrors.push('Select an Access Type (Open to all or Closed batch) in Step 4 User Tagging.');
+  } else if (accessType === 'closed_batch') {
+    const userCount = course.userTagging?.taggedUserIds?.length || 0;
+    const batchCount = course.userTagging?.batchIds?.length || 0;
+    if (userCount === 0 && batchCount === 0) {
+      blockingErrors.push('Closed batch access requires at least one tagged user or batch in Step 4.');
+    }
+  }
+
+  // 8. C-14: Publish from date required; optional publish until must not precede publish from
+  const publishFromDate = parseCourseDate(course.publishFrom);
+  if (!course.publishFrom?.trim() || !publishFromDate) {
+    missingMandatoryFields.push('Publish From Date');
+    blockingErrors.push('Publish from date (DD/MM/YYYY) is required in Step 4.');
+  } else {
+    if (isCourseDateInPast(course.publishFrom)) {
+      advisoryWarnings.push('Publish from date is in the past — the course will go live immediately upon publishing.');
+    }
+    if (course.publishUntil?.trim()) {
+      const publishUntilDate = parseCourseDate(course.publishUntil);
+      if (!publishUntilDate) {
+        blockingErrors.push('Publish until date must use DD/MM/YYYY format.');
+      } else if (publishUntilDate.getTime() < publishFromDate.getTime()) {
+        blockingErrors.push('Publish until date cannot be earlier than Publish from date.');
+      }
+    }
+  }
+
+  // Non-blocking warnings (§6)
+  if (!course.coverImage?.trim()) {
+    advisoryWarnings.push('No cover image uploaded.');
+  }
+  if (!course.skills || course.skills.length === 0) {
+    advisoryWarnings.push('No competency skills mapped to this course.');
+  }
+
+  const publishable = blockingErrors.length === 0;
 
   return {
     hasMinStructure,
-    instructorExclusivityOk,
-    highestTaggedLayer,
+    instructorExclusivityOk: true,
+    highestTaggedLayer: null,
     manualGradingCovered,
     uncoveredManualAssessments,
     missingMandatoryFields,
+    blockingErrors,
+    advisoryWarnings,
     publishable,
-    warnings
+    warnings: blockingErrors
   };
 }
 
@@ -508,11 +750,37 @@ export function summarizeCourseMetrics(course: CourseEntity) {
   const taggedInstructorsMap = new Map<string, InstructorRef>();
   const authorsMap = new Map<string, ContentAuthor>();
 
+  // Course-level instructors (C-10)
+  for (const inst of course.courseInstructors || []) {
+    if (inst.id && inst.id !== '__none__') {
+      taggedInstructorsMap.set(inst.id, inst);
+    }
+  }
+
+  // Course-level authors (C-15)
+  for (const auth of course.courseAuthors || []) {
+    if (auth.personId) {
+      totalAuthorsCount++;
+      authorsMap.set(auth.personId, {
+        personId: auth.personId,
+        name: auth.name,
+        email: auth.email,
+        avatar: auth.avatar,
+        kind: 'authorOnly',
+        source: 'author_pool'
+      });
+    }
+  }
+
   function traverse(nodes: CourseStructureNode[]) {
     for (const node of nodes) {
       totalNodes++;
-      for (const inst of node.instructorTags || []) {
-        taggedInstructorsMap.set(inst.id, inst);
+      if (!course.courseInstructors) {
+        for (const inst of node.instructorTags || []) {
+          if (inst.id && inst.id !== '__none__') {
+            taggedInstructorsMap.set(inst.id, inst);
+          }
+        }
       }
       if (node.children) traverse(node.children);
       if (node.content) {
@@ -527,14 +795,18 @@ export function summarizeCourseMetrics(course: CourseEntity) {
               autoGradingCount++;
             }
           }
-          if (item.instructorTags) {
+          if (!course.courseInstructors && item.instructorTags) {
             for (const inst of item.instructorTags) {
-              taggedInstructorsMap.set(inst.id, inst);
+              if (inst.id && inst.id !== '__none__') {
+                taggedInstructorsMap.set(inst.id, inst);
+              }
             }
           }
-          for (const auth of item.authors || []) {
-            totalAuthorsCount++;
-            authorsMap.set(auth.personId, auth);
+          if (!course.courseAuthors) {
+            for (const auth of item.authors || []) {
+              totalAuthorsCount++;
+              authorsMap.set(auth.personId, auth);
+            }
           }
         }
       }

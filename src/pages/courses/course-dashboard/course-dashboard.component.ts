@@ -33,10 +33,9 @@ export class CourseDashboardComponent {
     { id: 'governance', title: 'Actionable Publish Governance', category: 'Governance', enabled: true, colSpan: 3 },
     { id: 'composition', title: 'Content Family & Format Composition', category: 'Composition', enabled: true, colSpan: 2 },
     { id: 'status_dist', title: 'Lifecycle Status & Versioning', category: 'Distribution', enabled: true, colSpan: 1 },
-    { id: 'drafts', title: 'Resumable Drafts in Progress', category: 'Activity', enabled: true, colSpan: 2 },
-    { id: 'adoption', title: 'Curriculum Plan & Phase Adoption', category: 'Adoption', enabled: true, colSpan: 1 },
+    { id: 'adoption', title: 'Curriculum Plan & Phase Adoption', category: 'Adoption', enabled: true, colSpan: 3 },
     { id: 'categories', title: 'Categories & Tag Distribution', category: 'Taxonomy', enabled: true, colSpan: 1 },
-    { id: 'owners', title: 'Course Ownership & Governance', category: 'Governance', enabled: true, colSpan: 2 },
+    { id: 'owners', title: 'Course Creators & Activity', category: 'Activity', enabled: true, colSpan: 2 },
     { id: 'reviews', title: 'Learner Satisfaction & Review Telemetry', category: 'Feedback', enabled: true, colSpan: 3 }
   ]);
 
@@ -101,9 +100,9 @@ export class CourseDashboardComponent {
   }));
 
   kpiDrafts = computed<Kpi>(() => ({
-    title: 'Drafts',
+    title: 'Incomplete',
     value: String(this.stats().drafts),
-    subtext: 'Under active composition',
+    subtext: 'Awaiting publish gates',
     icon: 'draft',
     color: 'sky'
   }));
@@ -221,25 +220,21 @@ export class CourseDashboardComponent {
       .slice(0, 5);
   });
 
-  // Resumable Drafts
-  resumableDrafts = computed(() => {
-    return this.courses().filter(c => c.status === 'draft').slice(0, 4);
-  });
-
-  // Ownership breakdown
+  // Creators breakdown (replaces Course Owner per C-05 — ownership defaults to Created By)
   ownersBreakdown = computed(() => {
     const map = new Map<string, { name: string; avatar: string; email: string; count: number; published: number }>();
     for (const c of this.courses()) {
-      const existing = map.get(c.ownerId) || {
-        name: c.ownerName,
+      const key = c.createdById || c.createdBy;
+      const existing = map.get(key) || {
+        name: c.createdBy || 'Course Creator',
         avatar: c.ownerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-        email: c.ownerEmail,
+        email: c.ownerEmail || '',
         count: 0,
         published: 0
       };
       existing.count++;
       if (c.status === 'published') existing.published++;
-      map.set(c.ownerId, existing);
+      map.set(key, existing);
     }
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   });

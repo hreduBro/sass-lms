@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../services/lms-data.service';
 import { Course, Lesson, QuizQuestion, Certificate } from '../../models/lms.model';
+import { formatCourseDuration } from '../../models/course.model';
 import { CustomAvatarComponent } from '../../components/custom-avatar/custom-avatar.component';
 
 @Component({
@@ -19,6 +20,7 @@ export class CoursePlayerComponent {
 
   courseId = signal<string>('');
   activeLessonId = signal<string>('');
+  isInstructorPreview = signal<boolean>(false);
   isSidebarOpen = signal<boolean>(true);
   showCurriculumDrawer = signal<boolean>(false);
   showCertificateModal = signal<boolean>(false);
@@ -94,18 +96,27 @@ export class CoursePlayerComponent {
   });
 
   constructor() {
+    this.isInstructorPreview.set(this.route.snapshot.queryParamMap.get('mode') === 'instructor-preview');
+    this.route.queryParamMap.subscribe(qParams => {
+      this.isInstructorPreview.set(qParams.get('mode') === 'instructor-preview');
+    });
+
     this.route.paramMap.subscribe(params => {
       const id = params.get('id');
       if (id) {
         this.courseId.set(id);
         const c = this.course();
         const user = this.lms.activeUser();
-        
-        // Ensure user is enrolled
-        this.lms.enrollInCourse(c.id, user.id);
+        const previewOnly = this.route.snapshot.queryParamMap.get('mode') === 'instructor-preview';
+        this.isInstructorPreview.set(previewOnly);
+
+        if (!previewOnly) {
+          // Ensure user is enrolled when taking the course as a trainee
+          this.lms.enrollInCourse(c.id, user.id);
+        }
 
         // Select first lesson or last completed
-        const enr = this.enrollment();
+        const enr = !previewOnly ? this.enrollment() : undefined;
         if (enr && enr.lastAccessedLessonId) {
           this.activeLessonId.set(enr.lastAccessedLessonId);
         } else if (c.modules[0]?.lessons[0]) {
@@ -130,6 +141,7 @@ export class CoursePlayerComponent {
   }
 
   isLessonCompleted(lessonId: string): boolean {
+    if (this.isInstructorPreview()) return false;
     const enr = this.enrollment();
     return enr ? enr.completedLessonIds.includes(lessonId) : false;
   }
@@ -155,8 +167,13 @@ export class CoursePlayerComponent {
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   }
 
+  formatDuration(totalMinutes: number): string {
+    return formatCourseDuration(totalMinutes);
+  }
+
   // Mark active lesson as completed
   markLessonComplete() {
+    if (this.isInstructorPreview()) return;
     const course = this.course();
     const lesson = this.activeLesson();
     const user = this.lms.activeUser();
@@ -194,12 +211,14 @@ export class CoursePlayerComponent {
 
   // Notes action
   saveNotes() {
+    if (this.isInstructorPreview()) return;
     this.savedNoteAlert.set(true);
     setTimeout(() => this.savedNoteAlert.set(false), 2000);
   }
 
   // Q&A discussion actions
   postQuestion() {
+    if (this.isInstructorPreview()) return;
     const text = this.newQuestionText().trim();
     if (!text) return;
 
@@ -218,6 +237,7 @@ export class CoursePlayerComponent {
   }
 
   toggleLike(item: { id: string; likes: number; isLiked?: boolean }) {
+    if (this.isInstructorPreview()) return;
     this.discussions.update(list => list.map(d => {
       if (d.id === item.id) {
         return {
@@ -232,7 +252,7 @@ export class CoursePlayerComponent {
 
   // Quiz submission
   selectQuizOption(questionId: string, optionIdx: number) {
-    if (this.quizSubmitted()) return;
+    if (this.isInstructorPreview() || this.quizSubmitted()) return;
     this.selectedAnswers.update(prev => ({
       ...prev,
       [questionId]: optionIdx
@@ -240,6 +260,7 @@ export class CoursePlayerComponent {
   }
 
   submitQuiz(questions: QuizQuestion[], passingScorePercent = 75) {
+    if (this.isInstructorPreview()) return;
     let totalPoints = 0;
     let earnedPoints = 0;
     const answers = this.selectedAnswers();

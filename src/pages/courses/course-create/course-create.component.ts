@@ -1,4 +1,5 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
@@ -14,6 +15,13 @@ import {
   LayerCount,
   LayerLabelPreset,
   LAYER_LABEL_PRESETS,
+  SectionProgressionMode,
+  CourseAccessType,
+  CourseAuthorEntry,
+  CourseBatch,
+  formatCourseDuration,
+  isCourseDateInPast,
+  isCourseDateInFuture,
   validateCourseEntity,
   summarizeCourseMetrics
 } from '../../../models/course.model';
@@ -21,12 +29,24 @@ import { RepositoryItem, ContentFamily, ContentType } from '../../../models/cont
 import { Skill } from '../../../models/skill-mapping.model';
 import { BadgeTemplate } from '../../../models/badge-template.model';
 import { CertificateTemplate, CanvasElement, PLACEHOLDER_TOKENS } from '../../../models/certificate-template.model';
+import { OfflineBatch } from '../../../models/offline-training.model';
 import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
 import { StepperComponent, StepperStep } from '../../../components/stepper/stepper.component';
+import { DatePickerComponent } from '../../../components/date-picker/date-picker.component';
+import { BatchAssignmentModalComponent } from '../../offline-trainings/components/batch-assignment-modal.component';
 
 @Component({
   selector: 'app-course-create',
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, FormsModule, CustomSelectComponent, StepperComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    ReactiveFormsModule,
+    FormsModule,
+    CustomSelectComponent,
+    StepperComponent,
+    DatePickerComponent,
+    BatchAssignmentModalComponent
+  ],
   templateUrl: './course-create.component.html'
 })
 export class CourseCreateComponent implements OnInit {
@@ -35,6 +55,7 @@ export class CourseCreateComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
   private confirmModal = inject(ConfirmationModalService);
+  private destroyRef = inject(DestroyRef);
 
   // Mode: creating new vs editing existing
   isEditMode = signal<boolean>(false);
@@ -50,22 +71,36 @@ export class CourseCreateComponent implements OnInit {
   steps: StepperStep[] = [
     { id: 1, shortTitle: 'Course Details', sublabel: 'Identity & Taxonomy', icon: 'info' },
     { id: 2, shortTitle: 'Structure Setup', sublabel: 'Hierarchy & Tiers', icon: 'account_tree' },
-    { id: 3, shortTitle: 'Build Content', sublabel: 'Curriculum Nodes', icon: 'format_list_bulleted' },
-    { id: 4, shortTitle: 'Tagging', sublabel: 'Skills & Credentials', icon: 'military_tech' },
-    { id: 5, shortTitle: 'Feedback and Grading', sublabel: 'Feedback & Coverage', icon: 'rate_review' },
-    { id: 6, shortTitle: 'Review & Publish', sublabel: 'Audit & Activation', icon: 'verified' }
+    { id: 3, shortTitle: 'Build & Grading', sublabel: 'Content, Faculty & Rules', icon: 'format_list_bulleted' },
+    { id: 4, shortTitle: 'Tagging & Access', sublabel: 'Skills, Users & Publish', icon: 'military_tech' },
+    { id: 5, shortTitle: 'Feedback & Audit', sublabel: 'Reviews & Coverage', icon: 'rate_review' },
+    { id: 6, shortTitle: 'Review & Publish', sublabel: 'Validation & Go Live', icon: 'verified' }
   ];
 
-  // Forms
+  // Live form reactivity tick for computed signals (snapshot, validation, counters)
+  detailsFormTick = signal<number>(0);
+
+  // C-06: Live description character count (mandatory, max 500 chars)
+  readonly maxDescriptionLength = 500;
+  descriptionCharCount = signal<number>(0);
+
+  // C-04: Estimated duration as Hours + Minutes (stored as total minutes)
+  durationHours = signal<number>(1);
+  durationRemainderMinutes = signal<number>(30);
+  formattedDuration = computed<string>(() =>
+    formatCourseDuration(this.durationHours() * 60 + this.durationRemainderMinutes())
+  );
+
+  // Forms (C-05: ownerId internal only; C-06: description mandatory max 500; C-07: code internal only; C-08: coverImage optional upload)
   detailsForm: FormGroup = this.fb.group({
-    code: ['', Validators.required],
+    code: [''],
     title: ['', Validators.required],
-    description: [''],
-    ownerId: ['', Validators.required],
+    description: ['', [Validators.required, Validators.maxLength(500)]],
+    ownerId: [''],
     category: ['Compliance & Security', Validators.required],
     difficulty: ['Intermediate', Validators.required],
-    durationMinutes: [60, [Validators.required, Validators.min(5)]],
-    coverImage: ['https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80']
+    durationMinutes: [90, [Validators.required, Validators.min(1)]],
+    coverImage: ['']
   });
 
   // Category Presets
@@ -137,35 +172,14 @@ export class CourseCreateComponent implements OnInit {
     label: p.label
   }));
 
-  // Cover Image Source Mode: 'preset' | 'upload' | 'url'
-  coverSourceType = signal<'preset' | 'upload' | 'url'>('preset');
+  // Cover Image Source Mode (C-08: Upload Image only)
+  coverSourceType = signal<'preset' | 'upload' | 'url'>('upload');
 
-  coverImageSourceOptions: SelectOption[] = [
-    {
-      value: 'preset',
-      label: 'Cover Image Artwork Preset',
-      sublabel: 'Choose from curated banner artwork presets',
-      icon: 'collections'
-    },
-    {
-      value: 'upload',
-      label: 'Upload Image',
-      sublabel: 'Drag & drop or browse from local machine (16:9 ratio)',
-      icon: 'add_photo_alternate'
-    },
-    {
-      value: 'url',
-      label: 'Custom Cover Image URL',
-      sublabel: 'Direct web image link with live 16:9 previewer',
-      icon: 'link'
-    }
-  ];
-
-  // Custom Cover URL Previewer State
+  // Custom Cover URL Previewer State (retained for legacy helper compatibility)
   urlImageLoadError = signal<boolean>(false);
   isUrlImageLoading = signal<boolean>(false);
 
-  // Local Image Uploader State
+  // Local Image Uploader State (C-08)
   uploadedImageFileName = signal<string>('');
   uploadedImageFileSize = signal<string>('');
   uploadedImageFileType = signal<string>('');
@@ -173,15 +187,57 @@ export class CourseCreateComponent implements OnInit {
   customUploadedImage = signal<string | null>(null);
   imageUploadError = signal<string | null>(null);
 
+  hasCoverImage = computed<boolean>(() => {
+    this.detailsFormTick();
+    const img = (this.detailsForm.get('coverImage')?.value || '').trim();
+    return img.length > 0;
+  });
+
+  activeCoverImageUrl = computed<string>(() => {
+    this.detailsFormTick();
+    return (this.detailsForm.get('coverImage')?.value || '').trim();
+  });
+
   isPresetSelected(url: string): boolean {
     return this.detailsForm.get('coverImage')?.value === url;
   }
 
   isCustomImageActive = computed<boolean>(() => {
-    const current = this.detailsForm.get('coverImage')?.value;
-    if (!current) return false;
-    return !this.coverImagePresets.some(p => p.url === current);
+    this.detailsFormTick();
+    const current = (this.detailsForm.get('coverImage')?.value || '').trim();
+    return current.length > 0;
   });
+
+  // C-04: Duration Hours + Minutes handlers (roll overflow >= 60m into hours consistently)
+  formatDuration(totalMinutes: number | null | undefined): string {
+    return formatCourseDuration(totalMinutes);
+  }
+
+  onDurationHoursChange(rawValue: string | number) {
+    const parsed = Math.max(0, Math.floor(Number(rawValue) || 0));
+    this.durationHours.set(parsed);
+    const total = parsed * 60 + this.durationRemainderMinutes();
+    this.detailsForm.patchValue({ durationMinutes: total });
+    this.detailsForm.get('durationMinutes')?.markAsTouched();
+  }
+
+  onDurationMinutesChange(rawValue: string | number) {
+    const raw = Math.max(0, Math.floor(Number(rawValue) || 0));
+    const extraHours = Math.floor(raw / 60);
+    const remMins = raw % 60;
+    const nextHours = this.durationHours() + extraHours;
+    this.durationHours.set(nextHours);
+    this.durationRemainderMinutes.set(remMins);
+    const total = nextHours * 60 + remMins;
+    this.detailsForm.patchValue({ durationMinutes: total });
+    this.detailsForm.get('durationMinutes')?.markAsTouched();
+  }
+
+  private syncDurationInputsFromMinutes(totalMinutes: number) {
+    const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
+    this.durationHours.set(Math.floor(safe / 60));
+    this.durationRemainderMinutes.set(safe % 60);
+  }
 
   // Tags state
   courseTags = signal<string[]>(['Curriculum', 'Core']);
@@ -234,27 +290,369 @@ export class CourseCreateComponent implements OnInit {
   certificatePreviewMode = signal<'sample' | 'tokens'>('sample');
   isCertPreviewModalOpen = signal<boolean>(false);
 
-  // Skill Options from Skill Repository
+  // C-16: Skill mapping search shows skill name + skill cluster ONLY
   skillOptions = computed<SelectOption[]>(() => {
-    return this.lmsService.skills().map(s => {
-      let badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
-      if (s.category === 'Technical') {
-        badgeClass = 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300';
-      } else if (s.category === 'Compliance') {
-        badgeClass = 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300';
-      } else if (s.category === 'Leadership') {
-        badgeClass = 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300';
-      }
-      return {
-        value: s.skillId,
-        label: s.name,
-        sublabel: `${s.skillCode} • ${s.clusterName || s.category} • (${(s.levels ?? []).join(', ')})`,
-        badge: s.category,
-        badgeClass,
-        icon: 'psychology'
-      };
-    });
+    return this.lmsService.skills().map(s => ({
+      value: s.skillId,
+      label: s.name,
+      sublabel: s.clusterName || s.category || 'General Cluster'
+    }));
   });
+
+  // =========================================================================
+  // STEP 3 ADDITIONS: C-09 Grading Policy, C-10 Course Instructors, C-11 Passing Rule
+  // =========================================================================
+  sectionProgression = signal<SectionProgressionMode>('sequential');
+  sectionProgressionOptions: SelectOption[] = [
+    {
+      value: 'sequential',
+      label: '1 · Previous section must be completed',
+      sublabel: 'Applies module to module and sub-module to sub-module at every structural layer',
+      icon: 'lock_clock'
+    },
+    {
+      value: 'free',
+      label: '2 · No sequence required',
+      sublabel: 'Trainees can open sections and sub-modules in any order',
+      icon: 'lock_open'
+    }
+  ];
+
+  passCompleteAllContent = signal<boolean>(true);
+  passAssessmentRule = signal<boolean>(false);
+
+  hasAnyAssessment = computed<boolean>(() => this.courseMetrics().assessmentCount > 0);
+
+  togglePassCompleteAllContent() {
+    this.passCompleteAllContent.update(v => !v);
+  }
+
+  togglePassAssessmentRule() {
+    if (!this.hasAnyAssessment() && !this.passAssessmentRule()) {
+      return;
+    }
+    this.passAssessmentRule.update(v => !v);
+  }
+
+  // C-10: Course-level multi-select instructor tagging
+  selectedCourseInstructorIds = signal<string[]>([]);
+
+  courseInstructorOptions = computed<SelectOption[]>(() => {
+    return this.lmsService.instructorsRepo().map(inst => ({
+      value: inst.id,
+      label: inst.name,
+      sublabel: `${inst.title}${inst.department ? ' • ' + inst.department : ''}`,
+      avatar: inst.avatar,
+      icon: 'school'
+    }));
+  });
+
+  selectedCourseInstructors = computed<InstructorRef[]>(() => {
+    const ids = this.selectedCourseInstructorIds();
+    const repo = this.lmsService.instructorsRepo();
+    return ids
+      .map(id => repo.find(i => i.id === id))
+      .filter((i): i is InstructorRef => !!i);
+  });
+
+  onCourseInstructorsChange(val: string | string[]) {
+    if (Array.isArray(val)) {
+      this.selectedCourseInstructorIds.set(val);
+    } else if (typeof val === 'string' && val) {
+      const curr = this.selectedCourseInstructorIds();
+      if (!curr.includes(val)) {
+        this.selectedCourseInstructorIds.set([...curr, val]);
+      }
+    } else {
+      this.selectedCourseInstructorIds.set([]);
+    }
+  }
+
+  removeCourseInstructor(instructorId: string) {
+    this.selectedCourseInstructorIds.update(ids => ids.filter(id => id !== instructorId));
+  }
+
+  // =========================================================================
+  // STEP 4 ADDITIONS: C-15 Author Row List, C-12/C-17 User Tagging, C-13 Batches, C-14 Publish Dates
+  // =========================================================================
+  private authorRowCounter = 1;
+  courseAuthorRows = signal<Array<{ rowId: string; personId: string }>>([]);
+
+  unifiedAuthorPoolOptions = computed<SelectOption[]>(() => {
+    const seen = new Set<string>();
+    const options: SelectOption[] = [];
+
+    for (const a of this.lmsService.activeLmsAuthors()) {
+      if (a.status !== 'Active') continue;
+      const key = (a.email || a.id).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({
+        value: a.personId || a.id,
+        label: a.name,
+        sublabel: `${a.specialization || 'Content Author'} • ${a.email}`,
+        avatar: a.avatar,
+        icon: 'edit_note'
+      });
+    }
+
+    for (const inst of this.lmsService.instructorsRepo()) {
+      const key = (inst.email || inst.id).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({
+        value: inst.id,
+        label: inst.name,
+        sublabel: `${inst.title || 'Faculty'} • ${inst.email}`,
+        avatar: inst.avatar,
+        icon: 'school'
+      });
+    }
+
+    return options;
+  });
+
+  resolvedCourseAuthors = computed<CourseAuthorEntry[]>(() => {
+    const rows = this.courseAuthorRows();
+    const authorsPool = this.lmsService.activeLmsAuthors();
+    const instructorsPool = this.lmsService.instructorsRepo();
+    const result: CourseAuthorEntry[] = [];
+
+    for (const row of rows) {
+      if (!row.personId) continue;
+      const a = authorsPool.find(x => x.id === row.personId || x.personId === row.personId);
+      if (a) {
+        result.push({
+          rowId: row.rowId,
+          personId: a.personId || a.id,
+          name: a.name,
+          email: a.email,
+          avatar: a.avatar || '',
+          specialization: a.specialization
+        });
+        continue;
+      }
+      const inst = instructorsPool.find(x => x.id === row.personId);
+      if (inst) {
+        result.push({
+          rowId: row.rowId,
+          personId: inst.id,
+          name: inst.name,
+          email: inst.email,
+          avatar: inst.avatar || '',
+          specialization: inst.title
+        });
+      }
+    }
+    return result;
+  });
+
+  addAuthorRow(personId = '') {
+    this.authorRowCounter += 1;
+    this.courseAuthorRows.update(rows => [
+      ...rows,
+      { rowId: `auth-row-${Date.now()}-${this.authorRowCounter}`, personId }
+    ]);
+  }
+
+  updateAuthorRow(rowId: string, value: string | string[]) {
+    const selectedId = Array.isArray(value) ? (value[0] || '') : (value || '');
+    this.courseAuthorRows.update(rows =>
+      rows.map(r => (r.rowId === rowId ? { ...r, personId: selectedId } : r))
+    );
+  }
+
+  removeAuthorRow(rowId: string) {
+    this.courseAuthorRows.update(rows => rows.filter(r => r.rowId !== rowId));
+  }
+
+  getAuthorRowOptions(currentRowId: string): SelectOption[] {
+    const otherSelectedIds = new Set(
+      this.courseAuthorRows()
+        .filter(r => r.rowId !== currentRowId && r.personId)
+        .map(r => r.personId)
+    );
+    return this.unifiedAuthorPoolOptions().filter(opt => !otherSelectedIds.has(opt.value));
+  }
+
+  getResolvedAuthorForRow(personId: string): CourseAuthorEntry | null {
+    if (!personId) return null;
+    return this.resolvedCourseAuthors().find(a => a.personId === personId) || null;
+  }
+
+  // C-12 & C-17: User Tagging & Access Control
+  accessType = signal<CourseAccessType>('');
+  accessTypeOptions: SelectOption[] = [
+    {
+      value: 'open_to_all',
+      label: 'Open to all',
+      sublabel: 'Any learner in this LMS can discover and enroll in the course',
+      icon: 'public'
+    },
+    {
+      value: 'closed_batch',
+      label: 'Closed batch',
+      sublabel: 'Restrict enrollment to tagged individual users and/or batches',
+      icon: 'groups'
+    }
+  ];
+
+  selectedTaggedUserIds = signal<string[]>([]);
+  selectedBatchIds = signal<string[]>([]);
+
+  taggedUserOptions = computed<SelectOption[]>(() => {
+    return this.lmsService.tenantUsers().map(u => ({
+      value: u.id,
+      label: u.name,
+      sublabel: `${u.email}${u.department ? ' • ' + u.department : ''}`,
+      avatar: u.avatar,
+      icon: 'person'
+    }));
+  });
+
+  selectedTaggedUsers = computed(() => {
+    const ids = this.selectedTaggedUserIds();
+    const users = this.lmsService.tenantUsers();
+    return ids.map(id => users.find(u => u.id === id)).filter((u): u is NonNullable<typeof u> => !!u);
+  });
+
+  batchSelectOptions = computed<SelectOption[]>(() => {
+    return this.lmsService.courseBatches().map(b => ({
+      value: b.id,
+      label: b.name,
+      sublabel: `${b.members.length} member${b.members.length === 1 ? '' : 's'} • Created ${b.createdAt}`,
+      icon: 'groups'
+    }));
+  });
+
+  selectedCourseBatches = computed<CourseBatch[]>(() => {
+    const ids = this.selectedBatchIds();
+    const all = this.lmsService.courseBatches();
+    return ids.map(id => all.find(b => b.id === id)).filter((b): b is CourseBatch => !!b);
+  });
+
+  onAccessTypeChange(value: string | string[]) {
+    const next = (Array.isArray(value) ? value[0] : value) as CourseAccessType;
+    this.accessType.set(next || '');
+  }
+
+  onTaggedUsersChange(value: string | string[]) {
+    if (Array.isArray(value)) {
+      this.selectedTaggedUserIds.set(value);
+    } else if (typeof value === 'string' && value) {
+      const curr = this.selectedTaggedUserIds();
+      if (!curr.includes(value)) {
+        this.selectedTaggedUserIds.set([...curr, value]);
+      }
+    } else {
+      this.selectedTaggedUserIds.set([]);
+    }
+  }
+
+  removeTaggedUser(userId: string) {
+    this.selectedTaggedUserIds.update(ids => ids.filter(id => id !== userId));
+  }
+
+  onSelectedBatchesChange(value: string | string[]) {
+    if (Array.isArray(value)) {
+      this.selectedBatchIds.set(value);
+    } else if (typeof value === 'string' && value) {
+      const curr = this.selectedBatchIds();
+      if (!curr.includes(value)) {
+        this.selectedBatchIds.set([...curr, value]);
+      }
+    } else {
+      this.selectedBatchIds.set([]);
+    }
+  }
+
+  removeSelectedBatch(batchId: string) {
+    this.selectedBatchIds.update(ids => ids.filter(id => id !== batchId));
+  }
+
+  // C-13: Inline Batch Creation Modal State
+  showBatchModal = signal<boolean>(false);
+  editingBatch = signal<OfflineBatch | null>(null);
+  nextBatchDefaultName = computed<string>(() => `Batch ${this.lmsService.courseBatches().length + 1}`);
+
+  openCreateBatchModal() {
+    this.editingBatch.set(null);
+    this.showBatchModal.set(true);
+  }
+
+  openEditBatchModal(batch: CourseBatch) {
+    this.editingBatch.set({
+      id: batch.id,
+      name: batch.name,
+      members: batch.members.map(m => ({
+        userId: m.userId,
+        name: m.name,
+        email: m.email,
+        bracPin: m.bracPin,
+        avatar: m.avatar,
+        source: m.source === 'bulk_upload' ? 'bulk_upload' : 'tagged'
+      }))
+    });
+    this.showBatchModal.set(true);
+  }
+
+  closeBatchModal() {
+    this.showBatchModal.set(false);
+    this.editingBatch.set(null);
+  }
+
+  onBatchSaved(saved: OfflineBatch) {
+    const existing = this.lmsService.courseBatches().find(b => b.id === saved.id);
+    const now = new Date();
+    const todayStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    const batch: CourseBatch = {
+      id: saved.id,
+      name: saved.name,
+      members: saved.members.map(m => ({
+        userId: m.userId,
+        name: m.name,
+        email: m.email,
+        bracPin: m.bracPin,
+        avatar: m.avatar,
+        source: m.source === 'bulk_upload' ? 'bulk_upload' : 'manual_tag'
+      })),
+      createdAt: existing?.createdAt || todayStr
+    };
+    this.lmsService.upsertCourseBatch(batch);
+    if (!this.selectedBatchIds().includes(batch.id)) {
+      this.selectedBatchIds.update(ids => [...ids, batch.id]);
+    }
+    this.showBatchModal.set(false);
+    this.editingBatch.set(null);
+    this.lmsService.showToast(
+      `Batch "${batch.name}" (${batch.members.length} members) saved and selected for this course.`,
+      'success',
+      3500,
+      'Batch Ready'
+    );
+  }
+
+  // C-14: Publish Dates (DD/MM/YYYY)
+  publishFrom = signal<string>('');
+  publishUntil = signal<string>('');
+  isPublishFromInPast = computed<boolean>(() => isCourseDateInPast(this.publishFrom()));
+  isPublishFromInFuture = computed<boolean>(() => isCourseDateInFuture(this.publishFrom()));
+
+  onPublishFromChange(dateStr: string) {
+    this.publishFrom.set(dateStr || '');
+  }
+
+  onPublishUntilChange(dateStr: string) {
+    this.publishUntil.set(dateStr || '');
+  }
+
+  setPublishFromToday() {
+    const now = new Date();
+    const d = String(now.getDate()).padStart(2, '0');
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const y = now.getFullYear();
+    this.publishFrom.set(`${d}/${m}/${y}`);
+  }
 
   // Selected Skills computed array
   selectedSkills = computed<Skill[]>(() => {
@@ -476,6 +874,13 @@ export class CourseCreateComponent implements OnInit {
   ];
 
   ngOnInit() {
+    this.detailsForm.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(val => {
+        this.detailsFormTick.update(v => v + 1);
+        this.descriptionCharCount.set((val?.description || '').length);
+      });
+
     const courseId = this.route.snapshot.paramMap.get('id');
     if (courseId) {
       this.isEditMode.set(true);
@@ -498,30 +903,43 @@ export class CourseCreateComponent implements OnInit {
       ownerId: user.id,
       category: 'Compliance & Security',
       difficulty: 'Intermediate',
-      durationMinutes: 60,
-      coverImage: this.coverImagePresets[0].url
+      durationMinutes: 90,
+      coverImage: ''
     });
+    this.syncDurationInputsFromMinutes(90);
+    this.descriptionCharCount.set(0);
+    this.customUploadedImage.set(null);
+    this.uploadedImageFileName.set('');
+    this.uploadedImageFileSize.set('');
+    this.uploadedImageFileType.set('');
+    this.imageUploadError.set(null);
 
-    // Default 3-tier structure with 1 node & 1 lesson
+    // Default 3-tier structure with 1 node & 1 lesson + 1 quiz
     this.selectedLayerCount.set(3);
     this.layer1Label.set('Chapter');
     this.layer2Label.set('Topic');
     this.layer3Label.set('Lesson');
 
-    // Default Step 4 Skills & Credentials
+    // Default Step 3 Grading Policy, Passing Rule & Course Instructors
+    this.sectionProgression.set('sequential');
+    this.passCompleteAllContent.set(true);
+    this.passAssessmentRule.set(false);
+    const defaultInst = this.lmsService.instructorsRepo()[0];
+    this.selectedCourseInstructorIds.set(defaultInst ? [defaultInst.id] : []);
+
+    // Default Step 4 Skills, Credentials, Authors, User Tagging & Publish Dates
     this.selectedSkillIds.set(['skl-001', 'skl-002']);
     this.selectedBadgeId.set('BDG-1001');
     this.selectedCertificateId.set('CERT-TMP-1972-01');
-
-    const defaultInst = this.lmsService.instructorsRepo()[0] || {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar,
-      title: 'Senior Faculty Lead',
-      department: 'Instructional Design',
-      specialization: ['Compliance']
-    };
+    const firstPoolAuthor = this.unifiedAuthorPoolOptions()[0]?.value || '';
+    this.courseAuthorRows.set([
+      { rowId: `auth-row-${Date.now()}-1`, personId: firstPoolAuthor }
+    ]);
+    this.accessType.set('');
+    this.selectedTaggedUserIds.set([]);
+    this.selectedBatchIds.set([]);
+    this.publishFrom.set('');
+    this.publishUntil.set('');
 
     const initialStructure: CourseStructureNode[] = [
       {
@@ -555,7 +973,7 @@ export class CourseCreateComponent implements OnInit {
                       durationMinutes: 10,
                       mediaUrl: 'https://www.w3schools.com/html/mov_bbb.mp4'
                     },
-                    authors: [{ personId: user.id, name: user.name, email: user.email, avatar: user.avatar, kind: 'both', source: 'instructor_mgmt' }]
+                    authors: []
                   },
                   {
                     contentId: `cnt-${Date.now()}-2`,
@@ -568,7 +986,7 @@ export class CourseCreateComponent implements OnInit {
                       passingScorePercent: 80,
                       durationMinutes: 15
                     },
-                    authors: [{ personId: user.id, name: user.name, email: user.email, avatar: user.avatar, kind: 'both', source: 'instructor_mgmt' }]
+                    authors: []
                   }
                 ]
               }
@@ -580,6 +998,7 @@ export class CourseCreateComponent implements OnInit {
 
     this.structureNodes.set(initialStructure);
     this.instructorTaggedLayer.set(1);
+    this.detailsFormTick.update(v => v + 1);
   }
 
   loadExistingCourse(courseId: string) {
@@ -595,24 +1014,24 @@ export class CourseCreateComponent implements OnInit {
     this.detailsForm.patchValue({
       code: course.code,
       title: course.title,
-      description: course.description,
-      ownerId: course.ownerId,
+      description: course.description || '',
+      ownerId: course.ownerId || course.createdById || this.lmsService.activeUser().id,
       category: course.category,
       difficulty: course.difficulty,
-      durationMinutes: course.durationMinutes,
-      coverImage: course.coverImage
+      durationMinutes: course.durationMinutes || 60,
+      coverImage: course.coverImage || ''
     });
+    this.syncDurationInputsFromMinutes(course.durationMinutes || 60);
+    this.descriptionCharCount.set((course.description || '').length);
 
-    if (course.coverImage) {
-      if (this.coverImagePresets.some(p => p.url === course.coverImage)) {
-        this.coverSourceType.set('preset');
-      } else if (course.coverImage.startsWith('data:image/')) {
-        this.coverSourceType.set('upload');
-        this.customUploadedImage.set(course.coverImage);
-        this.uploadedImageFileName.set('Uploaded Course Banner');
-      } else {
-        this.coverSourceType.set('url');
-      }
+    if (course.coverImage && course.coverImage.trim()) {
+      this.customUploadedImage.set(course.coverImage);
+      this.uploadedImageFileName.set(
+        course.coverImage.startsWith('data:image/') ? 'Uploaded Course Banner' : 'Existing Course Cover'
+      );
+    } else {
+      this.customUploadedImage.set(null);
+      this.uploadedImageFileName.set('');
     }
 
     this.courseTags.set([...course.tags]);
@@ -621,7 +1040,7 @@ export class CourseCreateComponent implements OnInit {
     this.layer2Label.set(course.structureConfig.layerLabels[1] || 'Topic');
     this.layer3Label.set(course.structureConfig.layerLabels[2] || 'Lesson');
 
-    const matchingPreset = this.layerLabelPresets.find(p => 
+    const matchingPreset = this.layerLabelPresets.find(p =>
       p.count === course.structureConfig.layerCount &&
       p.labels[0] === course.structureConfig.layerLabels[0] &&
       (p.count < 2 || p.labels[1] === course.structureConfig.layerLabels[1]) &&
@@ -634,12 +1053,28 @@ export class CourseCreateComponent implements OnInit {
     this.structureNodes.set(JSON.parse(JSON.stringify(course.structure)));
     this.reviewsConfig.set({ ...course.reviewsConfig });
 
-    // Step 4: Skills, Badge and Certificate credentials
-    if (course.skills && course.skills.length > 0) {
-      this.selectedSkillIds.set([...course.skills]);
+    // Step 3: C-09 Grading Policy, C-10 Course Instructors, C-11 Passing Rule
+    this.sectionProgression.set(course.gradingPolicy?.sectionProgression ?? 'sequential');
+    this.passCompleteAllContent.set(course.passingRule?.completeAllContent ?? true);
+    this.passAssessmentRule.set(course.passingRule?.passAssessment ?? false);
+
+    if (course.courseInstructors && course.courseInstructors.length > 0) {
+      this.selectedCourseInstructorIds.set(course.courseInstructors.map(i => i.id));
     } else {
-      this.selectedSkillIds.set(['skl-001', 'skl-002']);
+      // Fallback: extract any legacy node-level instructor IDs
+      const legacyIds = new Set<string>();
+      const collectInst = (nodes: CourseStructureNode[]) => {
+        for (const n of nodes) {
+          (n.instructorTags || []).forEach(i => { if (i.id && i.id !== '__none__') legacyIds.add(i.id); });
+          if (n.children) collectInst(n.children);
+        }
+      };
+      collectInst(course.structure);
+      this.selectedCourseInstructorIds.set(Array.from(legacyIds));
     }
+
+    // Step 4: Skills, Badge, Certificate, Authors, User Tagging, Publish Dates
+    this.selectedSkillIds.set(course.skills ? [...course.skills] : []);
     if (course.badgeTemplateId !== undefined) {
       this.selectedBadgeId.set(course.badgeTemplateId);
     }
@@ -647,8 +1082,25 @@ export class CourseCreateComponent implements OnInit {
       this.selectedCertificateId.set(course.certificateTemplateId);
     }
 
-    // Determine instructor tagged layer
+    if (course.courseAuthors && course.courseAuthors.length > 0) {
+      this.courseAuthorRows.set(
+        course.courseAuthors.map((a, idx) => ({
+          rowId: a.rowId || `auth-row-load-${idx}`,
+          personId: a.personId
+        }))
+      );
+    } else {
+      this.courseAuthorRows.set([{ rowId: `auth-row-empty-1`, personId: '' }]);
+    }
+
+    this.accessType.set(course.userTagging?.accessType || '');
+    this.selectedTaggedUserIds.set(course.userTagging?.taggedUserIds ? [...course.userTagging.taggedUserIds] : []);
+    this.selectedBatchIds.set(course.userTagging?.batchIds ? [...course.userTagging.batchIds] : []);
+    this.publishFrom.set(course.publishFrom || '');
+    this.publishUntil.set(course.publishUntil || '');
+
     this.detectInstructorTaggedLayer();
+    this.detailsFormTick.update(v => v + 1);
   }
 
   detectInstructorTaggedLayer() {
@@ -817,8 +1269,8 @@ export class CourseCreateComponent implements OnInit {
     this.uploadedImageFileSize.set('');
     this.uploadedImageFileType.set('');
     this.imageUploadError.set(null);
-    this.detailsForm.patchValue({ coverImage: this.coverImagePresets[0].url });
-    this.lmsService.showToast('Reset cover image to default preset.', 'info', 2000, 'Image Reset');
+    this.detailsForm.patchValue({ coverImage: '' });
+    this.lmsService.showToast('Cover image removed.', 'info', 2500, 'Image Removed');
   }
 
   // Preset Layer Labels Selection
@@ -1869,9 +2321,14 @@ export class CourseCreateComponent implements OnInit {
     bio: ''
   };
 
-  openQuickAuthorModal(item?: CourseContentItem) {
-    if (item) this.quickAuthorTargetItem.set(item);
-    this.quickPersonnelRole.set('author');
+  openQuickAuthorModal(itemOrRole?: CourseContentItem | 'author' | 'instructor' | 'both') {
+    if (typeof itemOrRole === 'string') {
+      this.quickAuthorTargetItem.set(null);
+      this.quickPersonnelRole.set(itemOrRole);
+    } else {
+      if (itemOrRole) this.quickAuthorTargetItem.set(itemOrRole);
+      this.quickPersonnelRole.set('author');
+    }
     this.quickAuthorForm = {
       name: '',
       email: '',
@@ -1907,7 +2364,8 @@ export class CourseCreateComponent implements OnInit {
     const spec = this.quickAuthorForm.specialization.trim() || 'General Learning Content';
     const bio = this.quickAuthorForm.bio.trim() || undefined;
 
-    let createdId = '';
+    let createdAuthorId = '';
+    let createdInstructorId = '';
 
     if (role === 'author') {
       const res = this.lmsService.addAuthor({
@@ -1920,7 +2378,7 @@ export class CourseCreateComponent implements OnInit {
         isQuickAdd: true
       });
       if (!res.success) return;
-      createdId = res.author.id;
+      createdAuthorId = res.author.personId || res.author.id;
     } else if (role === 'instructor') {
       const res = this.lmsService.addInstructor({
         name: cleanName,
@@ -1934,9 +2392,8 @@ export class CourseCreateComponent implements OnInit {
         isQuickAdd: true
       });
       if (!res.success) return;
-      createdId = res.instructor.id;
+      createdInstructorId = res.instructor.id;
     } else {
-      // Both Author and Instructor
       const authRes = this.lmsService.addAuthor({
         name: cleanName,
         email: cleanEmail,
@@ -1957,18 +2414,30 @@ export class CourseCreateComponent implements OnInit {
         status: 'Active',
         isQuickAdd: true
       });
-      createdId = authRes.author?.id || instRes.instructor?.id || '';
+      createdAuthorId = authRes.author?.personId || authRes.author?.id || '';
+      createdInstructorId = instRes.instructor?.id || '';
     }
 
-    const targetItem = this.quickAuthorTargetItem();
-    if (targetItem && createdId) {
-      this.addAuthorToContentItem(targetItem, createdId);
+    // Auto-tag to Course Instructors (Step 3, C-10) when instructor or both
+    if (createdInstructorId && !this.selectedCourseInstructorIds().includes(createdInstructorId)) {
+      this.selectedCourseInstructorIds.update(ids => [...ids, createdInstructorId]);
+    }
+
+    // Auto-append to Course Authors row list (Step 4, C-15) when author or both
+    if (createdAuthorId) {
+      const rows = this.courseAuthorRows();
+      const emptyRow = rows.find(r => !r.personId);
+      if (emptyRow) {
+        this.updateAuthorRow(emptyRow.rowId, createdAuthorId);
+      } else {
+        this.addAuthorRow(createdAuthorId);
+      }
     }
 
     this.lmsService.showToast(
-      `Quick-added "${cleanName}". Tagged to item and marked with "Incomplete profile" badge in All Users.`,
-      'info',
-      4500,
+      `Quick-added "${cleanName}" and tagged at the course level.`,
+      'success',
+      4000,
       'Quick Personnel Added'
     );
 
@@ -2028,27 +2497,29 @@ export class CourseCreateComponent implements OnInit {
     }
   }
 
-  // Step 6: Live Validation Check (Rule Engines 1, 2, 3, 4)
+  // Step 6: Live Validation Check (§6 Blocking Gates + Advisory Warnings)
   courseEntitySnapshot = computed<CourseEntity>(() => {
+    this.detailsFormTick();
     const dVal = this.detailsForm.value;
     const tenant = this.lmsService.activeTenant();
     const lms = this.lmsService.activeLms();
     const user = this.lmsService.activeUser();
+    const totalMinutes = this.durationHours() * 60 + this.durationRemainderMinutes();
 
     return {
       courseId: this.editCourseId() || 'crs-draft',
-      code: dVal.code,
-      title: dVal.title,
-      description: dVal.description,
-      ownerId: dVal.ownerId,
+      code: dVal.code || this.lmsService.generateCourseCode(dVal.title || 'Course', dVal.category || 'General'),
+      title: dVal.title || '',
+      description: dVal.description || '',
+      ownerId: dVal.ownerId || user.id,
       ownerName: user.name,
       ownerEmail: user.email,
       ownerAvatar: user.avatar,
       category: dVal.category,
       tags: this.courseTags(),
       difficulty: dVal.difficulty,
-      durationMinutes: dVal.durationMinutes,
-      coverImage: dVal.coverImage,
+      durationMinutes: totalMinutes,
+      coverImage: (dVal.coverImage || '').trim(),
       lmsId: lms?.id || 'LMS-1972-01',
       lmsName: lms?.basicInfo?.lmsName || 'Current LMS',
       tenantId: tenant.id,
@@ -2057,25 +2528,43 @@ export class CourseCreateComponent implements OnInit {
         layerLabels: [this.layer1Label(), this.layer2Label(), this.layer3Label()]
       },
       structure: this.structureNodes(),
+      gradingPolicy: {
+        sectionProgression: this.sectionProgression()
+      },
+      passingRule: {
+        completeAllContent: this.passCompleteAllContent(),
+        passAssessment: this.passAssessmentRule(),
+        combinator: 'AND'
+      },
+      courseInstructors: this.selectedCourseInstructors(),
+      courseAuthors: this.resolvedCourseAuthors(),
+      userTagging: {
+        accessType: this.accessType(),
+        taggedUserIds: this.selectedTaggedUserIds(),
+        batchIds: this.selectedBatchIds()
+      },
+      courseBatches: this.selectedCourseBatches(),
+      publishFrom: this.publishFrom(),
+      publishUntil: this.publishUntil(),
       reviewsConfig: this.reviewsConfig(),
       skills: this.selectedSkillIds(),
       badgeTemplateId: this.selectedBadgeId(),
       badgeTemplateName: this.selectedBadge()?.name || '',
       certificateTemplateId: this.selectedCertificateId(),
       certificateTemplateName: this.selectedCertificate()?.name || '',
-      version: {
+      version: this.existingCourse()?.version || {
         versionNumber: 1,
         label: 'v1.0-draft',
         state: 'draft',
         lockedInPhasesCount: 0
       },
-      versionHistory: [],
-      status: 'draft',
-      usedInPlansCount: 0,
-      usedInPhasesCount: 0,
-      createdBy: user.name,
-      createdById: user.id,
-      createdAt: '01/09/2026',
+      versionHistory: this.existingCourse()?.versionHistory || [],
+      status: this.existingCourse()?.status || 'draft',
+      usedInPlansCount: this.existingCourse()?.usedInPlansCount || 0,
+      usedInPhasesCount: this.existingCourse()?.usedInPhasesCount || 0,
+      createdBy: this.existingCourse()?.createdBy || user.name,
+      createdById: this.existingCourse()?.createdById || user.id,
+      createdAt: this.existingCourse()?.createdAt || '01/09/2026',
       updatedAt: '01/09/2026'
     };
   });
@@ -2095,25 +2584,25 @@ export class CourseCreateComponent implements OnInit {
   }
 
   /**
-   * Dispatches a prominent step alert mentioning the exact step number and description, matching Organization Create
+   * Dispatches a prominent step alert mentioning the exact step number and description
    */
   private showStepAlert(step: number, action: 'entered' | 'completed' | 'back' | 'jump' = 'entered') {
     const stepTitles: Record<number, string> = {
       1: 'Step 1 of 6: Course Details',
       2: 'Step 2 of 6: Structure Setup',
-      3: 'Step 3 of 6: Build Content',
-      4: 'Step 4 of 6: Tagging & Credentials',
-      5: 'Step 5 of 6: Feedback and Grading',
+      3: 'Step 3 of 6: Build Content, Tagging & Grading',
+      4: 'Step 4 of 6: Tagging, Users & Publishing',
+      5: 'Step 5 of 6: Feedback & Grading Audit',
       6: 'Step 6 of 6: Review & Publish'
     };
 
     const stepDescriptions: Record<number, string> = {
-      1: 'Step 1 of 6 — Course Details: Define core identifiers, ownership, category, and visual identity.',
+      1: 'Step 1 of 6 — Course Details: Enter course title, mandatory description (max 500 chars), duration (hours + minutes), and upload cover image.',
       2: 'Step 2 of 6 — Structure Setup: Select layer depth and configure hierarchical naming conventions.',
-      3: 'Step 3 of 6 — Build Content: Assemble curriculum tree, learning modules, and attached assessments.',
-      4: 'Step 4 of 6 — Tagging: Map competency skills from repository, award milestone badges and configure certificate templates with live preview.',
-      5: 'Step 5 of 6 — Feedback and Grading: Configure feedback collection and audit grading coverage.',
-      6: 'Step 6 of 6 — Review & Publish: Audit compliance gates and publish course to catalog.'
+      3: 'Step 3 of 6 — Build & Grading: Assemble curriculum nodes, tag course-level instructors, and configure grading policy & passing rule.',
+      4: 'Step 4 of 6 — Tagging & Access: Map skills, configure badges/certificates, add course authors, set user access & batches, and schedule publish dates.',
+      5: 'Step 5 of 6 — Feedback & Audit: Configure learner feedback settings and audit manual-grading coverage.',
+      6: 'Step 6 of 6 — Review & Publish: Audit blocking validation gates and warnings before publishing.'
     };
 
     let title = stepTitles[step] || `Step ${step} of 6`;
@@ -2144,14 +2633,21 @@ export class CourseCreateComponent implements OnInit {
   jumpToStep(stepId: number) {
     if (stepId > this.currentStep() && this.currentStep() === 1 && this.detailsForm.invalid) {
       this.markFormGroupTouched(this.detailsForm);
-      this.formErrorAlert.set('All mandatory fields are not filled up.');
-      this.lmsService.showToast('Step 1 Validation: All mandatory fields are not filled up before proceeding.', 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
+      const descVal = (this.detailsForm.get('description')?.value || '').trim();
+      const errMsg = !this.detailsForm.get('title')?.value?.trim()
+        ? 'Course title is required.'
+        : !descVal
+          ? 'Course description is mandatory (max 500 characters).'
+          : descVal.length > 500
+            ? 'Course description must not exceed 500 characters.'
+            : 'Please complete all required fields in Step 1.';
+      this.formErrorAlert.set(errMsg);
+      this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
       this.scrollToFirstError();
       return;
     }
     this.formErrorAlert.set(null);
 
-    // Track completed steps
     this.completedSteps.update(set => {
       const next = new Set(set);
       if (this.currentStep() === 1 && this.detailsForm.valid) {
@@ -2172,10 +2668,22 @@ export class CourseCreateComponent implements OnInit {
     const step = this.currentStep();
 
     if (step === 1) {
-      if (this.detailsForm.invalid) {
+      const totalMins = this.durationHours() * 60 + this.durationRemainderMinutes();
+      this.detailsForm.patchValue({ durationMinutes: totalMins });
+      if (this.detailsForm.invalid || totalMins < 1) {
         this.markFormGroupTouched(this.detailsForm);
-        this.formErrorAlert.set('All mandatory fields are not filled up.');
-        this.lmsService.showToast('Step 1 Validation: All mandatory fields are not filled up.', 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
+        const descVal = (this.detailsForm.get('description')?.value || '').trim();
+        const errMsg = !this.detailsForm.get('title')?.value?.trim()
+          ? 'Course title is required.'
+          : !descVal
+            ? 'Course description is mandatory (max 500 characters).'
+            : descVal.length > 500
+              ? 'Course description must not exceed 500 characters.'
+              : totalMins < 1
+                ? 'Estimated duration must be at least 1 minute.'
+                : 'Please complete all required fields in Step 1.';
+        this.formErrorAlert.set(errMsg);
+        this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
         this.scrollToFirstError();
         return;
       }
@@ -2204,12 +2712,30 @@ export class CourseCreateComponent implements OnInit {
       });
 
       this.currentStep.set(3);
-      this.lmsService.showToast('Step 2 (Structure Setup) saved. Proceeding to Step 3 of 6: Build Content.', 'success', 4500, 'Step 2 Completed', 'STEP 3 / 6');
+      this.lmsService.showToast('Step 2 (Structure Setup) saved. Proceeding to Step 3 of 6: Build & Grading.', 'success', 4500, 'Step 2 Completed', 'STEP 3 / 6');
       this.scrollTop();
     } else if (step === 3) {
       if (!this.structureNodes() || this.structureNodes().length === 0) {
-        this.formErrorAlert.set('At least one curriculum section/chapter is required.');
-        this.lmsService.showToast('Step 3 Validation: Add at least one curriculum chapter before proceeding.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
+        this.formErrorAlert.set('At least one curriculum section is required.');
+        this.lmsService.showToast('Step 3 Validation: Add at least one curriculum section before proceeding.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+      if (!this.sectionProgression()) {
+        this.formErrorAlert.set('Select a Section Progression rule in Grading Policy (C-09).');
+        this.lmsService.showToast('Step 3 Validation: Section progression rule is required.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+      if (!this.passCompleteAllContent() && !this.passAssessmentRule()) {
+        this.formErrorAlert.set('Select at least one Course Passing Rule option (C-11).');
+        this.lmsService.showToast('Step 3 Validation: Select at least one Course Passing Rule.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+      if (this.passAssessmentRule() && !this.hasAnyAssessment()) {
+        this.formErrorAlert.set('Passing rule "Pass the assessment" requires at least one assessment in the course (C-11).');
+        this.lmsService.showToast('Step 3 Validation: Add an assessment or uncheck "Pass the assessment".', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
         this.scrollToFirstError();
         return;
       }
@@ -2221,9 +2747,28 @@ export class CourseCreateComponent implements OnInit {
       });
 
       this.currentStep.set(4);
-      this.lmsService.showToast('Step 3 (Build Content) saved. Proceeding to Step 4 of 6: Tagging & Credentials.', 'success', 4500, 'Step 3 Completed', 'STEP 4 / 6');
+      this.lmsService.showToast('Step 3 (Build & Grading) saved. Proceeding to Step 4 of 6: Tagging, Users & Publishing.', 'success', 4500, 'Step 3 Completed', 'STEP 4 / 6');
       this.scrollTop();
     } else if (step === 4) {
+      if (!this.accessType()) {
+        this.formErrorAlert.set('User Tagging: Please select an Access Type (Open to all or Closed batch) before proceeding (C-12, C-17).');
+        this.lmsService.showToast('Step 4 Validation: Access type is required.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+      if (this.accessType() === 'closed_batch' && this.selectedTaggedUserIds().length === 0 && this.selectedBatchIds().length === 0) {
+        this.formErrorAlert.set('Closed batch access requires at least one tagged user or batch (C-12).');
+        this.lmsService.showToast('Step 4 Validation: Tag at least one user or select/create a batch.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+      if (!this.publishFrom().trim()) {
+        this.formErrorAlert.set('Publish From date (DD/MM/YYYY) is required (C-14).');
+        this.lmsService.showToast('Step 4 Validation: Publish from date is required.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
+        this.scrollToFirstError();
+        return;
+      }
+
       this.completedSteps.update(set => {
         const next = new Set(set);
         next.add(4);
@@ -2231,7 +2776,7 @@ export class CourseCreateComponent implements OnInit {
       });
 
       this.currentStep.set(5);
-      this.lmsService.showToast('Step 4 (Tagging & Credentials) saved. Proceeding to Step 5 of 6: Feedback and Grading.', 'success', 4500, 'Step 4 Completed', 'STEP 5 / 6');
+      this.lmsService.showToast('Step 4 (Tagging & Access) saved. Proceeding to Step 5 of 6: Feedback & Audit.', 'success', 4500, 'Step 4 Completed', 'STEP 5 / 6');
       this.scrollTop();
     } else if (step === 5) {
       this.completedSteps.update(set => {
@@ -2241,7 +2786,7 @@ export class CourseCreateComponent implements OnInit {
       });
 
       this.currentStep.set(6);
-      this.lmsService.showToast('Step 5 (Feedback and Grading) saved. Proceeding to Step 6 of 6: Review & Publish.', 'success', 4500, 'Step 5 Completed', 'STEP 6 / 6');
+      this.lmsService.showToast('Step 5 (Feedback & Audit) saved. Proceeding to Step 6 of 6: Review & Publish.', 'success', 4500, 'Step 5 Completed', 'STEP 6 / 6');
       this.scrollTop();
     }
   }
@@ -2260,7 +2805,7 @@ export class CourseCreateComponent implements OnInit {
   onCancel() {
     this.confirmModal.confirmDiscard({
       title: 'Discard Course Changes?',
-      message: 'Are you sure you want to discard your course progress? You can save as a draft to resume later.',
+      message: 'Are you sure you want to discard your progress? You can save this course as Incomplete to resume later from the Courses list.',
       onDraft: () => this.saveAsDraft(),
       onDiscard: () => this.router.navigate(['/courses'])
     });
@@ -2273,7 +2818,7 @@ export class CourseCreateComponent implements OnInit {
     this.lmsService.showToast('Step 1 form fields have been reset to default state.', 'info', 4000, 'Step 1 Reset', 'STEP 1 / 6');
   }
 
-  // Save / Publish Actions
+  // Save as Incomplete (C-01) / Publish Actions
   saveAsDraft() {
     const entity = this.courseEntitySnapshot();
     if (this.isEditMode() && this.editCourseId()) {
@@ -2282,14 +2827,20 @@ export class CourseCreateComponent implements OnInit {
       this.lmsService.addCourseEntity(entity);
     }
     const title = this.detailsForm.value.title || 'Untitled Course';
-    this.lmsService.showToast(`Draft saved at Step ${this.currentStep()} of 6 for "${title}". You can resume anytime from the course library.`, 'success', 5000, `Step ${this.currentStep()} Draft Saved`, `STEP ${this.currentStep()} / 6`);
+    this.lmsService.showToast(
+      `Saved "${title}" as Incomplete at Step ${this.currentStep()} of 6. Resume anytime from the Courses list.`,
+      'success',
+      5000,
+      'Saved as Incomplete',
+      `STEP ${this.currentStep()} / 6`
+    );
     this.router.navigate(['/courses']);
   }
 
   publishCourse() {
     const val = this.validationResult();
     if (!val.publishable) {
-      const err = val.warnings[0] || val.missingMandatoryFields[0] || 'Course failed validation gates.';
+      const err = val.blockingErrors[0] || val.warnings[0] || val.missingMandatoryFields[0] || 'Course failed validation gates.';
       this.formErrorAlert.set(err);
       this.lmsService.showToast('Publish Validation Failed: ' + err, 'error', 5000, 'Publish Gate Blocked', 'STEP 6 / 6');
       this.scrollToFirstError();
@@ -2306,7 +2857,16 @@ export class CourseCreateComponent implements OnInit {
 
     const pub = this.lmsService.publishCourseEntity(targetId);
     if (pub.success) {
-      this.lmsService.showToast(`Course "${this.detailsForm.value.title}" has been published and activated successfully!`, 'success', 5000, 'Course Published', 'LIVE');
+      const isSched = isCourseDateInFuture(this.publishFrom());
+      this.lmsService.showToast(
+        isSched
+          ? `Course "${this.detailsForm.value.title}" has been published and scheduled for ${this.publishFrom()}.`
+          : `Course "${this.detailsForm.value.title}" has been published and activated successfully!`,
+        'success',
+        5000,
+        isSched ? 'Course Scheduled' : 'Course Published',
+        isSched ? 'SCHEDULED' : 'LIVE'
+      );
       this.router.navigate(['/courses']);
     }
   }

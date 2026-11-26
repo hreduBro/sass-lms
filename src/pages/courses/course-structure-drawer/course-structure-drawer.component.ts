@@ -1,6 +1,6 @@
 import { Component, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMetrics } from '../../../models/course.model';
+import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMetrics, formatCourseDuration } from '../../../models/course.model';
 
 @Component({
   selector: 'app-course-structure-drawer',
@@ -20,10 +20,10 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 border border-indigo-500/20 font-mono">
-                    {{ crs.code }}
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
+                    {{ crs.category }}
                   </span>
-                  <span class="text-xs font-semibold text-text-secondary">Structure & Hierarchy</span>
+                  <span class="text-xs font-semibold text-text-secondary">Structure &amp; Governance</span>
                 </div>
                 <h2 class="text-base font-bold text-text-primary mt-0.5 truncate">{{ crs.title }}</h2>
               </div>
@@ -37,10 +37,10 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
             </button>
           </div>
 
-          <!-- Current Structure Highlights Card (Matching Version Modal Top Card) -->
+          <!-- Current Structure Highlights Card -->
           <div class="p-6 border-b border-base-300 bg-base-100">
             <div class="p-4 rounded-2xl bg-base-200/60 border border-base-300 space-y-3">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2.5">
                   <span class="px-2.5 py-1 rounded-lg bg-tenant-500 text-white font-bold text-xs font-mono">
                     {{ crs.structureConfig.layerCount }}-Tier
@@ -49,8 +49,8 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                     <span class="text-xs font-bold text-text-primary">
                       {{ crs.structureConfig.layerLabels.join(' → ') }}
                     </span>
-                    <p class="text-[11px] text-text-secondary">
-                      {{ metrics.totalNodes }} node(s) &bull; {{ metrics.learningCount }} learning &bull; {{ metrics.assessmentCount }} assessments &bull; {{ crs.durationMinutes }}m duration
+                    <p class="text-[11px] text-text-secondary tabular-nums">
+                      {{ metrics.totalNodes }} node(s) &bull; {{ metrics.learningCount }} learning &bull; {{ metrics.assessmentCount }} assessments &bull; {{ formatDuration(crs.durationMinutes) }}
                     </p>
                   </div>
                 </div>
@@ -62,12 +62,23 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                 </div>
               </div>
 
-              <!-- Explanation Notice Card (Matching Independent Snapshot Box Style) -->
-              <div class="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 text-xs text-text-secondary flex items-start gap-2.5">
-                <span class="material-symbols-outlined text-indigo-500 text-base mt-0.5">verified_user</span>
-                <div>
-                  <strong class="text-indigo-600 block mb-0.5">Hierarchical Curriculum Architecture</strong>
-                  Structured across {{ crs.structureConfig.layerCount }} tier(s) ({{ crs.structureConfig.layerLabels.join(' → ') }}). Preserves sequential progression, content prerequisite gating, and grading integrity.
+              <!-- Policy, Access & Course-Level Personnel Summary -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-base-300/70 text-[11px]">
+                <div class="p-2 rounded-xl bg-base-100 border border-base-300">
+                  <span class="text-[10px] text-text-secondary block">Progression</span>
+                  <strong class="text-text-primary">{{ crs.gradingPolicy?.sectionProgression === 'free' ? 'No sequence' : 'Sequential' }}</strong>
+                </div>
+                <div class="p-2 rounded-xl bg-base-100 border border-base-300">
+                  <span class="text-[10px] text-text-secondary block">Access</span>
+                  <strong class="text-text-primary">{{ crs.userTagging?.accessType === 'closed_batch' ? 'Closed batch' : 'Open to all' }}</strong>
+                </div>
+                <div class="p-2 rounded-xl bg-base-100 border border-base-300">
+                  <span class="text-[10px] text-text-secondary block">Instructors</span>
+                  <strong class="text-text-primary">{{ metrics.uniqueInstructors.length }} tagged</strong>
+                </div>
+                <div class="p-2 rounded-xl bg-base-100 border border-base-300">
+                  <span class="text-[10px] text-text-secondary block">Publish From</span>
+                  <strong class="text-text-primary font-mono">{{ crs.publishFrom || 'Not set' }}</strong>
                 </div>
               </div>
             </div>
@@ -109,12 +120,6 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                             <span class="text-[10px] font-bold text-tenant-600 uppercase tracking-wide">
                               {{ crs.structureConfig.layerLabels[0] || 'Tier 1' }}
                             </span>
-                            @if (node1.instructorTags && node1.instructorTags.length > 0) {
-                              <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 border border-indigo-500/20 flex items-center gap-1">
-                                <span class="material-symbols-outlined text-xs">school</span>
-                                {{ node1.instructorTags[0].name }}
-                              </span>
-                            }
                           </div>
                           <h3 class="text-xs font-bold text-text-primary mt-0.5">{{ node1.title }}</h3>
                         </div>
@@ -148,15 +153,6 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                                       }
                                     </div>
                                     <h4 class="font-semibold text-text-primary text-xs">{{ item.title }}</h4>
-                                    @if (item.authors && item.authors.length > 0) {
-                                      <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-text-secondary">
-                                        <span class="material-symbols-outlined text-xs">edit_note</span>
-                                        <span>Authors:</span>
-                                        @for (auth of item.authors; track auth.personId) {
-                                          <span class="font-medium text-text-primary">{{ auth.name }} ({{ auth.kind }})</span>
-                                        }
-                                      </div>
-                                    }
                                   </div>
                                 </div>
                               </div>
@@ -184,12 +180,6 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                                         <span class="text-[9px] font-bold text-tenant-600 uppercase">
                                           {{ crs.structureConfig.layerLabels[1] || 'Tier 2' }}
                                         </span>
-                                        @if (node2.instructorTags && node2.instructorTags.length > 0) {
-                                          <span class="text-[9px] font-medium px-1.5 py-0.2 rounded-full bg-indigo-500/10 text-indigo-600 flex items-center gap-0.5">
-                                            <span class="material-symbols-outlined text-[10px]">school</span>
-                                            {{ node2.instructorTags[0].name }}
-                                          </span>
-                                        }
                                       </div>
                                       <h4 class="text-xs font-semibold text-text-primary">{{ node2.title }}</h4>
                                     </div>
@@ -222,7 +212,7 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                                               </div>
                                             </div>
                                             <span class="text-[10px] text-text-secondary font-mono">
-                                              {{ item.learning?.durationMinutes || item.assessment?.durationMinutes || 15 }}m
+                                              {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 15) }}
                                             </span>
                                           </div>
                                         }
@@ -258,7 +248,7 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
                                                       </span>
                                                     }
                                                     <span class="text-[10px] text-text-secondary font-mono">
-                                                      {{ item.learning?.durationMinutes || item.assessment?.durationMinutes || 15 }}m
+                                                      {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 15) }}
                                                     </span>
                                                   </div>
                                                 </div>
@@ -361,6 +351,10 @@ export class CourseStructureDrawerComponent {
 
   getMetrics(crs: CourseEntity) {
     return summarizeCourseMetrics(crs);
+  }
+
+  formatDuration(minutes: number): string {
+    return formatCourseDuration(minutes);
   }
 
   getChildCountText(node: CourseStructureNode, layerCount: number): string {

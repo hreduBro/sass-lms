@@ -1,60 +1,46 @@
-<div class="space-y-6 pb-16 max-w-7xl mx-auto">
+<div class="max-w-6xl mx-auto space-y-6 pb-10">
 
   <!-- ========================================================================= -->
-  <!-- 1. CLEAN UNBOXED HEADER ROW                                               -->
+  <!-- PAGE HEADER (Clean, zero summary bar per OT-03)                           -->
   <!-- ========================================================================= -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-        <a routerLink="/offline-trainings" class="text-xs font-semibold text-text-secondary hover:text-tenant-600 transition-colors flex items-center gap-1 cursor-pointer">
-          <span class="material-symbols-outlined text-sm">groups_3</span>
-          Offline Trainings
+      <div class="flex items-center gap-2 text-xs font-semibold text-text-secondary mb-1">
+        <a routerLink="/offline-trainings" class="hover:text-tenant-600 transition-colors flex items-center gap-1">
+          <span class="material-symbols-outlined text-base text-tenant-600">groups_3</span>
+          <span>Offline Trainings</span>
         </a>
-        <span class="text-text-secondary text-xs">/</span>
-        <span class="text-xs font-semibold text-tenant-600 dark:text-tenant-400">
-          {{ isEditMode() ? 'Edit Training' : '5-Step Offline Training Wizard' }}
-        </span>
-        <span class="text-text-secondary text-xs">/</span>
-        <span class="text-[11px] font-mono font-bold text-tenant-700 dark:text-tenant-300 px-2 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-950/50 border border-tenant-200 dark:border-tenant-800/40">
-          {{ trainingForm.get('code')?.value || 'TRN-DRAFT' }}
-        </span>
+        <span>/</span>
+        <span class="text-text-primary">{{ isEditMode() ? 'Edit Training' : 'Create Offline Training' }}</span>
       </div>
-
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight flex items-center gap-2.5">
-        <span class="material-symbols-outlined text-tenant-600 text-3xl">add_circle</span>
-        <span>{{ isEditMode() ? 'Edit In-Person Training Module' : 'Design In-Person Offline Training' }}</span>
+      <h1 class="text-2xl font-extrabold text-text-primary tracking-tight">
+        {{ isEditMode() ? 'Edit Offline Training' : 'Design Offline Training' }}
       </h1>
-
-      <p class="text-xs sm:text-sm text-text-secondary mt-0.5 max-w-2xl">
-        Curriculum code, facility & room allocation, trainer assignment, multi-mode evaluation & attendance certification.
+      <p class="text-xs sm:text-sm text-text-secondary mt-0.5">
+        Configure multi-day, multi-session in-person training across 5 focused steps.
       </p>
     </div>
 
-    <div class="flex items-center gap-2.5 flex-wrap">
-      <button type="button" (click)="saveAsDraft()"
-              class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-text-primary hover:text-tenant-600 bg-base-100 hover:bg-base-200 border border-base-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-              title="Save training as draft">
-        <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">bookmark_border</span>
-        <span>Save as Draft</span>
-      </button>
-
-      <button type="button" (click)="cancel()"
-              class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 active:scale-95 text-text-primary text-xs font-semibold border border-base-300 transition-all cursor-pointer">
+    <div class="flex items-center gap-2 shrink-0">
+      <a
+        routerLink="/offline-trainings"
+        class="px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-semibold text-text-primary transition-colors">
         Cancel
-      </button>
-
-      <button type="button" (click)="saveTraining()" [disabled]="trainingForm.invalid"
-              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 disabled:opacity-50 transition-all cursor-pointer">
-        <span class="material-symbols-outlined text-lg">check_circle</span>
-        <span>{{ isEditMode() ? 'Save Changes' : 'Publish & Finalize Training' }}</span>
+      </a>
+      <button
+        type="button"
+        (click)="saveTraining('draft')"
+        class="px-4 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary flex items-center gap-1.5 transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-base">save</span>
+        <span>Save Draft</span>
       </button>
     </div>
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 2. HORIZONTAL CUSTOM STEPPER CARD & STATUS BAR                            -->
+  <!-- 4-STEP HORIZONTAL STEPPER                                                 -->
   <!-- ========================================================================= -->
-  <div class="rounded-3xl bg-base-100 border border-base-300 shadow-sm p-4 sm:p-5 space-y-4">
+  <div class="p-4 sm:p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs">
     <app-stepper
       [steps]="steps"
       [currentStep]="currentStep()"
@@ -62,614 +48,1671 @@
       orientation="horizontal"
       (stepChange)="goToStep($event)">
     </app-stepper>
-
-    <div class="flex items-center justify-between text-xs text-text-secondary pt-3 border-t border-base-200 dark:border-slate-800 flex-wrap gap-3">
-      <div class="flex items-center gap-4 sm:gap-6 flex-wrap">
-        <div class="flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm text-tenant-500">schedule</span>
-          <span>Duration: <strong class="text-text-primary">{{ trainingForm.get('durationHours')?.value || 0 }} hrs ({{ trainingForm.get('durationDays')?.value || 0 }} days)</strong></span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm text-tenant-500">groups</span>
-          <span>Seating Capacity: <strong class="text-tenant-600 dark:text-tenant-400 font-bold font-mono">{{ trainingForm.get('maxCapacity')?.value || 0 }} seats</strong></span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-sm text-tenant-500">fact_check</span>
-          <span>Assessment Mode: <strong class="text-text-primary capitalize">{{ (trainingForm.get('assessmentMode')?.value || 'none').replace('_', ' ') }}</strong></span>
-        </div>
-      </div>
-      <div class="text-xs text-text-secondary">
-        Stage {{ currentStep() }} of 5: <strong class="text-text-primary">{{ getCurrentStepTitle() }}</strong>
-      </div>
-    </div>
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 3. GUIDED 5-STAGE WIZARD WELCOME BANNER                                   -->
+  <!-- STEP 1 · BASIC INFORMATION (OT-01, OT-02, OT-03, OT-04, OT-05)            -->
   <!-- ========================================================================= -->
-  @if (showWelcomeBanner()) {
-    <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-sm flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-10 h-10 rounded-2xl bg-tenant-500 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <span class="material-symbols-outlined text-xl">school</span>
+  @if (currentStep() === 1) {
+    <div class="space-y-6">
+
+      <!-- Section 1A: Identity & Curriculum Category (OT-01) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="border-b border-base-200 pb-3">
+          <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600 text-xl">badge</span>
+            <span>Training Identity &amp; Curriculum Category</span>
+          </h2>
+          <p class="text-xs text-text-secondary mt-0.5">Core identification details and taxonomy classification.</p>
         </div>
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-sm font-bold text-text-primary">Welcome to Offline Training Registration</h3>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-tenant-50 dark:bg-tenant-950/60 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/60 uppercase tracking-wide">
-              Guided 5-Stage Wizard
-            </span>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-12">
+            <label class="block text-xs font-bold text-text-primary mb-1.5">
+              Training Title <span class="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              [value]="title()"
+              (input)="onInputString(title, $event)"
+              placeholder="e.g. BRAC Health Programme: Tactical First-Aid & Community Triage"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500" />
           </div>
-          <p class="text-xs text-text-secondary mt-0.5">
-            Configure offline training sessions across physical classrooms. Follow the horizontal stepper above to set workshop scope, reserve certified rooms, assign faculty, choose assessment criteria, and enforce attendance thresholds.
-          </p>
-        </div>
-      </div>
-      <button type="button" (click)="showWelcomeBanner.set(false)" class="text-text-secondary hover:text-text-primary p-1 rounded-lg hover:bg-base-200 transition-colors cursor-pointer shrink-0" title="Dismiss banner">
-        <span class="material-symbols-outlined text-base">close</span>
-      </button>
-    </div>
-  }
 
-  <!-- SUCCESS ALERT BANNER -->
-  @if (successAlert()) {
-    <div id="form-success-banner" class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between gap-3 shadow-xs animate-in fade-in slide-in-from-top-2">
-      <div class="flex items-center gap-2.5">
-        <span class="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-lg">check_circle</span>
-        <span>{{ successAlert() }}</span>
-      </div>
-      <button type="button" (click)="successAlert.set(null)" class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 p-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer" title="Dismiss alert">
-        <span class="material-symbols-outlined text-sm">close</span>
-      </button>
-    </div>
-  }
+          <div class="md:col-span-12">
+            <label class="block text-xs font-bold text-text-primary mb-1.5">
+              Description &amp; Workshop Scope
+            </label>
+            <textarea
+              rows="3"
+              [value]="description()"
+              (input)="onInputString(description, $event)"
+              placeholder="Summarize the operational focus, target field cadres, and practical workshop outcomes..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500"></textarea>
+          </div>
 
+          <!-- OT-01: Single-select Curriculum Category -->
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-text-primary mb-1.5">
+              Curriculum Category <span class="text-rose-500">*</span>
+            </label>
+            <app-custom-select
+              [options]="categoryOptions"
+              [value]="curriculumCategory()"
+              (valueChange)="curriculumCategory.set($event)"
+              [multiple]="false"
+              [searchable]="true"
+              placeholder="Select a curriculum category...">
+            </app-custom-select>
+            <p class="text-[11px] text-text-secondary mt-1">Single-select list shared with the Course module.</p>
+          </div>
 
-  <!-- ========================================================================= -->
-  <!-- 4. FULL-WIDTH FORM STEPS                                                  -->
-  <!-- ========================================================================= -->
-  <form [formGroup]="trainingForm" (ngSubmit)="saveTraining()" class="space-y-6">
-
-        <!-- STEP 1: BASICS & SCOPE -->
-        @if (currentStep() === 1) {
-          <div class="p-6 sm:p-8 rounded-3xl border border-base-300 bg-base-100 shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-base-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-2xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/40 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-xl">info</span>
-                </div>
-                <div>
-                  <h3 class="text-base font-bold text-text-primary">Step 1: Workshop Information & Scope</h3>
-                  <p class="text-xs text-text-secondary">Official curriculum code, descriptive metadata, and session durations</p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-text-primary mb-1">
-                Workshop Title <span class="text-rose-500">*</span>
-              </label>
-              <input type="text" formControlName="title" placeholder="e.g. Field Emergency Response & Tactical Leadership"
-                     [class.border-rose-500]="isFieldInvalid('title')"
-                     [class.bg-rose-50/20]="isFieldInvalid('title')"
-                     class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-              @if (isFieldInvalid('title')) {
-                <p class="text-[11px] text-rose-500 mt-1">Workshop title is required (up to 150 characters).</p>
-              }
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-text-primary mb-1">
-                Comprehensive Description <span class="text-rose-500">*</span>
-              </label>
-              <textarea formControlName="description" rows="3" placeholder="Provide complete learning outcomes, workshop methodology, and hands-on session breakdowns..."
-                        [class.border-rose-500]="isFieldInvalid('description')"
-                        [class.bg-rose-50/20]="isFieldInvalid('description')"
-                        class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors"></textarea>
-              @if (isFieldInvalid('description')) {
-                <p class="text-[11px] text-rose-500 mt-1">Comprehensive description is required.</p>
-              }
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Curriculum Category <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" formControlName="category"
-                       [class.border-rose-500]="isFieldInvalid('category')"
-                       [class.bg-rose-50/20]="isFieldInvalid('category')"
-                       class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('category')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Category is required.</p>
-                }
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Delivery Duration (Hours) <span class="text-rose-500">*</span>
-                </label>
-                <input type="number" formControlName="durationHours" min="1" max="200"
-                       [class.border-rose-500]="isFieldInvalid('durationHours')"
-                       [class.bg-rose-50/20]="isFieldInvalid('durationHours')"
-                       class="w-full px-3 py-2 text-sm font-mono bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('durationHours')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Duration must be 1 to 200 hours.</p>
-                }
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Estimated Days <span class="text-rose-500">*</span>
-                </label>
-                <input type="number" formControlName="durationDays" min="1" max="30"
-                       [class.border-rose-500]="isFieldInvalid('durationDays')"
-                       [class.bg-rose-50/20]="isFieldInvalid('durationDays')"
-                       class="w-full px-3 py-2 text-sm font-mono bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('durationDays')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Must be at least 1 day.</p>
-                }
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-text-primary mb-1">Target Participant Profile</label>
-              <input type="text" formControlName="targetAudience" placeholder="e.g. Field Officers, Project Managers, Logistics Coordinators"
-                     class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-            </div>
-
-            <div class="flex items-center justify-end pt-4 border-t border-base-300 gap-3">
-              <button type="button" (click)="nextStep()"
-                      class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 cursor-pointer transition-all">
-                <span>Continue to Venue</span>
-                <span class="material-symbols-outlined text-base">arrow_forward</span>
+          <!-- OT-04: Tags alongside Curriculum Category -->
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-text-primary mb-1.5">
+              Tags
+            </label>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                [value]="tagDraft()"
+                (input)="onInputString(tagDraft, $event)"
+                (keydown)="onTagKeydown($event)"
+                placeholder="Type tag and press Enter (e.g. First-Aid, BHP Field)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500" />
+              <button
+                type="button"
+                (click)="addTag()"
+                [disabled]="!tagDraft().trim()"
+                class="px-3.5 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 disabled:opacity-40 text-xs font-bold text-text-primary transition-colors cursor-pointer shrink-0">
+                Add
               </button>
             </div>
-          </div>
-        }
-
-        <!-- STEP 2: VENUE & ROOM ALLOCATION -->
-        @if (currentStep() === 2) {
-          <div class="p-6 sm:p-8 rounded-3xl border border-base-300 bg-base-100 shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-base-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-2xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/40 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-xl">location_city</span>
-                </div>
-                <div>
-                  <h3 class="text-base font-bold text-text-primary">Step 2: Physical Venue & Room Allocation</h3>
-                  <p class="text-xs text-text-secondary">Bind classroom workshop to verified facility and enforce capacity rules</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Designated Training Center <span class="text-rose-500">*</span>
-                </label>
-                <select formControlName="venueId" (change)="onVenueChange($any($event.target).value)"
-                        [class.border-rose-500]="isFieldInvalid('venueId')"
-                        [class.bg-rose-50/20]="isFieldInvalid('venueId')"
-                        class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors">
-                  <option value="">-- Select Verified Training Center --</option>
-                  @for (v of venues(); track v.venueId) {
-                    <option [value]="v.venueId">{{ v.name }} ({{ v.address.city }})</option>
-                  }
-                </select>
-                @if (isFieldInvalid('venueId')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Please select a designated training venue.</p>
+            @if (tags().length > 0) {
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                @for (tag of tags(); track tag) {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base-200 text-text-primary border border-base-300 text-xs font-medium">
+                    <span>{{ tag }}</span>
+                    <button type="button" (click)="removeTag(tag)" class="text-text-secondary hover:text-rose-600 cursor-pointer flex items-center">
+                      <span class="material-symbols-outlined text-sm">close</span>
+                    </button>
+                  </span>
                 }
-              </div>
-
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Classroom / Hall <span class="text-rose-500">*</span>
-                </label>
-                <select formControlName="roomId" (change)="onRoomChange($any($event.target).value)"
-                        [class.border-rose-500]="isFieldInvalid('roomId')"
-                        [class.bg-rose-50/20]="isFieldInvalid('roomId')"
-                        class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors">
-                  <option value="">-- Select Room / Auditorium --</option>
-                  @for (r of availableRooms(); track r.roomId) {
-                    <option [value]="r.roomId">{{ r.name }} — {{ r.capacity }} Max Seats</option>
-                  }
-                </select>
-                @if (isFieldInvalid('roomId')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Please select an assigned classroom / hall.</p>
-                }
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-text-primary mb-1">
-                Configured Enrollment Capacity <span class="text-rose-500">*</span>
-              </label>
-              <input type="number" formControlName="maxCapacity" min="1" max="1000"
-                     [class.border-rose-500]="isFieldInvalid('maxCapacity')"
-                     [class.bg-rose-50/20]="isFieldInvalid('maxCapacity')"
-                     class="w-full max-w-xs px-3 py-2 text-sm font-mono bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-              @if (isFieldInvalid('maxCapacity')) {
-                <p class="text-[11px] text-rose-500 mt-1">Capacity must be at least 1 seat.</p>
-              } @else {
-                <p class="text-[11px] text-text-secondary mt-1">Classroom enrollments exceeding this capacity will trigger over-capacity alerts.</p>
-              }
-            </div>
-
-            @if (selectedRoom(); as r) {
-              <div class="p-4 rounded-2xl bg-base-200/50 border border-base-300 space-y-2">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-text-primary">Room Specs & Installed Equipment:</span>
-                  <span class="text-tenant-600 dark:text-tenant-400 font-mono font-bold">{{ r.capacity }} physical seats</span>
-                </div>
-                <div class="flex flex-wrap gap-2 text-xs text-text-secondary pt-1">
-                  @if (r.equipment.projector) { <span class="px-2.5 py-0.5 rounded-lg bg-base-100 border border-base-300 flex items-center gap-1"><span class="material-symbols-outlined text-sm text-tenant-600">videocam</span> Projector</span> }
-                  @if (r.equipment.soundSystem) { <span class="px-2.5 py-0.5 rounded-lg bg-base-100 border border-base-300 flex items-center gap-1"><span class="material-symbols-outlined text-sm text-tenant-600">speaker</span> Sound</span> }
-                  @if (r.equipment.microphone) { <span class="px-2.5 py-0.5 rounded-lg bg-base-100 border border-base-300 flex items-center gap-1"><span class="material-symbols-outlined text-sm text-tenant-600">mic</span> Mic</span> }
-                  @if (r.equipment.displayScreen) { <span class="px-2.5 py-0.5 rounded-lg bg-base-100 border border-base-300 flex items-center gap-1"><span class="material-symbols-outlined text-sm text-tenant-600">tv</span> Screen</span> }
-                </div>
               </div>
             }
-
-            <div class="flex items-center justify-between pt-4 border-t border-base-300">
-              <button type="button" (click)="prevStep()"
-                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold border border-base-300 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-base">arrow_back</span>
-                <span>Previous Step</span>
-              </button>
-              <button type="button" (click)="nextStep()"
-                      class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 cursor-pointer transition-all">
-                <span>Continue to Trainers</span>
-                <span class="material-symbols-outlined text-base">arrow_forward</span>
-              </button>
-            </div>
           </div>
-        }
+        </div>
+      </div>
 
-        <!-- STEP 3: FACULTY & TRAINERS -->
-        @if (currentStep() === 3) {
-          <div class="p-6 sm:p-8 rounded-3xl border border-base-300 bg-base-100 shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-base-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-2xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/40 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-xl">school</span>
+      <!-- Section 1B: Visual Identity (Unified Upload-Only Cover Image Design) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex items-center gap-2.5 pb-3 border-b border-base-200">
+          <div class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">palette</span>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-text-primary">Visual Identity</h2>
+            <p class="text-[11px] text-text-secondary">Upload a 16:9 training cover image (optional)</p>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm text-tenant-600">add_photo_alternate</span>
+              <span>Upload Image</span>
+            </label>
+            <span class="text-[11px] font-mono text-text-secondary">16:9 Ratio • Max 5 MB</span>
+          </div>
+
+          <!-- Hidden file input -->
+          <input
+            #coverFileInput
+            type="file"
+            accept="image/jpeg,image/jpg,image/png,image/webp,image/svg+xml"
+            class="hidden"
+            (change)="onCoverFileUpload($event)" />
+
+          @if (coverImage()) {
+            <div class="relative rounded-2xl overflow-hidden border border-tenant-500/40 bg-base-100 p-3 sm:p-4 space-y-3">
+              <div class="relative w-full aspect-video max-h-56 sm:max-h-64 rounded-xl overflow-hidden border border-base-300 shadow-xs group bg-base-300">
+                <img
+                  [src]="coverImage()"
+                  alt="Uploaded Training Banner"
+                  class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                  referrerpolicy="no-referrer" />
+
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity"></div>
+
+                <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                  <span class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs text-emerald-400">check_circle</span>
+                    Active Training Banner (16:9)
+                  </span>
                 </div>
-                <div>
-                  <h3 class="text-base font-bold text-text-primary">Step 3: Primary Instructor & Co-Facilitators</h3>
-                  <p class="text-xs text-text-secondary">Default trainer profile (can be overridden when embedding into specific courses)</p>
+
+                <div class="absolute inset-0 flex items-center justify-center gap-2.5 opacity-0 group-hover:opacity-100 bg-black/40 backdrop-blur-2xs transition-opacity duration-200">
+                  <button
+                    type="button"
+                    (click)="coverFileInput.click()"
+                    class="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold shadow-lg hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-sm">sync</span>
+                    Change Image
+                  </button>
+                  <button
+                    type="button"
+                    (click)="clearCoverImage()"
+                    class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-lg hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-sm">delete</span>
+                    Remove
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-sm">image</span>
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold text-text-primary truncate max-w-[220px] sm:max-w-xs">
+                        {{ uploadedCoverFileName() || 'Training Cover Image' }}
+                      </span>
+                      @if (uploadedCoverFileSize()) {
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-base-300 text-text-secondary font-semibold">
+                          {{ uploadedCoverFileSize() }}
+                        </span>
+                      }
+                    </div>
+                    <span class="text-[10px] text-text-secondary">Cropped to 16:9 ratio for Training Catalog &amp; Overview headers</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="coverFileInput.click()"
+                    class="px-3 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary text-xs font-semibold border border-base-300 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors">
+                    <span class="material-symbols-outlined text-xs">sync</span>
+                    Replace File
+                  </button>
+                  <button
+                    type="button"
+                    (click)="clearCoverImage()"
+                    class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold border border-rose-200 dark:border-rose-800/60 flex items-center gap-1 cursor-pointer transition-colors">
+                    <span class="material-symbols-outlined text-xs">delete</span>
+                    Remove
+                  </button>
                 </div>
               </div>
             </div>
+          } @else {
+            <!-- Drag and drop upload area -->
+            <div
+              (dragover)="onCoverDragOver($event)"
+              (dragleave)="onCoverDragLeave($event)"
+              (drop)="onCoverDrop($event)"
+              (click)="coverFileInput.click()"
+              class="relative border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all cursor-pointer group flex flex-col items-center justify-center gap-3"
+              [class]="isCoverDraggingOver()
+                ? 'border-tenant-500 bg-tenant-500/10 ring-4 ring-tenant-500/20'
+                : 'border-base-300 bg-base-100 hover:bg-base-200/60 hover:border-tenant-400'">
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Primary Trainer ID <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" formControlName="primaryTrainerId"
-                       [class.border-rose-500]="isFieldInvalid('primaryTrainerId')"
-                       [class.bg-rose-50/20]="isFieldInvalid('primaryTrainerId')"
-                       class="w-full px-3 py-2 text-sm font-mono bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('primaryTrainerId')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Primary Trainer ID is required.</p>
-                }
+              <div class="w-12 h-12 rounded-2xl bg-tenant-500/10 dark:bg-tenant-500/20 text-tenant-600 dark:text-tenant-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <span class="material-symbols-outlined text-2xl">cloud_upload</span>
               </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Instructor Full Name <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" formControlName="primaryTrainerName"
-                       [class.border-rose-500]="isFieldInvalid('primaryTrainerName')"
-                       [class.bg-rose-50/20]="isFieldInvalid('primaryTrainerName')"
-                       class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('primaryTrainerName')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Instructor Full Name is required.</p>
-                }
+              <div class="space-y-1">
+                <p class="text-xs sm:text-sm font-bold text-text-primary">
+                  Drag and drop your training banner image here, or
+                  <span class="text-tenant-600 dark:text-tenant-400 underline underline-offset-2">browse files</span>
+                </p>
+                <p class="text-[11px] text-text-secondary">
+                  Recommended: 16:9 ratio (1200 &times; 675 or 800 &times; 450)
+                </p>
               </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">Instructor Email</label>
-                <input type="email" formControlName="primaryTrainerEmail"
-                       class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">Co-Facilitator 1</label>
-                <input type="text" formControlName="coTrainerName1" placeholder="e.g. Fatima Rahman"
-                       class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-[10px] font-mono font-semibold text-text-secondary">
+                  JPEG, JPG, PNG, WebP, SVG &bull; Max 5 MB
+                </span>
               </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">Co-Facilitator 2</label>
-                <input type="text" formControlName="coTrainerName2" placeholder="e.g. Tariqul Islam"
-                       class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-              </div>
-            </div>
-
-            <!-- Reusable Attachments Section -->
-            <div class="border-t border-base-300 pt-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h4 class="text-xs font-bold text-text-primary uppercase tracking-wider">Reusable Training Materials</h4>
-                  <p class="text-[11px] text-text-secondary">Slides, manuals, and handouts bundled with this module</p>
+              @if (coverUploadError()) {
+                <div class="mt-1 text-xs text-rose-500 flex items-center gap-1 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20">
+                  <span class="material-symbols-outlined text-xs">error</span>
+                  <span>{{ coverUploadError() }}</span>
                 </div>
-                <button type="button" (click)="addAttachment()"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold border border-base-300 transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-sm">add</span>
-                  <span>Add Material</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Section 1C: Key Learning Competencies (Multi-Select Dropdown) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-3 border-b border-base-200 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600 text-xl">checklist</span>
+              <span>Key Learning</span>
+            </h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Select the core outcomes and competencies trainees will master in this training.
+            </p>
+          </div>
+          @if (competencies().length > 0) {
+            <span class="px-2.5 py-1 rounded-lg bg-tenant-50 dark:bg-tenant-500/15 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-xs font-mono font-bold tabular-nums shrink-0">
+              {{ competencies().length }} selected
+            </span>
+          }
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-text-primary mb-1.5">
+              Key Learning Competencies
+            </label>
+            <app-custom-select
+              [options]="keyLearningDropdownOptions()"
+              [value]="selectedKeyLearningSkillIds()"
+              (valueChange)="onKeyLearningSelectionChange($event)"
+              [multiple]="true"
+              [searchable]="true"
+              [maxDisplayTags]="6"
+              leadingIcon="psychology"
+              placeholder="Select key learning competencies from Skills repository...">
+            </app-custom-select>
+          </div>
+
+          @if (competencies().length > 0) {
+            <div class="flex flex-wrap gap-2 pt-1">
+              @for (comp of competencies(); track comp.id) {
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-base-200/70 border border-base-300 text-xs">
+                  <span class="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
+                  <span class="font-semibold text-text-primary">{{ comp.label }}</span>
+                  @if (comp.clusterName) {
+                    <span class="text-[11px] text-text-secondary">&middot; {{ comp.clusterName }}</span>
+                  }
+                  <button
+                    type="button"
+                    (click)="removeCompetency(comp.id)"
+                    class="text-text-secondary hover:text-rose-600 cursor-pointer flex items-center"
+                    title="Remove">
+                    <span class="material-symbols-outlined text-sm">close</span>
+                  </button>
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Section 1D: Estimated Days directly followed by Session Schedule (OT-05) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="border-b border-base-200 pb-3">
+          <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600 text-xl">calendar_month</span>
+            <span>Duration &amp; Session Schedule</span>
+          </h2>
+          <p class="text-xs text-text-secondary mt-0.5">
+            Set planned duration in days, then pick the exact dates this training runs. Step 2 day rows are generated automatically from your picked dates.
+          </p>
+        </div>
+
+        <!-- Estimated Days -->
+        <div class="max-w-xs">
+          <label class="block text-xs font-bold text-text-primary mb-1.5">
+            Estimated Days
+          </label>
+          <div class="flex items-center gap-2.5">
+            <input
+              type="number"
+              min="1"
+              max="30"
+              [value]="estimatedDays()"
+              (input)="onEstimatedDaysInput($event)"
+              class="w-28 px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-sm font-mono font-bold text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500" />
+            <span class="text-xs text-text-secondary">planned delivery day{{ estimatedDays() === 1 ? '' : 's' }}</span>
+          </div>
+        </div>
+
+        <!-- Session Schedule Calendar (Directly after Estimated Days per OT-05) -->
+        <div>
+          <label class="block text-xs font-bold text-text-primary mb-2">
+            Session Schedule (Pick Training Dates) <span class="text-rose-500">*</span>
+          </label>
+          <app-multi-date-picker
+            [selectedDates]="sessionDates()"
+            [estimatedDays]="estimatedDays()"
+            (datesChange)="onSessionDatesChange($event)">
+          </app-multi-date-picker>
+        </div>
+      </div>
+
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- STEP 2 · TRAINING STRUCTURE (OT-06, OT-07, OT-08, OT-09)                  -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 2) {
+    <div class="space-y-6">
+
+      <!-- Shared Content Attachment Bar (applies to every day/venue/batch by default) -->
+      <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600 text-lg">folder_shared</span>
+              <span>Shared Training Content (Optional)</span>
+            </h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Applies by default to every day, venue, and batch below. Any venue row can override with its own materials.
+            </p>
+          </div>
+          <span class="text-xs font-mono font-bold text-text-secondary tabular-nums">
+            {{ sharedContentIds().length }} repository item{{ sharedContentIds().length === 1 ? '' : 's' }}
+          </span>
+        </div>
+
+        <app-custom-select
+          [options]="learningContentOptions()"
+          [value]="sharedContentIds()"
+          (valueChange)="onSharedContentChange($event)"
+          [multiple]="true"
+          [searchable]="true"
+          placeholder="Select optional shared courseware from Content Repository...">
+        </app-custom-select>
+      </div>
+
+      <!-- OT-07: Day -> Time Slot -> Instructor -> Venue -> Batch -> Content Structure -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600 text-xl">account_tree</span>
+              <span>Day → Time Slot → Instructor → Venue → Batch Schedule</span>
+            </h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Each day comes from Step 1. Select the session start and end time first to view available instructors, venues, and rooms/halls. Venues with multiple rooms stay available until all rooms are booked for that time slot, and resources become free immediately after a session ends.
+            </p>
+          </div>
+        </div>
+
+        @if (daySchedules().length === 0) {
+          <div class="p-8 rounded-2xl bg-base-100 border border-dashed border-base-300 text-center space-y-2">
+            <span class="material-symbols-outlined text-3xl text-text-secondary/60">event_busy</span>
+            <h3 class="text-sm font-bold text-text-primary">No session dates configured</h3>
+            <p class="text-xs text-text-secondary">Return to Step 1 to pick at least one session date on the calendar.</p>
+            <button
+              type="button"
+              (click)="goToStep(1)"
+              class="mt-2 px-4 py-2 rounded-xl bg-tenant-600 text-white text-xs font-bold cursor-pointer">
+              Go to Step 1
+            </button>
+          </div>
+        } @else {
+          @for (day of daySchedules(); track day.date) {
+            <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs">
+              <!-- Day Row Header -->
+              <div class="px-5 py-3.5 bg-base-200/70 border-b border-base-300 rounded-t-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="px-2.5 py-1 rounded-lg bg-tenant-600 text-white text-xs font-extrabold tracking-wide tabular-nums">
+                    DAY {{ day.dayNumber }}
+                  </span>
+                  <span class="text-sm font-bold text-text-primary font-mono tabular-nums">{{ day.date }}</span>
+                  <span class="text-xs text-text-secondary tabular-nums">
+                    ({{ day.venues.length }} session{{ day.venues.length === 1 ? '' : 's' }})
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="addVenueToDay(day.date)"
+                  class="px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-tenant-50 dark:hover:bg-tenant-500/15 border border-base-300 hover:border-tenant-500/40 text-xs font-bold text-tenant-700 dark:text-tenant-300 flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto">
+                  <span class="material-symbols-outlined text-base">add_circle</span>
+                  <span>Add Session</span>
                 </button>
               </div>
 
-              <div class="space-y-2">
-                @for (att of attachments(); track att.attachmentId; let idx = $index) {
-                  <div class="p-3 rounded-xl bg-base-200/50 border border-base-300 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5 truncate">
-                      <span class="material-symbols-outlined text-tenant-600">description</span>
-                      <span class="text-xs font-semibold text-text-primary truncate">{{ att.title }}</span>
-                      <span class="text-[10px] font-mono uppercase bg-base-300/60 px-1.5 py-0.5 rounded text-text-secondary">{{ att.fileType }}</span>
+              <!-- Sessions under this Day -->
+              <div class="divide-y divide-base-200">
+                @for (vRow of day.venues; track vRow.id; let vIdx = $index) {
+                  @let rowTraineeCount = getRowTraineeCount(vRow);
+                  @let exceedsCap = vRow.roomCapacity && vRow.roomCapacity > 0 && rowTraineeCount > vRow.roomCapacity;
+                  @let validTime = hasValidTimeRange(vRow);
+                  @let instSummary = getInstructorAvailabilitySummary(day, vRow.id);
+                  @let venueSummary = getVenueAvailabilitySummary(day, vRow.id);
+                  @let roomSummary = getRoomAvailabilitySummary(day, vRow.id, vRow.venueId);
+
+                  <div class="p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="flex items-center gap-2 text-xs font-bold text-text-secondary flex-wrap">
+                        <span class="material-symbols-outlined text-base text-tenant-600">subdirectory_arrow_right</span>
+                        <span class="text-text-primary">Session {{ vIdx + 1 }}</span>
+                        @if (validTime) {
+                          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-tenant-50 dark:bg-tenant-500/15 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-[11px] font-mono font-bold tabular-nums">
+                            <span class="material-symbols-outlined text-[13px]">schedule</span>
+                            <span>{{ formatRowTimeRange(vRow) }}</span>
+                          </span>
+                        }
+                        @if (vRow.contentOverride) {
+                          <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
+                            Content Overridden
+                          </span>
+                        }
+                      </div>
+                      <button
+                        type="button"
+                        (click)="removeVenueRow(day.date, vRow.id)"
+                        class="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">delete</span>
+                        <span>Remove Session</span>
+                      </button>
                     </div>
-                    <button type="button" (click)="removeAttachment(idx)" class="text-error hover:opacity-80 p-1 cursor-pointer">
-                      <span class="material-symbols-outlined text-base">delete</span>
+
+                    <!-- Row 1: Session Time FIRST, then Instructor (based on time availability) -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                      <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                          Start Time <span class="text-rose-500">*</span>
+                        </label>
+                        <app-custom-select
+                          [options]="startTimeOptions"
+                          [value]="vRow.startTime || ''"
+                          (valueChange)="onStartTimeChange(day.date, vRow.id, $event)"
+                          [searchable]="true"
+                          leadingIcon="schedule"
+                          placeholder="Start time...">
+                        </app-custom-select>
+                      </div>
+
+                      <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                          End Time <span class="text-rose-500">*</span>
+                        </label>
+                        <app-custom-select
+                          [options]="getEndTimeOptions(vRow.startTime)"
+                          [value]="vRow.endTime || ''"
+                          (valueChange)="onEndTimeChange(day.date, vRow.id, $event)"
+                          [disabled]="!vRow.startTime"
+                          [searchable]="true"
+                          leadingIcon="schedule"
+                          [placeholder]="vRow.startTime ? 'End time...' : 'Pick start time first...'">
+                        </app-custom-select>
+                      </div>
+
+                      <div class="md:col-span-6">
+                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                          <label class="block text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                            Instructor <span class="text-rose-500">*</span>
+                          </label>
+                          @if (validTime) {
+                            <div class="flex items-center gap-1.5 text-[10px] font-mono font-bold tabular-nums">
+                              <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                {{ instSummary.available }} Available
+                              </span>
+                              @if (instSummary.unavailable > 0) {
+                                <span class="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                  {{ instSummary.unavailable }} Unavailable
+                                </span>
+                              }
+                            </div>
+                          } @else {
+                            <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              Select time first to check availability
+                            </span>
+                          }
+                        </div>
+                        <app-custom-select
+                          [options]="getInstructorOptionsForRow(day, vRow.id)"
+                          [value]="vRow.instructorId"
+                          (valueChange)="onInstructorChange(day.date, vRow.id, $event)"
+                          [disabled]="!validTime"
+                          [searchable]="true"
+                          [clearable]="true"
+                          [placeholder]="validTime ? 'Select available instructor...' : 'Select start & end time first...'">
+                        </app-custom-select>
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Venue (based on time availability) & Room / Hall -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                      <div class="md:col-span-7">
+                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                          <label class="block text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                            Venue <span class="text-rose-500">*</span>
+                          </label>
+                          @if (validTime) {
+                            <div class="flex items-center gap-1.5 text-[10px] font-mono font-bold tabular-nums">
+                              <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                {{ venueSummary.available }} Available
+                              </span>
+                              @if (venueSummary.unavailable > 0) {
+                                <span class="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                  {{ venueSummary.unavailable }} Unavailable
+                                </span>
+                              }
+                            </div>
+                          } @else {
+                            <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              Select time first to check availability
+                            </span>
+                          }
+                        </div>
+                        <app-custom-select
+                          [options]="getVenueOptionsForRow(day, vRow.id)"
+                          [value]="vRow.venueId"
+                          (valueChange)="onVenueChange(day.date, vRow.id, $event)"
+                          [disabled]="!validTime"
+                          [searchable]="true"
+                          [clearable]="true"
+                          [placeholder]="validTime ? 'Select available venue...' : 'Select start & end time first...'">
+                        </app-custom-select>
+                      </div>
+
+                      <div class="md:col-span-5">
+                        <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                          <label class="block text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                            Room / Hall
+                            @if (venueHasActiveRooms(vRow.venueId)) {
+                              <span class="text-rose-500">*</span>
+                            }
+                          </label>
+                          @if (validTime && vRow.venueId && (roomSummary.available + roomSummary.unavailable) > 0) {
+                            <div class="flex items-center gap-1.5 text-[10px] font-mono font-bold tabular-nums">
+                              <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                {{ roomSummary.available }} Available
+                              </span>
+                              @if (roomSummary.unavailable > 0) {
+                                <span class="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                  {{ roomSummary.unavailable }} Unavailable
+                                </span>
+                              }
+                            </div>
+                          }
+                        </div>
+                        <app-custom-select
+                          [options]="getRoomOptionsForRow(day, vRow.id, vRow.venueId)"
+                          [value]="vRow.roomId || ''"
+                          (valueChange)="onRoomChange(day.date, vRow.id, vRow.venueId, $event)"
+                          [disabled]="!validTime || !vRow.venueId"
+                          [searchable]="true"
+                          [clearable]="true"
+                          [placeholder]="!validTime ? 'Select time first...' : (vRow.venueId ? 'Select available room / hall...' : 'Select venue first...')">
+                        </app-custom-select>
+                      </div>
+                    </div>
+
+                    <!-- Batches Row -->
+                    <div class="p-3.5 rounded-xl bg-base-200/40 border border-base-200 space-y-2.5">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary flex items-center gap-2">
+                          <span>Assigned Batches (1..n) <span class="text-rose-500">*</span></span>
+                          @if (vRow.roomCapacity) {
+                            <span
+                              class="px-2 py-0.5 rounded-md text-[10px] font-mono tabular-nums"
+                              [class]="exceedsCap
+                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300'
+                                : 'bg-base-100 text-text-secondary border border-base-300'">
+                              {{ rowTraineeCount }} / {{ vRow.roomCapacity }} seats
+                            </span>
+                          }
+                        </div>
+                        <button
+                          type="button"
+                          (click)="openCreateBatchModal(day.date, vRow.id)"
+                          class="text-xs font-bold text-tenant-600 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto">
+                          <span class="material-symbols-outlined text-sm">add</span>
+                          <span>New Batch (Tag / Bulk CSV)</span>
+                        </button>
+                      </div>
+
+                      @if (batches().length > 0) {
+                        <div class="flex flex-wrap gap-2">
+                          @for (batch of batches(); track batch.id) {
+                            @let isSelected = vRow.batchIds.includes(batch.id);
+                            @let usedElsewhere = isBatchUsedElsewhereOnDay(day, vRow.id, batch.id);
+                            <button
+                              type="button"
+                              (click)="toggleBatchOnRow(day.date, vRow.id, batch.id)"
+                              [disabled]="usedElsewhere && !isSelected"
+                              class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                              [class]="isSelected
+                                ? 'bg-tenant-600 text-white border-tenant-600 shadow-2xs'
+                                : 'bg-base-100 text-text-primary border-base-300 hover:border-tenant-500/60'">
+                              <span class="material-symbols-outlined text-sm">
+                                {{ isSelected ? 'check_box' : (usedElsewhere ? 'block' : 'check_box_outline_blank') }}
+                              </span>
+                              <span>{{ batch.name }}</span>
+                              <span class="text-[10px] font-mono opacity-80">({{ batch.members.length }})</span>
+                            </button>
+                          }
+                        </div>
+                      } @else {
+                        <p class="text-xs text-text-secondary">Create at least one batch to assign trainees to this venue.</p>
+                      }
+
+                      @if (exceedsCap) {
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 pt-1">
+                          <span class="material-symbols-outlined text-sm">warning</span>
+                          <span>Warning: Assigned trainee count ({{ rowTraineeCount }}) exceeds {{ vRow.roomName || 'room' }} capacity ({{ vRow.roomCapacity }}).</span>
+                        </div>
+                      }
+                    </div>
+
+                    <!-- Content Attachment (Inherits Shared OR Per-Row Override) -->
+                    <div class="p-3.5 rounded-xl bg-base-200/30 border border-base-200 space-y-2.5">
+                      <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 text-xs">
+                          <span class="material-symbols-outlined text-base text-text-secondary">menu_book</span>
+                          @if (vRow.contentOverride) {
+                            <span class="font-bold text-text-primary">Custom Content Override</span>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
+                              Overridden
+                            </span>
+                          } @else {
+                            <span class="font-semibold text-text-secondary">
+                              @if (sharedContentIds().length > 0) {
+                                Inheriting {{ sharedContentIds().length }} shared content item{{ sharedContentIds().length === 1 ? '' : 's' }}
+                              } @else {
+                                No content attached (optional)
+                              }
+                            </span>
+                          }
+                        </div>
+
+                        <button
+                          type="button"
+                          (click)="toggleRowContentOverride(day.date, vRow.id)"
+                          class="px-2.5 py-1 rounded-lg border border-base-300 bg-base-100 hover:bg-base-200 text-[11px] font-bold text-text-primary cursor-pointer">
+                          {{ vRow.contentOverride ? 'Revert to Shared Default' : 'Override Content for Venue' }}
+                        </button>
+                      </div>
+
+                      @if (vRow.contentOverride) {
+                        <app-custom-select
+                          [options]="learningContentOptions()"
+                          [value]="vRow.contentItemIds"
+                          (valueChange)="onRowContentChange(day.date, vRow.id, $event)"
+                          [multiple]="true"
+                          [searchable]="true"
+                          placeholder="Choose venue-specific repository content...">
+                        </app-custom-select>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="p-6 text-center space-y-2">
+                    <p class="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                      Every scheduled day requires at least one venue.
+                    </p>
+                    <button
+                      type="button"
+                      (click)="addVenueToDay(day.date)"
+                      class="px-3.5 py-1.5 rounded-xl bg-tenant-600 text-white text-xs font-bold cursor-pointer">
+                      + Add Venue to Day {{ day.dayNumber }}
                     </button>
                   </div>
                 }
               </div>
             </div>
+          }
+        }
+      </div>
 
-            <div class="flex items-center justify-between pt-4 border-t border-base-300">
-              <button type="button" (click)="prevStep()"
-                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold border border-base-300 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-base">arrow_back</span>
-                <span>Previous Step</span>
-              </button>
-              <button type="button" (click)="nextStep()"
-                      class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 cursor-pointer transition-all">
-                <span>Continue to Assessment</span>
-                <span class="material-symbols-outlined text-base">arrow_forward</span>
-              </button>
-            </div>
+      <!-- OT-09: Skills Multi-Select (Skill Name and Skill Cluster ONLY) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-base-200 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600 text-lg">psychology</span>
+              <span>Mapped Skills</span>
+            </h2>
+            <p class="text-xs text-text-secondary mt-0.5">Search and select skills by skill name and skill cluster.</p>
+          </div>
+          <span class="text-xs font-mono font-bold text-text-secondary tabular-nums">
+            {{ selectedSkillIds().length }} selected
+          </span>
+        </div>
+
+        <div class="relative">
+          <span class="material-symbols-outlined text-base text-text-secondary absolute left-3 top-1/2 -translate-y-1/2">search</span>
+          <input
+            type="text"
+            [value]="skillSearchQuery()"
+            (input)="onInputString(skillSearchQuery, $event)"
+            placeholder="Search by skill name or skill cluster..."
+            class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500" />
+        </div>
+
+        <!-- Selected Skill Chips -->
+        @if (selectedSkillObjects().length > 0) {
+          <div class="flex flex-wrap gap-2">
+            @for (sk of selectedSkillObjects(); track sk.skillId) {
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-tenant-50 dark:bg-tenant-500/15 border border-tenant-500/30 text-xs">
+                <span class="font-bold text-text-primary">{{ sk.name }}</span>
+                <span class="text-[11px] text-text-secondary">· {{ sk.clusterName || 'General' }}</span>
+                <button type="button" (click)="toggleSkill(sk.skillId)" class="text-text-secondary hover:text-rose-600 cursor-pointer flex items-center">
+                  <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+              </span>
+            }
           </div>
         }
 
-        <!-- STEP 4: ASSESSMENT ARCHITECTURE -->
-        @if (currentStep() === 4) {
-          <div class="p-6 sm:p-8 rounded-3xl border border-base-300 bg-base-100 shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-base-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-2xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/40 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-xl">fact_check</span>
-                </div>
-                <div>
-                  <h3 class="text-base font-bold text-text-primary">Step 4: Multi-Mode Assessment Architecture</h3>
-                  <p class="text-xs text-text-secondary">Configure Mode A (Referenced), Mode B (Inline Exam), Mode C (Manual Viva Rubric), or No Grading</p>
-                </div>
+        <!-- Skill Picker List (Shows ONLY skill name & skill cluster per OT-09) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+          @for (skill of filteredSkillsForStep2(); track skill.skillId) {
+            @let picked = isSkillSelected(skill.skillId);
+            <button
+              type="button"
+              (click)="toggleSkill(skill.skillId)"
+              class="p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer"
+              [class]="picked
+                ? 'bg-tenant-50/70 dark:bg-tenant-500/15 border-tenant-500/50'
+                : 'bg-base-100 border-base-300 hover:bg-base-200/50'">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-text-primary truncate">{{ skill.name }}</div>
+                <div class="text-[11px] text-text-secondary truncate mt-0.5">{{ skill.clusterName || 'Unassigned Cluster' }}</div>
               </div>
+              <span class="material-symbols-outlined text-base shrink-0"
+                [class]="picked ? 'text-tenant-600' : 'text-text-secondary/50'">
+                {{ picked ? 'check_circle' : 'add_circle_outline' }}
+              </span>
+            </button>
+          } @empty {
+            <div class="sm:col-span-2 p-4 text-center text-xs text-text-secondary">
+              No skills match "{{ skillSearchQuery() }}".
             </div>
+          }
+        </div>
+      </div>
 
-            <!-- Mode Selector Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label [class]="trainingForm.get('assessmentMode')?.value === 'manual_marks' 
-                             ? 'p-4 rounded-2xl border-2 border-tenant-500 bg-tenant-50/20 dark:bg-tenant-950/20 shadow-xs cursor-pointer flex flex-col justify-between' 
-                             : 'p-4 rounded-2xl border border-base-300 bg-base-200/30 hover:border-tenant-300 cursor-pointer flex flex-col justify-between'">
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl">rate_review</span>
-                    <span class="font-bold text-sm text-text-primary">Mode C: Manual Marks</span>
-                  </div>
-                  <input type="radio" formControlName="assessmentMode" value="manual_marks" class="accent-tenant-500" />
-                </div>
-                <p class="text-xs text-text-secondary">
-                  Instructor evaluates students with classroom participation, viva scores, and practical simulation rubrics.
-                </p>
-              </label>
+    </div>
+  }
 
-              <label [class]="trainingForm.get('assessmentMode')?.value === 'reference_assessment' 
-                             ? 'p-4 rounded-2xl border-2 border-tenant-500 bg-tenant-50/20 dark:bg-tenant-950/20 shadow-xs cursor-pointer flex flex-col justify-between' 
-                             : 'p-4 rounded-2xl border border-base-300 bg-base-200/30 hover:border-tenant-300 cursor-pointer flex flex-col justify-between'">
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl">link</span>
-                    <span class="font-bold text-sm text-text-primary">Mode A: Referenced Quiz</span>
-                  </div>
-                  <input type="radio" formControlName="assessmentMode" value="reference_assessment" class="accent-tenant-500" />
-                </div>
-                <p class="text-xs text-text-secondary">
-                  Links to an existing online assessment module in the portal. Trainees complete the digital exam upon workshop conclusion.
-                </p>
-              </label>
+  <!-- ========================================================================= -->
+  <!-- STEP 3 · PASSING RULE (OT-10)                                             -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 3) {
+    <div class="space-y-6">
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="border-b border-base-200 pb-3">
+          <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600 text-xl">fact_check</span>
+            <span>Completion &amp; Passing Rule</span>
+          </h2>
+          <p class="text-xs text-text-secondary mt-0.5">
+            Select one or both passing criteria. At least one option is required before publishing.
+          </p>
+        </div>
 
-              <label [class]="trainingForm.get('assessmentMode')?.value === 'inline_assessment' 
-                             ? 'p-4 rounded-2xl border-2 border-tenant-500 bg-tenant-50/20 dark:bg-tenant-950/20 shadow-xs cursor-pointer flex flex-col justify-between' 
-                             : 'p-4 rounded-2xl border border-base-300 bg-base-200/30 hover:border-tenant-300 cursor-pointer flex flex-col justify-between'">
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl">quiz</span>
-                    <span class="font-bold text-sm text-text-primary">Mode B: Inline Assessment</span>
-                  </div>
-                  <input type="radio" formControlName="assessmentMode" value="inline_assessment" class="accent-tenant-500" />
-                </div>
-                <p class="text-xs text-text-secondary">
-                  Embedded test created directly within this training module with instant computerized grading.
-                </p>
-              </label>
+        <div class="grid grid-cols-1 gap-4">
 
-              <label [class]="trainingForm.get('assessmentMode')?.value === 'none' 
-                             ? 'p-4 rounded-2xl border-2 border-tenant-500 bg-tenant-50/20 dark:bg-tenant-950/20 shadow-xs cursor-pointer flex flex-col justify-between' 
-                             : 'p-4 rounded-2xl border border-base-300 bg-base-200/30 hover:border-tenant-300 cursor-pointer flex flex-col justify-between'">
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl">remove_circle_outline</span>
-                    <span class="font-bold text-sm text-text-primary">No Assessment</span>
-                  </div>
-                  <input type="radio" formControlName="assessmentMode" value="none" class="accent-tenant-500" />
-                </div>
-                <p class="text-xs text-text-secondary">
-                  Attendance-only certification. Passing is solely determined by meeting minimum physical presence criteria.
-                </p>
-              </label>
+          <!-- Option 1: Attendance Only / Included -->
+          <label
+            class="p-5 rounded-2xl border transition-all cursor-pointer flex items-start gap-4"
+            [class]="attendanceEnabled()
+              ? 'bg-tenant-50/50 dark:bg-tenant-500/10 border-tenant-500/60'
+              : 'bg-base-100 border-base-300 hover:bg-base-200/40'">
+            <input
+              type="checkbox"
+              [checked]="attendanceEnabled()"
+              (change)="attendanceEnabled.set(!attendanceEnabled())"
+              class="w-5 h-5 rounded accent-tenant-600 mt-0.5 cursor-pointer shrink-0" />
+            <div class="flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-bold text-text-primary">1 · Attendance</span>
+                @if (attendanceEnabled()) {
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800">
+                    Attendance Capture Auto-Enabled
+                  </span>
+                }
+              </div>
+              <p class="text-xs text-text-secondary leading-relaxed">
+                No extra configuration required. Selecting this automatically switches attendance capture on for every scheduled session in Step 2 and reveals the Instructor Attendance Upload workflow.
+              </p>
             </div>
+          </label>
 
-            <!-- Conditional Details Sub-form -->
-            @if (trainingForm.get('assessmentMode')?.value === 'manual_marks') {
-              <div class="p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-4">
-                <h4 class="text-xs font-bold text-text-primary uppercase tracking-wider">Mode C: Rubric & Passing Scores</h4>
-                
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold text-text-primary mb-1">
-                      Max Total Score <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="number" formControlName="manualMaxMarks"
-                           [class.border-rose-500]="isFieldInvalid('manualMaxMarks')"
-                           [class.bg-rose-50/20]="isFieldInvalid('manualMaxMarks')"
-                           class="w-full px-3 py-2 text-sm font-mono bg-base-100 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                    @if (isFieldInvalid('manualMaxMarks')) {
-                      <p class="text-[11px] text-rose-500 mt-1">Max score must be at least 1.</p>
+          <!-- Option 2: Minimum Quiz Score -->
+          <div
+            class="p-5 rounded-2xl border transition-all space-y-4"
+            [class]="quizScoreEnabled()
+              ? 'bg-tenant-50/40 dark:bg-tenant-500/10 border-tenant-500/60'
+              : 'bg-base-100 border-base-300'">
+            <label class="flex items-start gap-4 cursor-pointer">
+              <input
+                type="checkbox"
+                [checked]="quizScoreEnabled()"
+                (change)="quizScoreEnabled.set(!quizScoreEnabled())"
+                class="w-5 h-5 rounded accent-tenant-600 mt-0.5 cursor-pointer shrink-0" />
+              <div class="flex-1 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold text-text-primary">2 · Minimum Quiz Score</span>
+                  @if (hasManualGradingAssessment()) {
+                    <span class="px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                      <span class="material-symbols-outlined text-xs">rate_review</span>
+                      <span>Has manual grading</span>
+                    </span>
+                  }
+                </div>
+                <p class="text-xs text-text-secondary leading-relaxed">
+                  Select scored assessment content from the Content Repository and define the pass mark percentage. Grading mode (Auto vs Manual) is inherited directly from each assessment.
+                </p>
+              </div>
+            </label>
+
+            @if (quizScoreEnabled()) {
+              <div class="pl-9 space-y-4 pt-2 border-t border-base-200">
+
+                <!-- Pass Mark Percentage -->
+                <div class="max-w-xs">
+                  <label class="block text-xs font-bold text-text-primary mb-1.5">
+                    Minimum Pass Mark (%) <span class="text-rose-500">*</span>
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      [value]="passMarkPercent()"
+                      (input)="onPassMarkInput($event)"
+                      class="w-28 px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 text-sm font-mono font-bold text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-tenant-500/30" />
+                    <span class="text-xs font-semibold text-text-secondary">% combined passing score</span>
+                  </div>
+                </div>
+
+                <!-- Assessment Picker from Content Repository -->
+                <div class="space-y-2">
+                  <label class="block text-xs font-bold text-text-primary">
+                    Select Assessment Content (Content Repository) <span class="text-rose-500">*</span>
+                  </label>
+                  <div class="space-y-2">
+                    @for (item of scoredAssessmentItems(); track item.id) {
+                      @let picked = isAssessmentSelected(item.id);
+                      @let grading = getAssessmentGradingBadge(item);
+                      <button
+                        type="button"
+                        (click)="toggleAssessmentSelection(item.id)"
+                        class="w-full p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer"
+                        [class]="picked
+                          ? 'bg-base-100 border-tenant-600 ring-2 ring-tenant-500/15'
+                          : 'bg-base-100 border-base-300 hover:bg-base-200/50'">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <span class="material-symbols-outlined text-lg shrink-0"
+                            [class]="picked ? 'text-tenant-600' : 'text-text-secondary/60'">
+                            {{ picked ? 'check_box' : 'check_box_outline_blank' }}
+                          </span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-bold text-text-primary truncate">{{ item.title }}</div>
+                            <div class="text-[11px] text-text-secondary mt-0.5 flex items-center gap-2">
+                              <span>{{ item.type }}</span>
+                              <span>•</span>
+                              <span class="font-mono">{{ getAssessmentQuestionCount(item) }} Qs</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border"
+                          [class]="grading.isManual
+                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
+                          {{ grading.label }}
+                        </span>
+                      </button>
                     }
                   </div>
-                  <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold text-text-primary mb-1">
-                      Required Pass Marks <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="number" formControlName="manualPassMarks"
-                           [class.border-rose-500]="isFieldInvalid('manualPassMarks')"
-                           [class.bg-rose-50/20]="isFieldInvalid('manualPassMarks')"
-                           class="w-full px-3 py-2 text-sm font-mono bg-base-100 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                    @if (isFieldInvalid('manualPassMarks')) {
-                      <p class="text-[11px] text-rose-500 mt-1">Pass marks must be at least 1.</p>
-                    }
-                  </div>
-                  <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold text-text-primary mb-1">Rubric Title</label>
-                    <input type="text" formControlName="manualRubricTitle"
-                           class="w-full px-3 py-2 text-sm bg-base-100 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-                  </div>
                 </div>
+
+                @if (hasManualGradingAssessment()) {
+                  <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-lg shrink-0">info</span>
+                    <div class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                      <strong>Has manual grading:</strong> At least one selected assessment requires manual evaluation. Final results will not post automatically until the assigned instructor submits scores or uploads the mark sheet.
+                    </div>
+                  </div>
+                }
               </div>
             }
+          </div>
+        </div>
 
-            @if (trainingForm.get('assessmentMode')?.value === 'reference_assessment') {
-              <div class="p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-4">
-                <h4 class="text-xs font-bold text-text-primary uppercase tracking-wider">Mode A: External Assessment Reference</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-xs font-semibold text-text-primary mb-1">Assessment ID</label>
-                    <input type="text" formControlName="refAssessmentId"
-                           class="w-full px-3 py-2 text-sm font-mono bg-base-100 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-text-primary mb-1">Assessment Title</label>
-                    <input type="text" formControlName="refAssessmentTitle"
-                           class="w-full px-3 py-2 text-sm bg-base-100 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary" />
-                  </div>
-                </div>
-              </div>
-            }
-
-            <div class="flex items-center justify-between pt-4 border-t border-base-300">
-              <button type="button" (click)="prevStep()"
-                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold border border-base-300 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-base">arrow_back</span>
-                <span>Previous Step</span>
-              </button>
-              <button type="button" (click)="nextStep()"
-                      class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 cursor-pointer transition-all">
-                <span>Continue to Compliance</span>
-                <span class="material-symbols-outlined text-base">arrow_forward</span>
-              </button>
-            </div>
+        <!-- Combined Rule Callout -->
+        @if (attendanceEnabled() && quizScoreEnabled()) {
+          <div class="p-4 rounded-xl bg-base-200/70 border border-base-300 flex items-center gap-3 text-xs text-text-primary">
+            <span class="material-symbols-outlined text-tenant-600 text-lg shrink-0">rule</span>
+            <span>
+              <strong>Combined AND Rule Active:</strong> A trainee must record attendance <strong>AND</strong> achieve at least
+              <strong class="font-mono">{{ passMarkPercent() }}%</strong> on the selected assessment(s) to pass this training.
+            </span>
+          </div>
+        } @else if (!attendanceEnabled() && !quizScoreEnabled()) {
+          <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+            <span class="material-symbols-outlined text-base">error</span>
+            <span>Select at least one passing rule above before publishing.</span>
           </div>
         }
+      </div>
+    </div>
+  }
 
-        <!-- STEP 5: ATTENDANCE & CERTIFICATION -->
-        @if (currentStep() === 5) {
-          <div class="p-6 sm:p-8 rounded-3xl border border-base-300 bg-base-100 shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-base-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-2xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 border border-tenant-200 dark:border-tenant-800/40 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-xl">verified</span>
-                </div>
-                <div>
-                  <h3 class="text-base font-bold text-text-primary">Step 5: Attendance Rules & Certification</h3>
-                  <p class="text-xs text-text-secondary">Specify attendance thresholds and automated certificate issuance</p>
-                </div>
-              </div>
-            </div>
+  <!-- ========================================================================= -->
+  <!-- STEP 4 · PREVIEW & EDIT                                                   -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 4) {
+    @let stats = previewStats();
+    <div class="space-y-6">
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Minimum Attendance Threshold (%) <span class="text-rose-500">*</span>
-                </label>
-                <input type="number" formControlName="minAttendancePercentage" min="0" max="100"
-                       [class.border-rose-500]="isFieldInvalid('minAttendancePercentage')"
-                       [class.bg-rose-50/20]="isFieldInvalid('minAttendancePercentage')"
-                       class="w-full px-3 py-2 text-sm font-mono bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors" />
-                @if (isFieldInvalid('minAttendancePercentage')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Threshold must be between 0% and 100%.</p>
-                } @else {
-                  <p class="text-[11px] text-text-secondary mt-1">Participants with lower attendance cannot pass or receive certification.</p>
-                }
-              </div>
+      <!-- Summary KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Scheduled Days</div>
+          <div class="text-xl font-extrabold text-text-primary font-mono tabular-nums mt-1">
+            {{ stats.totalDays }} Day{{ stats.totalDays === 1 ? '' : 's' }}
+          </div>
+          <div class="text-[11px] text-text-secondary mt-0.5 truncate">
+            {{ sessionDates().length > 0 ? sessionDates().join(', ') : 'No dates selected' }}
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Total Sessions</div>
+          <div class="text-xl font-extrabold text-text-primary font-mono tabular-nums mt-1">
+            {{ stats.totalSessions }} Session{{ stats.totalSessions === 1 ? '' : 's' }}
+          </div>
+          <div class="text-[11px] text-text-secondary mt-0.5">
+            {{ stats.uniqueVenues }} venue{{ stats.uniqueVenues === 1 ? '' : 's' }} · {{ stats.uniqueInstructors }} instructor{{ stats.uniqueInstructors === 1 ? '' : 's' }}
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Batches &amp; Trainees</div>
+          <div class="text-xl font-extrabold text-text-primary font-mono tabular-nums mt-1">
+            {{ batches().length }} Batch{{ batches().length === 1 ? '' : 'es' }}
+          </div>
+          <div class="text-[11px] text-text-secondary mt-0.5 tabular-nums">
+            {{ stats.totalTrainees }} unique trainee{{ stats.totalTrainees === 1 ? '' : 's' }}
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Passing Rule</div>
+          <div class="text-sm font-extrabold text-text-primary mt-1.5 truncate">
+            @if (attendanceEnabled() && quizScoreEnabled()) {
+              Attendance + {{ passMarkPercent() }}% Quiz
+            } @else if (attendanceEnabled()) {
+              Attendance Only
+            } @else if (quizScoreEnabled()) {
+              Min {{ passMarkPercent() }}% Quiz
+            } @else {
+              Not Set
+            }
+          </div>
+          <div class="text-[11px] text-text-secondary mt-0.5">
+            {{ competencies().length }} key learning · {{ selectedSkillIds().length }} skill{{ selectedSkillIds().length === 1 ? '' : 's' }}
+          </div>
+        </div>
+      </div>
 
-              <div>
-                <label class="block text-xs font-semibold text-text-primary mb-1">
-                  Attendance Tracking Mode <span class="text-rose-500">*</span>
-                </label>
-                <select formControlName="attendanceMode"
-                        [class.border-rose-500]="isFieldInvalid('attendanceMode')"
-                        [class.bg-rose-50/20]="isFieldInvalid('attendanceMode')"
-                        class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary transition-colors">
-                  <option value="multi_session_daily">Multi-Session Daily (Morning & Afternoon Sign-in)</option>
-                  <option value="once_daily">Once Daily Sign-in</option>
-                  <option value="single_event">Single Event Checklist</option>
-                </select>
-                @if (isFieldInvalid('attendanceMode')) {
-                  <p class="text-[11px] text-rose-500 mt-1">Please select an attendance tracking mode.</p>
-                }
-              </div>
-            </div>
-
+      <!-- Preview Card 1: Basic Information (Step 1) -->
+      <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-base-200/60 border-b border-base-300 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-tenant-600 text-white text-xs font-extrabold flex items-center justify-center tabular-nums">1</span>
             <div>
-              <label class="block text-xs font-semibold text-text-primary mb-1">Linked Certificate Template</label>
-              <select formControlName="linkedCertificateTemplateId"
-                      class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-tenant-500 focus:outline-none text-text-primary">
-                <option value="">-- None (No Certificate Issued) --</option>
-                @for (tmpl of certTemplates(); track tmpl.id) {
-                  <option [value]="tmpl.id">{{ tmpl.name }} (Template)</option>
-                }
-              </select>
+              <h2 class="text-sm font-bold text-text-primary">Basic Information &amp; Key Learning</h2>
+              <p class="text-[11px] text-text-secondary">Title, category, cover image, competencies &amp; schedule dates</p>
             </div>
+          </div>
+          <button
+            type="button"
+            (click)="goToStep(1)"
+            class="px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-tenant-50 dark:hover:bg-tenant-500/15 border border-base-300 hover:border-tenant-500/40 text-xs font-bold text-tenant-700 dark:text-tenant-300 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+            <span class="material-symbols-outlined text-sm">edit</span>
+            <span>Edit Step 1</span>
+          </button>
+        </div>
 
-            <div class="p-4 rounded-2xl bg-base-200/50 border border-base-300">
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="publishDirectly" class="accent-tenant-500 rounded w-4 h-4 cursor-pointer" />
-                <div>
-                  <span class="text-xs font-bold text-text-primary">Publish Directly to Catalog</span>
-                  <p class="text-[11px] text-text-secondary">If unchecked, this module will be stored as a Draft design.</p>
+        <div class="p-6 space-y-5">
+          @if (coverImage()) {
+            <div class="w-full max-w-xl aspect-video rounded-xl overflow-hidden border border-base-300 bg-base-200">
+              <img [src]="coverImage()" [alt]="title() || 'Training Cover'" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+            </div>
+          }
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-lg font-extrabold text-text-primary">
+                {{ title() || 'Untitled Offline Training' }}
+              </h3>
+              @if (curriculumCategory()) {
+                <span class="px-2.5 py-0.5 rounded-lg bg-tenant-50 dark:bg-tenant-500/15 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-xs font-bold">
+                  {{ curriculumCategory() }}
+                </span>
+              }
+            </div>
+            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed">
+              {{ description() || 'No description provided yet.' }}
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-base-200">
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Session Dates (Estimated: {{ estimatedDays() }}d)</div>
+              @if (sessionDates().length > 0) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (dt of sessionDates(); track dt; let idx = $index) {
+                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-xs font-mono font-semibold text-text-primary tabular-nums">
+                      Day {{ idx + 1 }}: {{ dt }}
+                    </span>
+                  }
                 </div>
-              </label>
+              } @else {
+                <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold">No session dates selected.</p>
+              }
             </div>
 
-            <div class="flex items-center justify-between pt-4 border-t border-base-300">
-              <button type="button" (click)="prevStep()"
-                      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold border border-base-300 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-base">arrow_back</span>
-                <span>Previous Step</span>
-              </button>
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Tags</div>
+              @if (tags().length > 0) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (tag of tags(); track tag) {
+                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-xs font-medium text-text-primary">#{{ tag }}</span>
+                  }
+                </div>
+              } @else {
+                <p class="text-xs text-text-secondary">No tags added.</p>
+              }
+            </div>
+          </div>
 
-              <button type="submit" [disabled]="trainingForm.invalid"
-                      class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 disabled:opacity-50 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-lg">check_circle</span>
-                <span>{{ isEditMode() ? 'Save Changes' : 'Publish & Finalize Training' }}</span>
-              </button>
+          @if (competencies().length > 0) {
+            <div class="space-y-2 pt-2 border-t border-base-200">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Key Learning Competencies ({{ competencies().length }})</div>
+              <div class="flex flex-wrap gap-2">
+                @for (comp of competencies(); track comp.id) {
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-base-200/70 border border-base-300 text-xs">
+                    <span class="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
+                    <span class="font-semibold text-text-primary">{{ comp.label }}</span>
+                    @if (comp.clusterName) {
+                      <span class="text-[11px] text-text-secondary">&middot; {{ comp.clusterName }}</span>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Preview Card 2: Training Structure (Step 2) -->
+      <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-base-200/60 border-b border-base-300 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-tenant-600 text-white text-xs font-extrabold flex items-center justify-center tabular-nums">2</span>
+            <div>
+              <h2 class="text-sm font-bold text-text-primary">Training Structure &amp; Schedule</h2>
+              <p class="text-[11px] text-text-secondary">Time slots, instructors, venues, batches, content &amp; mapped skills</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="goToStep(2)"
+            class="px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-tenant-50 dark:hover:bg-tenant-500/15 border border-base-300 hover:border-tenant-500/40 text-xs font-bold text-tenant-700 dark:text-tenant-300 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+            <span class="material-symbols-outlined text-sm">edit</span>
+            <span>Edit Step 2</span>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-5">
+          @if (daySchedules().length > 0) {
+            <div class="space-y-4">
+              @for (day of daySchedules(); track day.date) {
+                <div class="rounded-xl border border-base-300 overflow-hidden">
+                  <div class="px-4 py-2.5 bg-base-200/60 border-b border-base-300 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md bg-tenant-600 text-white text-[11px] font-bold tabular-nums">DAY {{ day.dayNumber }}</span>
+                      <span class="text-xs font-bold font-mono text-text-primary tabular-nums">{{ day.date }}</span>
+                    </div>
+                    <span class="text-[11px] font-semibold text-text-secondary tabular-nums">
+                      {{ day.venues.length }} session{{ day.venues.length === 1 ? '' : 's' }}
+                    </span>
+                  </div>
+
+                  <div class="divide-y divide-base-200">
+                    @for (vRow of day.venues; track vRow.id; let sIdx = $index) {
+                      <div class="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-start">
+                        <div class="md:col-span-3 space-y-1">
+                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Session {{ sIdx + 1 }} Time</div>
+                          @if (hasValidTimeRange(vRow)) {
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-500/15 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-[11px] font-mono font-bold tabular-nums">
+                              <span class="material-symbols-outlined text-[13px]">schedule</span>
+                              <span>{{ formatRowTimeRange(vRow) }}</span>
+                            </span>
+                          } @else {
+                            <span class="text-rose-600 dark:text-rose-400 font-semibold">Time not set</span>
+                          }
+                        </div>
+
+                        <div class="md:col-span-3 space-y-1">
+                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Instructor</div>
+                          @if (vRow.instructorName) {
+                            <div class="flex items-center gap-2">
+                              @if (vRow.instructorAvatar) {
+                                <img [src]="vRow.instructorAvatar" [alt]="vRow.instructorName" referrerpolicy="no-referrer" class="w-5 h-5 rounded-full object-cover border border-base-300 shrink-0" />
+                              }
+                              <span class="font-bold text-text-primary truncate">{{ vRow.instructorName }}</span>
+                            </div>
+                          } @else {
+                            <span class="text-rose-600 dark:text-rose-400 font-semibold">Unassigned</span>
+                          }
+                        </div>
+
+                        <div class="md:col-span-3 space-y-0.5">
+                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Venue &amp; Room</div>
+                          @if (vRow.venueName) {
+                            <div class="font-bold text-text-primary">{{ vRow.venueName }}</div>
+                            @if (vRow.roomName) {
+                              <div class="text-[11px] text-text-secondary">{{ vRow.roomName }}</div>
+                            }
+                          } @else {
+                            <span class="text-rose-600 dark:text-rose-400 font-semibold">No venue selected</span>
+                          }
+                        </div>
+
+                        <div class="md:col-span-3 space-y-1">
+                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Assigned Batches</div>
+                          @if (vRow.batchIds.length > 0) {
+                            <div class="flex flex-wrap gap-1">
+                              @for (bId of vRow.batchIds; track bId) {
+                                <span class="px-2 py-0.5 rounded-md bg-base-200 border border-base-300 text-[11px] font-semibold text-text-primary">
+                                  {{ getBatchName(bId) }} ({{ getBatchMemberCount(bId) }})
+                                </span>
+                              }
+                            </div>
+                          } @else {
+                            <span class="text-rose-600 dark:text-rose-400 font-semibold">No batch assigned</span>
+                          }
+                        </div>
+                      </div>
+                    } @empty {
+                      <div class="p-4 text-xs text-rose-600 dark:text-rose-400 font-semibold">No sessions configured for this day.</div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-base-200">
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Shared Content ({{ sharedContentIds().length }})</div>
+              @if (sharedContentIds().length > 0) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (cId of sharedContentIds(); track cId) {
+                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-xs font-medium text-text-primary">
+                      {{ getContentItemTitle(cId) }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="text-xs text-text-secondary">No shared repository content attached (optional).</p>
+              }
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Mapped Skills ({{ selectedSkillObjects().length }})</div>
+              @if (selectedSkillObjects().length > 0) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (sk of selectedSkillObjects(); track sk.skillId) {
+                    <span class="px-2.5 py-1 rounded-lg bg-tenant-50 dark:bg-tenant-500/15 border border-tenant-500/30 text-xs">
+                      <span class="font-bold text-text-primary">{{ sk.name }}</span>
+                      <span class="text-[11px] text-text-secondary"> · {{ sk.clusterName || 'General' }}</span>
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="text-xs text-text-secondary">No skills mapped yet.</p>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview Card 3: Passing Rule (Step 3) -->
+      <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-base-200/60 border-b border-base-300 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-tenant-600 text-white text-xs font-extrabold flex items-center justify-center tabular-nums">3</span>
+            <div>
+              <h2 class="text-sm font-bold text-text-primary">Completion &amp; Passing Rule</h2>
+              <p class="text-[11px] text-text-secondary">Attendance capture &amp; minimum assessment criteria</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="goToStep(3)"
+            class="px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-tenant-50 dark:hover:bg-tenant-500/15 border border-base-300 hover:border-tenant-500/40 text-xs font-bold text-tenant-700 dark:text-tenant-300 flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+            <span class="material-symbols-outlined text-sm">edit</span>
+            <span>Edit Step 3</span>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-base-200/50 border border-base-300 flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-text-primary">Attendance Capture</div>
+              <span
+                class="px-2.5 py-0.5 rounded-md text-[11px] font-bold border"
+                [class]="attendanceEnabled()
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                  : 'bg-base-200 text-text-secondary border-base-300'">
+                {{ attendanceEnabled() ? 'Required (Auto-Enabled)' : 'Not Required' }}
+              </span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-base-200/50 border border-base-300 flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-text-primary">Minimum Quiz Score</div>
+              @if (quizScoreEnabled()) {
+                <span class="px-2.5 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-xs font-mono font-bold tabular-nums">
+                  Pass Mark: {{ passMarkPercent() }}%
+                </span>
+              } @else {
+                <span class="px-2.5 py-0.5 rounded-md bg-base-200 text-text-secondary text-[11px] font-bold">Not Required</span>
+              }
+            </div>
+          </div>
+
+          @if (quizScoreEnabled() && selectedAssessmentDetails().length > 0) {
+            <div class="space-y-2 pt-2 border-t border-base-200">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                Selected Assessments ({{ selectedAssessmentDetails().length }})
+              </div>
+              <div class="space-y-1.5">
+                @for (a of selectedAssessmentDetails(); track a.item.id) {
+                  <div class="px-3.5 py-2 rounded-xl bg-base-200/40 border border-base-300 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-text-primary truncate">{{ a.item.title }}</span>
+                    <span
+                      class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 border"
+                      [class]="a.isManual
+                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                        : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
+                      {{ a.gradingLabel }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Quick Validation Check for Steps 1–3 -->
+      @if (step1To3BlockingErrors().length > 0) {
+        <div class="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800 space-y-2.5">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-2">
+            <span class="material-symbols-outlined text-base">error</span>
+            <span>Items to Fix Before Publishing ({{ step1To3BlockingErrors().length }})</span>
+          </div>
+          <ul class="space-y-1.5">
+            @for (err of step1To3BlockingErrors(); track err.message) {
+              <li class="flex items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200">
+                <span>• {{ err.message }}</span>
+                <button
+                  type="button"
+                  (click)="goToStep(err.step)"
+                  class="text-[11px] font-bold underline shrink-0 cursor-pointer">
+                  Edit Step {{ err.step }}
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+          <span class="material-symbols-outlined text-lg text-emerald-600">check_circle</span>
+          <span>Steps 1–3 look complete! Review anything above or click <strong>Continue</strong> to configure Publishing in Step 5.</span>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- STEP 5 · PUBLISHING (OT-11, OT-12)                                        -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 5) {
+    <div class="space-y-6">
+
+      <!-- OT-11: Publishing Mode (Once only vs Recurring) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="border-b border-base-200 pb-3">
+          <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600 text-xl">event_repeat</span>
+            <span>Publishing Mode &amp; Delivery Cycle</span>
+          </h2>
+          <p class="text-xs text-text-secondary mt-0.5">
+            Step 1 defined which dates a single run spans. Choose here whether that entire training structure runs once or repeats on a cycle.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            type="button"
+            (click)="publishingMode.set('once')"
+            class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3"
+            [class]="publishingMode() === 'once'
+              ? 'bg-tenant-50/60 dark:bg-tenant-500/15 border-tenant-600 ring-2 ring-tenant-500/15'
+              : 'bg-base-100 border-base-300 hover:bg-base-200/40'">
+            <span class="material-symbols-outlined text-xl shrink-0"
+              [class]="publishingMode() === 'once' ? 'text-tenant-600' : 'text-text-secondary'">
+              {{ publishingMode() === 'once' ? 'radio_button_checked' : 'radio_button_unchecked' }}
+            </span>
+            <div>
+              <div class="text-sm font-bold text-text-primary">Once only</div>
+              <p class="text-xs text-text-secondary mt-0.5">Publish the single multi-day delivery run defined in Step 2.</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            (click)="publishingMode.set('recurring')"
+            class="p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3"
+            [class]="publishingMode() === 'recurring'
+              ? 'bg-tenant-50/60 dark:bg-tenant-500/15 border-tenant-600 ring-2 ring-tenant-500/15'
+              : 'bg-base-100 border-base-300 hover:bg-base-200/40'">
+            <span class="material-symbols-outlined text-xl shrink-0"
+              [class]="publishingMode() === 'recurring' ? 'text-tenant-600' : 'text-text-secondary'">
+              {{ publishingMode() === 'recurring' ? 'radio_button_checked' : 'radio_button_unchecked' }}
+            </span>
+            <div>
+              <div class="text-sm font-bold text-text-primary">Recurring cycle</div>
+              <p class="text-xs text-text-secondary mt-0.5">Repeat the entire Step 2 structure on a regular schedule; each occurrence tracks its own attendance and results.</p>
+            </div>
+          </button>
+        </div>
+
+        @if (publishingMode() === 'recurring') {
+          <div class="p-5 rounded-2xl bg-base-200/40 border border-base-300 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-text-primary mb-1.5">Repeat Pattern</label>
+                <app-custom-select
+                  [options]="frequencyOptions"
+                  [value]="recurrenceFrequency()"
+                  (valueChange)="recurrenceFrequency.set($event)">
+                </app-custom-select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-text-primary mb-1.5">Interval (Every n)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  [value]="recurrenceInterval()"
+                  (input)="onIntervalInput($event)"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-sm font-mono font-bold text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-tenant-500/30" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-text-primary mb-1.5">End Condition</label>
+                <div class="flex items-center gap-1.5 bg-base-100 p-1 rounded-xl border border-base-300">
+                  <button
+                    type="button"
+                    (click)="recurrenceEndType.set('occurrences')"
+                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                    [class]="recurrenceEndType() === 'occurrences' ? 'bg-tenant-600 text-white' : 'text-text-secondary hover:text-text-primary'">
+                    After n
+                  </button>
+                  <button
+                    type="button"
+                    (click)="recurrenceEndType.set('date')"
+                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                    [class]="recurrenceEndType() === 'date' ? 'bg-tenant-600 text-white' : 'text-text-secondary hover:text-text-primary'">
+                    End date
+                  </button>
+                  <button
+                    type="button"
+                    (click)="recurrenceEndType.set('never')"
+                    class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                    [class]="recurrenceEndType() === 'never' ? 'bg-tenant-600 text-white' : 'text-text-secondary hover:text-text-primary'">
+                    No end
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            @if (recurrenceEndType() === 'occurrences') {
+              <div class="max-w-xs">
+                <label class="block text-xs font-bold text-text-primary mb-1.5">Total Occurrences</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="52"
+                  [value]="recurrenceOccurrences()"
+                  (input)="onOccurrencesInput($event)"
+                  class="w-32 px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 text-sm font-mono font-bold text-text-primary tabular-nums" />
+              </div>
+            } @else if (recurrenceEndType() === 'date') {
+              <div class="max-w-xs">
+                <label class="block text-xs font-bold text-text-primary mb-1.5">End Date (DD/MM/YYYY)</label>
+                <input
+                  type="text"
+                  [value]="recurrenceEndDate()"
+                  (input)="onInputString(recurrenceEndDate, $event)"
+                  placeholder="31/12/2026"
+                  class="w-44 px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 text-sm font-mono text-text-primary" />
+              </div>
+            }
+
+            <!-- Carry-forward behavior -->
+            <div class="pt-3 border-t border-base-300/70 flex flex-col sm:flex-row sm:items-center gap-4">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer">
+                <input
+                  type="checkbox"
+                  [checked]="carryForwardVenuesInstructors()"
+                  (change)="carryForwardVenuesInstructors.set(!carryForwardVenuesInstructors())"
+                  class="w-4 h-4 rounded accent-tenant-600 cursor-pointer" />
+                <span>Carry forward venues &amp; instructors to future occurrences</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer">
+                <input
+                  type="checkbox"
+                  [checked]="carryForwardBatches()"
+                  (change)="carryForwardBatches.set(!carryForwardBatches())"
+                  class="w-4 h-4 rounded accent-tenant-600 cursor-pointer" />
+                <span>Carry forward trainee batches (unchecked = assign fresh cohorts)</span>
+              </label>
             </div>
           </div>
         }
 
-      </form>
+        <!-- Plain-Language Summary + Generated Dates Preview -->
+        <div class="p-4 rounded-xl bg-base-200/60 border border-base-300 space-y-3">
+          <div class="flex items-center gap-2 text-xs font-bold text-text-primary">
+            <span class="material-symbols-outlined text-tenant-600 text-base">schedule</span>
+            <span>{{ recurrencePlainSummary() }}</span>
+          </div>
+
+          @if (recurrencePreviewList().length > 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              @for (occ of recurrencePreviewList(); track occ.index) {
+                <div class="px-3 py-2 rounded-lg bg-base-100 border border-base-300 text-xs flex items-center justify-between gap-2">
+                  <span class="font-bold text-text-secondary">Run #{{ occ.index }}</span>
+                  <span class="font-mono font-semibold text-text-primary tabular-nums">
+                    {{ occ.dates.join(', ') }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- OT-12: Physical Entry & Badging (1000-character open textarea with live counter) -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-base-200 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600 text-xl">badge</span>
+              <span>Physical Entry &amp; Badging</span>
+            </h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Entry requirements, security gate clearance, badge pickup, dress code, or parking instructions shown on the Training Overview page.
+            </p>
+          </div>
+          <span
+            class="text-xs font-mono font-bold tabular-nums px-2.5 py-0.5 rounded-md border"
+            [class]="physicalEntryBadging().length >= 950
+              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200'
+              : 'bg-base-200 text-text-secondary border-base-300'">
+            {{ physicalEntryBadging().length }} / 1000
+          </span>
+        </div>
+
+        <textarea
+          rows="4"
+          maxlength="1000"
+          [value]="physicalEntryBadging()"
+          (input)="onPhysicalEntryInput($event)"
+          placeholder="e.g. Present your valid BRAC Staff ID at Gate 2 Security Desk by 08:30 AM to receive a visitor badge at Reception Desk B..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500"></textarea>
+      </div>
+
+      <!-- Optional Credentials Output -->
+      <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-4">
+        <h2 class="text-sm font-bold text-text-primary flex items-center gap-2">
+          <span class="material-symbols-outlined text-tenant-600 text-lg">workspace_premium</span>
+          <span>Completion Credentials (Optional)</span>
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-text-primary mb-1.5">Certificate Template</label>
+            <app-custom-select
+              [options]="certificateOptions()"
+              [value]="certificateTemplateId()"
+              (valueChange)="certificateTemplateId.set($event)"
+              placeholder="Optional certificate template...">
+            </app-custom-select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-text-primary mb-1.5">Digital Badge Template</label>
+            <app-custom-select
+              [options]="badgeOptions()"
+              [value]="badgeTemplateId()"
+              (valueChange)="badgeTemplateId.set($event)"
+              placeholder="Optional digital badge...">
+            </app-custom-select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pre-Publish Validation Readiness Summary (§10) -->
+      @if (blockingErrors().length > 0 || nonBlockingWarnings().length > 0) {
+        <div class="space-y-3">
+          @if (blockingErrors().length > 0) {
+            <div class="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800 space-y-2.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <span class="material-symbols-outlined text-base">error</span>
+                <span>Blocking Issues ({{ blockingErrors().length }}) — Resolve Before Publishing</span>
+              </div>
+              <ul class="space-y-1.5">
+                @for (err of blockingErrors(); track err.message) {
+                  <li class="flex items-center justify-between gap-2 text-xs text-rose-800 dark:text-rose-200">
+                    <span>• {{ err.message }}</span>
+                    <button
+                      type="button"
+                      (click)="goToStep(err.step)"
+                      class="text-[11px] font-bold underline shrink-0 cursor-pointer">
+                      Fix in Step {{ err.step }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (nonBlockingWarnings().length > 0) {
+            <div class="p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <span class="material-symbols-outlined text-base">warning</span>
+                <span>Advisory Warnings ({{ nonBlockingWarnings().length }}) — Non-Blocking</span>
+              </div>
+              <ul class="space-y-1">
+                @for (w of nonBlockingWarnings(); track w.message) {
+                  <li class="text-xs text-amber-900 dark:text-amber-200">• {{ w.message }}</li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+          <span class="material-symbols-outlined text-lg text-emerald-600">verified</span>
+          <span>All schedule, venue, instructor, batch, passing rule, and publishing checks passed. Ready to publish.</span>
+        </div>
+      }
+
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- BOTTOM STEP NAVIGATION BAR                                                -->
+  <!-- ========================================================================= -->
+  <div class="p-4 sm:p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs flex items-center justify-between gap-3">
+    <button
+      type="button"
+      (click)="prevStep()"
+      [disabled]="currentStep() === 1"
+      class="px-4 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-text-primary flex items-center gap-1.5 cursor-pointer">
+      <span class="material-symbols-outlined text-base">arrow_back</span>
+      <span>Previous</span>
+    </button>
+
+    <div class="text-xs font-semibold text-text-secondary hidden sm:block tabular-nums">
+      Step {{ currentStep() }} of 5 — <strong class="text-text-primary">{{ steps[currentStep() - 1].title || steps[currentStep() - 1].shortTitle }}</strong>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (currentStep() < 5) {
+        <button
+          type="button"
+          (click)="nextStep()"
+          class="px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
+          <span>Continue</span>
+          <span class="material-symbols-outlined text-base">arrow_forward</span>
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="saveTraining('draft')"
+          class="px-4 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary cursor-pointer">
+          Save Draft
+        </button>
+        <button
+          type="button"
+          (click)="saveTraining('published')"
+          [disabled]="blockingErrors().length > 0"
+          class="px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer">
+          <span class="material-symbols-outlined text-base">rocket_launch</span>
+          <span>{{ isEditMode() ? 'Update & Publish' : 'Publish Training' }}</span>
+        </button>
+      }
+    </div>
+  </div>
 
 </div>
+
+<!-- Reusable Batch Assignment Modal (OT-08: User Tagging + Bulk CSV Upload) -->
+@if (isBatchModalOpen()) {
+  <app-batch-assignment-modal
+    [isOpen]="isBatchModalOpen()"
+    [editingBatch]="editingBatch()"
+    [defaultBatchName]="'Batch ' + (batches().length + 1)"
+    (closed)="isBatchModalOpen.set(false)"
+    (saved)="onBatchSaved($event)">
+  </app-batch-assignment-modal>
+}

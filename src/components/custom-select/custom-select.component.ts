@@ -234,7 +234,7 @@ export interface SelectOption {
                         ? 'bg-tenant-50 dark:bg-tenant-500/20 text-tenant-600 dark:text-tenant-300 font-semibold' 
                         : 'text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800',
                       highlightedIndex() === idx ? 'ring-1 ring-tenant-500/30' : '',
-                      opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
+                      opt.disabled ? 'opacity-60 cursor-not-allowed bg-slate-50/70 dark:bg-slate-900/40' : ''
                     ]">
                     
                     <div class="flex items-center gap-2.5 truncate flex-1 mr-2">

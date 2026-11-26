@@ -2,1052 +2,693 @@
   <div class="space-y-6 pb-20 max-w-7xl mx-auto">
 
     <!-- ========================================================================= -->
-    <!-- 1. HEADER SECTION (Breadcrumb, Title, Tags, Actions)                     -->
+    <!-- 1. HEADER SECTION (Cover Image, Category, Tags & Actions)                 -->
     <!-- ========================================================================= -->
-    <div class="space-y-4">
-      
-      <!-- Top Breadcrumb & Status Pill Row -->
-      <div class="flex items-center justify-between gap-4 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <a routerLink="/offline-trainings" 
-             class="text-xs font-semibold text-text-secondary hover:text-[#ff007a] transition-colors flex items-center gap-1.5 cursor-pointer">
-            <span class="material-symbols-outlined text-base text-[#ff007a]">groups_3</span>
-            <span>Offline Trainings</span>
-          </a>
-          <span class="text-text-secondary text-xs">/</span>
-          <span class="px-2 py-0.5 text-xs font-mono font-bold rounded-md bg-pink-50 dark:bg-pink-950/60 text-[#ff007a] border border-pink-200 dark:border-pink-900/60">
-            {{ t.code }}
-          </span>
-          <span class="text-xs font-medium text-text-secondary">v{{ t.version || 1 }}.0</span>
-        </div>
-
-        <!-- Status Badge -->
-        <div>
-          @if (t.status === 'published') {
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>PUBLISHED</span>
-            </span>
-          } @else if (t.status === 'draft') {
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>DRAFT</span>
-            </span>
-          } @else {
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-              <span>INACTIVE</span>
-            </span>
-          }
-        </div>
-      </div>
-
-      <!-- Main Title & Right Actions Row -->
-      <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
-            {{ t.title }}
-          </h1>
-
-          <!-- Category Tags -->
-          <div class="flex items-center gap-2 flex-wrap mt-2.5">
-            @if (t.categoryTags && t.categoryTags.length > 0) {
-              @for (tag of t.categoryTags; track tag) {
-                <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">
-                  {{ tag }}
+    <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+      @if (t.coverImage) {
+        <div class="h-44 sm:h-52 w-full relative overflow-hidden bg-base-200">
+          <img [src]="t.coverImage" [alt]="t.title" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"></div>
+          <div class="absolute bottom-4 left-6 right-6 flex items-end justify-between gap-4 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              @if (t.category) {
+                <span class="px-2.5 py-1 rounded-lg bg-tenant-600 text-white text-xs font-bold">
+                  {{ t.category }}
                 </span>
               }
-            } @else {
-              <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">Emergency Response</span>
-              <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">Occupational Safety</span>
-              <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">Field Operations</span>
-              <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">Healthcare</span>
-            }
-          </div>
-
-          <!-- Bullet Metadata Line -->
-          <div class="flex items-center gap-2 text-xs sm:text-sm text-text-secondary mt-2 flex-wrap">
-            <span>• {{ getDurationHours(t) }} Hours ({{ getDurationMinutes(t) }} mins)</span>
-            <span>• {{ getDeliveryModeDisplay(t) }}</span>
-            <span>• Cohort: <strong class="text-text-primary font-semibold">{{ t.sessionMeta?.cohortName || 'Q1 Field Operations Batch' }}</strong></span>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="flex items-center gap-2 flex-wrap shrink-0">
-          <button (click)="openEmbedModal()"
-                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] hover:bg-pink-600 active:scale-95 text-white text-xs font-bold shadow-sm shadow-pink-500/20 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-base">hub</span>
-            <span>Embed to Course</span>
-          </button>
-
-          <a [routerLink]="['/offline-trainings/edit', t.trainingId || t.id]"
-             class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-base-100 hover:bg-base-200 active:scale-95 text-text-primary border border-base-300 text-xs font-semibold shadow-sm transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-base text-[#ff007a]">edit</span>
-            <span>Edit</span>
-          </a>
-
-          @if (t.status === 'published') {
-            <button (click)="promptDeactivate()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold transition-all cursor-pointer">
-              <span class="material-symbols-outlined text-base">power_settings_new</span>
-              <span>Deactivate</span>
-            </button>
-          } @else if (t.status === 'draft') {
-            <button (click)="promptPublish()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold transition-all cursor-pointer">
-              <span class="material-symbols-outlined text-base">verified</span>
-              <span>Publish</span>
-            </button>
-          } @else {
-            <button (click)="promptReactivate()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold transition-all cursor-pointer">
-              <span class="material-symbols-outlined text-base">check_circle</span>
-              <span>Reactivate</span>
-            </button>
-          }
-
-          <!-- Copy Code Button -->
-          <button (click)="copyCode(t.code)" 
-                  title="Copy Training Code"
-                  class="p-2.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-secondary hover:text-text-primary border border-base-300 transition-all cursor-pointer relative">
-            <span class="material-symbols-outlined text-base">
-              {{ copied() ? 'check' : 'content_copy' }}
+            </div>
+            <span
+              class="px-3 py-1 text-xs font-bold uppercase rounded-lg border"
+              [class]="t.status === 'published'
+                ? 'bg-emerald-600/90 text-white border-emerald-400/50'
+                : t.status === 'draft'
+                  ? 'bg-amber-500/90 text-white border-amber-300/50'
+                  : 'bg-rose-600/90 text-white border-rose-400/50'">
+              {{ t.status }}
             </span>
-          </button>
+          </div>
+        </div>
+      }
 
-          <!-- Print Button -->
-          <button (click)="printTraining()" 
-                  title="Print Syllabus & Specification"
-                  class="p-2.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-secondary hover:text-text-primary border border-base-300 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-base">print</span>
-          </button>
+      <div class="p-6 space-y-4">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-2 text-xs font-semibold text-text-secondary">
+            <a routerLink="/offline-trainings" class="hover:text-tenant-600 transition-colors flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-base text-tenant-600">groups_3</span>
+              <span>Offline Trainings</span>
+            </a>
+            <span>/</span>
+            <span class="text-text-primary truncate max-w-xs">{{ t.title }}</span>
+          </div>
+
+          @if (!t.coverImage) {
+            <span
+              class="px-2.5 py-0.5 text-[11px] font-bold uppercase rounded-md border"
+              [class]="t.status === 'published'
+                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                : t.status === 'draft'
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                  : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'">
+              {{ t.status }}
+            </span>
+          }
+        </div>
+
+        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div class="space-y-2.5 min-w-0">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
+              {{ t.title }}
+            </h1>
+
+            <!-- Category + Free Tags -->
+            <div class="flex items-center gap-2 flex-wrap">
+              @if (t.category) {
+                <span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-tenant-50 dark:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30">
+                  {{ t.category }}
+                </span>
+              }
+              @for (tag of (t.tags && t.tags.length > 0 ? t.tags : t.categoryTags); track tag) {
+                @if (tag !== t.category) {
+                  <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/80 text-text-secondary border border-base-300">
+                    #{{ tag }}
+                  </span>
+                }
+              }
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <a
+              [routerLink]="['/instructor/offline-training', t.trainingId || t.id]"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-base">co_present</span>
+              <span>Instructor Workspace</span>
+            </a>
+
+            <a
+              [routerLink]="['/offline-trainings/edit', t.trainingId || t.id]"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary border border-base-300 text-xs font-semibold transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-base text-tenant-600">edit</span>
+              <span>Edit</span>
+            </a>
+
+            <button
+              type="button"
+              (click)="openEmbedModal()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary border border-base-300 text-xs font-semibold transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-base">hub</span>
+              <span>Embed</span>
+            </button>
+
+            @if (t.status === 'published') {
+              <button
+                type="button"
+                (click)="promptDeactivate()"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-base">power_settings_new</span>
+                <span>Deactivate</span>
+              </button>
+            } @else if (t.status === 'draft') {
+              <button
+                type="button"
+                (click)="promptPublish()"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-base">verified</span>
+                <span>Publish</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="promptReactivate()"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-base">check_circle</span>
+                <span>Reactivate</span>
+              </button>
+            }
+
+            <button
+              type="button"
+              (click)="printTraining()"
+              title="Print Overview"
+              class="p-2.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-secondary hover:text-text-primary border border-base-300 transition-all cursor-pointer">
+              <span class="material-symbols-outlined text-base">print</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- 2. FOUR SUMMARY METRIC CARDS (4-Column Grid with comfortable gap)        -->
+    <!-- 2. KEY DELIVERY SUMMARY METRICS (4-Column Grid)                           -->
     <!-- ========================================================================= -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      
-      <!-- Card 1: Physical Facility -->
-      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold tracking-wider uppercase text-text-secondary">Physical Facility</span>
-            <div class="w-8 h-8 rounded-full bg-pink-50 dark:bg-pink-950/50 flex items-center justify-center text-[#ff007a] border border-pink-100 dark:border-pink-900/40 shrink-0">
-              <span class="material-symbols-outlined text-lg">location_on</span>
-            </div>
-          </div>
-          <div>
-            <div class="font-bold text-sm text-text-primary line-clamp-1">
-              {{ t.venueName || 'Dhaka Executive Learning Center' }}
-            </div>
-            <div class="text-xs text-text-secondary mt-1">
-              Hall: <span class="text-text-primary font-medium">{{ t.roomName || 'Hall A (Grand Auditorium)' }}</span>
-            </div>
-          </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+          <span>Session Schedule</span>
+          <span class="material-symbols-outlined text-lg text-tenant-600">calendar_month</span>
         </div>
-        <div class="border-t border-base-200 dark:border-base-800 pt-3.5 mt-4 flex items-center justify-between text-xs">
-          <span class="text-text-secondary">Seated Capacity:</span>
-          <strong class="text-[#ff007a] font-bold font-mono text-xs">
-            {{ getCapacityDisplay(t) }} Workstations
-          </strong>
+        <div class="text-xl font-extrabold text-text-primary font-mono tabular-nums">
+          {{ totalScheduledDays() }} Day{{ totalScheduledDays() === 1 ? '' : 's' }}
+        </div>
+        <div class="text-xs text-text-secondary truncate">
+          {{ (t.sessionDates && t.sessionDates.length > 0) ? t.sessionDates.join(', ') : (t.sessionMeta?.sessionDate || 'Unscheduled') }}
         </div>
       </div>
 
-      <!-- Card 2: Session Schedule -->
-      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold tracking-wider uppercase text-text-secondary">Session Schedule</span>
-            <div class="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/40 shrink-0">
-              <span class="material-symbols-outlined text-lg">calendar_today</span>
-            </div>
-          </div>
-          <div>
-            <div class="font-bold text-sm text-text-primary">
-              {{ t.sessionMeta?.sessionDate || '28/03/2026' }}
-            </div>
-            <div class="text-xs text-text-secondary mt-1">
-              Time: <span class="text-text-primary font-medium">{{ t.sessionMeta?.startTime || '09:00 AM' }}</span>
-            </div>
-          </div>
+      <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+          <span>Venues &amp; Faculty</span>
+          <span class="material-symbols-outlined text-lg text-tenant-600">location_city</span>
         </div>
-        <div class="border-t border-base-200 dark:border-base-800 pt-3.5 mt-4 flex items-center justify-between text-xs">
-          <span class="text-text-secondary">Duration:</span>
-          <strong class="text-text-primary font-bold text-xs">
-            {{ getDurationHours(t) }} Hours ({{ getDurationMinutes(t) }} mins)
-          </strong>
+        <div class="text-xl font-extrabold text-text-primary font-mono tabular-nums">
+          {{ uniqueVenuesCount() }} Venue{{ uniqueVenuesCount() === 1 ? '' : 's' }} · {{ uniqueInstructorsCount() }} Trainer{{ uniqueInstructorsCount() === 1 ? '' : 's' }}
+        </div>
+        <div class="text-xs text-text-secondary truncate">
+          {{ (t.batches?.length || 0) }} batch{{ (t.batches?.length || 0) === 1 ? '' : 'es' }} · {{ totalBatchTrainees() }} trainees
         </div>
       </div>
 
-      <!-- Card 3: Lead Facilitator -->
-      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold tracking-wider uppercase text-text-secondary">Lead Facilitator</span>
-            <div class="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/40 shrink-0">
-              <span class="material-symbols-outlined text-lg">school</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-3">
-            <img [src]="t.defaultTrainerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'" 
-                 alt="Facilitator Avatar" 
-                 class="w-9 h-9 rounded-full object-cover border border-base-300 shrink-0 shadow-xs" />
-            <div class="min-w-0 flex-1">
-              <div class="font-bold text-sm text-text-primary truncate">
-                {{ getTrainerDisplayName(t) }}
-              </div>
-              <div class="text-xs text-text-secondary truncate mt-0.5">
-                {{ t.primaryTrainerEmail || t.defaultTrainerEmail || 'tanvir.hossain@grameenphone.com' }}
-              </div>
-            </div>
-          </div>
+      <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+          <span>Passing Rule</span>
+          <span class="material-symbols-outlined text-lg text-emerald-600">fact_check</span>
         </div>
-        <div class="border-t border-base-200 dark:border-base-800 pt-3.5 mt-4 flex items-center justify-between text-xs">
-          <span class="text-text-secondary">Role:</span>
-          <strong class="text-text-primary font-semibold">Master Instructor</strong>
+        <div class="text-base font-extrabold text-text-primary truncate">
+          {{ getPassingRuleLabel(t) }}
+        </div>
+        <div class="text-xs text-text-secondary">
+          @if (hasManualGrading()) {
+            <span class="text-amber-700 dark:text-amber-300 font-semibold">Has manual grading</span>
+          } @else {
+            <span>Standard evaluation rule</span>
+          }
         </div>
       </div>
 
-      <!-- Card 4: Completion Standard -->
-      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold tracking-wider uppercase text-text-secondary">Completion Standard</span>
-            <div class="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40 shrink-0">
-              <span class="material-symbols-outlined text-lg">verified_user</span>
-            </div>
-          </div>
-          <div>
-            <div class="font-bold text-sm text-text-primary">
-              {{ getMinAttendance(t) }}% Attendance
-            </div>
-            <div class="text-xs text-text-secondary mt-1 line-clamp-1">
-              Attendance & Assessment Pass Required
-            </div>
-          </div>
+      <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+          <span>Publishing Cycle</span>
+          <span class="material-symbols-outlined text-lg text-blue-600">event_repeat</span>
         </div>
-        <div class="border-t border-base-200 dark:border-base-800 pt-3.5 mt-4 flex items-center justify-between text-xs">
-          <span class="text-text-secondary">Embeddings:</span>
-          <strong class="text-[#ff007a] font-bold font-mono text-xs">
-            {{ embeddingsCount() }} Cohorts
-          </strong>
+        <div class="text-base font-extrabold text-text-primary">
+          {{ t.publishing?.mode === 'recurring' ? 'Recurring' : 'Once Only' }}
+        </div>
+        <div class="text-xs text-text-secondary line-clamp-1" [title]="recurrenceSummary()">
+          {{ recurrenceSummary() }}
         </div>
       </div>
-
     </div>
 
     <!-- ========================================================================= -->
-    <!-- 3. HORIZONTAL PILL NAVIGATION TABS                                        -->
+    <!-- 3. SECTION NAVIGATION TABS                                                -->
     <!-- ========================================================================= -->
     <div class="bg-base-100 rounded-2xl border border-base-300 p-1.5 shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-      
-      <button (click)="activeTab.set('overview')"
-              [class]="activeTab() === 'overview' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
+      <button
+        type="button"
+        (click)="activeTab.set('overview')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'overview' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
         <span class="material-symbols-outlined text-base">menu_book</span>
-        <span>Overview & Syllabus</span>
+        <span>Overview &amp; Entry</span>
       </button>
 
-      <button (click)="activeTab.set('facility')"
-              [class]="activeTab() === 'facility' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
-        <span class="material-symbols-outlined text-base">domain</span>
-        <span>Facility & Venue</span>
+      <button
+        type="button"
+        (click)="activeTab.set('structure')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'structure' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
+        <span class="material-symbols-outlined text-base">account_tree</span>
+        <span>Schedule &amp; Venues ({{ totalScheduledDays() }}d)</span>
       </button>
 
-      <button (click)="activeTab.set('instructors')"
-              [class]="activeTab() === 'instructors' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
-        <span class="material-symbols-outlined text-base">school</span>
-        <span>Instructors & Faculty</span>
-      </button>
-
-      <button (click)="activeTab.set('assessments')"
-              [class]="activeTab() === 'assessments' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
+      <button
+        type="button"
+        (click)="activeTab.set('passing')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'passing' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
         <span class="material-symbols-outlined text-base">fact_check</span>
-        <span>Assessments & Rubrics ({{ assessmentsCount() }})</span>
+        <span>Passing Rule &amp; Cycle</span>
       </button>
 
-      <button (click)="activeTab.set('materials')"
-              [class]="activeTab() === 'materials' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
-        <span class="material-symbols-outlined text-base">description</span>
-        <span>Courseware & Handouts ({{ materialsCount() }})</span>
+      <button
+        type="button"
+        (click)="activeTab.set('materials')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'materials' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
+        <span class="material-symbols-outlined text-base">folder</span>
+        <span>Content ({{ resolvedMaterials().length }})</span>
       </button>
 
-      <button (click)="activeTab.set('embeddings')"
-              [class]="activeTab() === 'embeddings' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
+      <button
+        type="button"
+        (click)="activeTab.set('embeddings')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'embeddings' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
         <span class="material-symbols-outlined text-base">hub</span>
-        <span>Active Linkages ({{ embeddingsCount() }})</span>
+        <span>Linkages ({{ embeddings().length }})</span>
       </button>
 
-      <button (click)="activeTab.set('roster')"
-              [class]="activeTab() === 'roster' 
-                       ? 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] text-white shadow-sm text-xs font-bold transition-all cursor-pointer shrink-0' 
-                       : 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-200/70 text-xs font-semibold transition-all cursor-pointer shrink-0'">
+      <button
+        type="button"
+        (click)="activeTab.set('roster')"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+        [class]="activeTab() === 'roster' ? 'bg-tenant-600 text-white shadow-xs' : 'text-text-secondary hover:text-text-primary hover:bg-base-200'">
         <span class="material-symbols-outlined text-base">group</span>
-        <span>Trainee Roster & Results ({{ rosterCount() }})</span>
+        <span>Trainee Results ({{ traineeResults().length }})</span>
       </button>
-
     </div>
 
     <!-- ========================================================================= -->
-    <!-- 4. TAB 1: OVERVIEW & SYLLABUS                                             -->
+    <!-- TAB 1: OVERVIEW (OT-13: Module Specification REMOVED; Step 1 & 4 live)    -->
     <!-- ========================================================================= -->
     @if (activeTab() === 'overview') {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <!-- Left: Description & Learning Outcomes -->
+
+        <!-- Left Column: Description, Key Learning Competencies (max 4), Skills -->
         <div class="lg:col-span-2 space-y-6">
-          <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-            <h3 class="font-bold text-base text-text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-[#ff007a]">menu_book</span>
-              <span>Course Description & Objectives</span>
-            </h3>
-            <p class="text-xs sm:text-sm text-text-secondary leading-relaxed">
-              {{ t.description || 'Comprehensive in-person workshop equipping trainees with practical operational skills, clinical first-responder triage protocols, ergonomic standard operating procedures, and life-safety simulation drills.' }}
+          <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-3">
+            <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600">menu_book</span>
+              <span>Training Description &amp; Objectives</span>
+            </h2>
+            <p class="text-sm text-text-secondary leading-relaxed">
+              {{ t.description || 'No description provided for this offline training.' }}
             </p>
           </div>
 
-          <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-            <h3 class="font-bold text-base text-text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-[#ff007a]">checklist</span>
-              <span>Key Learning Competencies</span>
-            </h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-start gap-3">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0 mt-0.5">check_circle</span>
-                <span class="text-xs text-text-primary">Adult & Pediatric CPR CPR Mannequin Simulation</span>
-              </div>
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-start gap-3">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0 mt-0.5">check_circle</span>
-                <span class="text-xs text-text-primary">Automated External Defibrillator (AED) Operations</span>
-              </div>
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-start gap-3">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0 mt-0.5">check_circle</span>
-                <span class="text-xs text-text-primary">Emergency Triage & Traumatic Hemorrhage Control</span>
-              </div>
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-start gap-3">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0 mt-0.5">check_circle</span>
-                <span class="text-xs text-text-primary">Hazard Recognition & Facility Evacuation Command</span>
+          <!-- Key Learning Competencies -->
+          @if (t.competencies && t.competencies.length > 0) {
+            <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-3">
+              <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+                <span class="material-symbols-outlined text-tenant-600">checklist</span>
+                <span>Key Learning</span>
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                @for (comp of t.competencies; track comp.id) {
+                  <div class="p-3 rounded-xl bg-base-200/50 border border-base-300 flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-base text-emerald-600 shrink-0 mt-0.5">check_circle</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-text-primary">{{ comp.label }}</div>
+                      @if (comp.clusterName) {
+                        <div class="text-[11px] text-text-secondary mt-0.5">{{ comp.clusterName }}</div>
+                      }
+                    </div>
+                  </div>
+                }
               </div>
             </div>
-          </div>
+          }
+
+          <!-- Mapped Skills (OT-09) -->
+          @if (mappedSkills().length > 0) {
+            <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-3">
+              <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+                <span class="material-symbols-outlined text-tenant-600">psychology</span>
+                <span>Mapped Skills</span>
+              </h2>
+              <div class="flex flex-wrap gap-2">
+                @for (sk of mappedSkills(); track sk.skillId) {
+                  <div class="px-3 py-1.5 rounded-xl bg-base-200/60 border border-base-300 text-xs">
+                    <span class="font-bold text-text-primary">{{ sk.name }}</span>
+                    @if (sk.clusterName) {
+                      <span class="text-text-secondary"> · {{ sk.clusterName }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
         </div>
 
-        <!-- Right: Requirements & Metadata Card -->
+        <!-- Right Column: Physical Entry & Badging (OT-12) -->
         <div class="space-y-6">
-          <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-            <h3 class="font-bold text-sm text-text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-[#ff007a]">verified_user</span>
-              <span>Course Prerequisites</span>
-            </h3>
-            <div class="space-y-3 text-xs text-text-secondary">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#ff007a]"></span>
-                <span>Active employee or contractor badge required</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#ff007a]"></span>
-                <span>Completion of online prerequisite reading materials</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#ff007a]"></span>
-                <span>Physical capability for knee/floor-level CPR drills</span>
-              </div>
-            </div>
-          </div>
 
-          <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-            <h3 class="font-bold text-sm text-text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-[#ff007a]">info</span>
-              <span>Module Specifications</span>
-            </h3>
-            <div class="space-y-3 text-xs">
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Training Code:</span>
-                <strong class="font-mono text-text-primary">{{ t.code }}</strong>
-              </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Version:</span>
-                <strong class="text-text-primary">v{{ t.version || 1 }}.0</strong>
-              </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Min Attendance:</span>
-                <strong class="text-emerald-600">{{ getMinAttendance(t) }}% Required</strong>
-              </div>
-            </div>
+          <!-- Physical Entry & Badging (OT-12) -->
+          <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-3">
+            <h2 class="font-bold text-sm text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-tenant-600">badge</span>
+              <span>Physical Entry &amp; Badging</span>
+            </h2>
+            @if (t.physicalEntryBadging) {
+              <p class="text-xs text-text-secondary leading-relaxed whitespace-pre-line">
+                {{ t.physicalEntryBadging }}
+              </p>
+            } @else {
+              <p class="text-xs text-text-secondary">No special site entry or badging instructions specified.</p>
+            }
           </div>
         </div>
-
       </div>
     }
 
     <!-- ========================================================================= -->
-    <!-- 5. TAB 2: FACILITY & VENUE (Matches Design Image 1)                       -->
+    <!-- TAB 2: DAY -> VENUE -> INSTRUCTOR -> BATCH -> CONTENT STRUCTURE           -->
     <!-- ========================================================================= -->
-    @if (activeTab() === 'facility') {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Left: Campus & Classroom Architecture -->
-        <div class="lg:col-span-8 p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-          <div class="flex items-center justify-between pb-2">
-            <div class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-[#ff007a] text-xl">apartment</span>
-              <h3 class="font-bold text-base text-text-primary">Campus & Classroom Architecture</h3>
-            </div>
-            <span class="px-3 py-1 text-[11px] font-bold uppercase rounded-full bg-pink-50 text-[#ff007a] border border-pink-200">
-              ACTIVE FACILITY
-            </span>
-          </div>
-
-          <!-- 2x2 Grid of Facility Details -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-1">
-              <div class="text-xs text-text-secondary font-medium">Training Center</div>
-              <div class="text-sm font-bold text-text-primary">{{ t.venueName || 'Dhaka Executive Learning Center' }}</div>
-              <div class="text-xs text-text-secondary mt-0.5">Building 4, Sector 7, Innovation District</div>
-            </div>
-
-            <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-1">
-              <div class="text-xs text-text-secondary font-medium">Designated Room / Lab</div>
-              <div class="text-sm font-bold text-text-primary">{{ t.roomName || 'Hall A (Grand Auditorium)' }}</div>
-              <div class="text-xs text-text-secondary mt-0.5">Level 2, East Wing • Air-conditioned</div>
-            </div>
-
-            <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-1">
-              <div class="text-xs text-text-secondary font-medium">Classroom Seating Capacity</div>
-              <div class="text-base font-black text-[#ff007a] tracking-tight">
-                {{ getCapacityDisplay(t) }} Workstations
-              </div>
-              <div class="text-xs text-text-secondary mt-0.5">Configured in dual-cluster pod layout</div>
-            </div>
-
-            <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-1">
-              <div class="text-xs text-text-secondary font-medium">Accessibility & Evacuation</div>
-              <div class="text-sm font-bold text-text-primary">Wheelchair Accessible</div>
-              <div class="text-xs text-text-secondary mt-0.5">Emergency Stairwell A & Fire Extinguisher 04</div>
-            </div>
-
-          </div>
-
-          <!-- Lab Hardware & Audiovisuals -->
-          <div class="pt-4 border-t border-base-200 space-y-3">
-            <h4 class="text-[11px] font-bold tracking-wider uppercase text-text-secondary">
-              INSTALLED LAB HARDWARE & AUDIOVISUALS
-            </h4>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-center gap-3 text-xs font-semibold text-text-primary">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">tv</span>
-                <span>Dual 85" Ultra-HD 4K Laser Displays</span>
+    @if (activeTab() === 'structure') {
+      <div class="space-y-4">
+        @if (t.daySchedules && t.daySchedules.length > 0) {
+          @for (day of t.daySchedules; track day.date) {
+            <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs overflow-hidden">
+              <div class="px-5 py-3 bg-base-200/70 border-b border-base-300 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-tenant-600 text-white text-xs font-bold tabular-nums">
+                    DAY {{ day.dayNumber }}
+                  </span>
+                  <span class="text-sm font-bold text-text-primary font-mono tabular-nums">{{ day.date }}</span>
+                </div>
+                <span class="text-xs font-semibold text-text-secondary tabular-nums">
+                  {{ day.venues.length }} venue{{ day.venues.length === 1 ? '' : 's' }}
+                </span>
               </div>
 
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-center gap-3 text-xs font-semibold text-text-primary">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">wifi</span>
-                <span>Dedicated Gigabit Wi-Fi 6 (VLAN Isolated)</span>
-              </div>
+              <div class="divide-y divide-base-200">
+                @for (v of day.venues; track v.id) {
+                  <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div class="lg:col-span-4 space-y-1.5">
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Time Slot &amp; Venue</div>
+                      @if (v.startTime && v.endTime) {
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-500/15 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-[11px] font-mono font-bold tabular-nums">
+                          <span class="material-symbols-outlined text-[13px]">schedule</span>
+                          <span>{{ formatSessionTime(v.startTime, v.endTime) }}</span>
+                        </span>
+                      }
+                      <div class="text-sm font-bold text-text-primary">{{ v.venueName }}</div>
+                      @if (v.roomName) {
+                        <div class="text-xs text-text-secondary">
+                          {{ v.roomName }} @if (v.roomCapacity) { <span class="font-mono">({{ v.roomCapacity }} seats)</span> }
+                        </div>
+                      }
+                    </div>
 
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-center gap-3 text-xs font-semibold text-text-primary">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">mic</span>
-                <span>Wireless Lavalier Microphone & PA System</span>
-              </div>
+                    <div class="lg:col-span-3 space-y-1">
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Assigned Instructor</div>
+                      <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-full bg-base-200 border border-base-300 overflow-hidden shrink-0 flex items-center justify-center text-xs font-bold">
+                          @if (v.instructorAvatar) {
+                            <img [src]="v.instructorAvatar" [alt]="v.instructorName" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+                          } @else {
+                            <span>{{ (v.instructorName || 'I').charAt(0) }}</span>
+                          }
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-text-primary truncate">{{ v.instructorName }}</div>
+                          <div class="text-[11px] text-text-secondary truncate">{{ v.instructorEmail }}</div>
+                        </div>
+                      </div>
+                    </div>
 
-              <div class="p-3.5 rounded-2xl bg-base-100 border border-base-200 flex items-center gap-3 text-xs font-semibold text-text-primary">
-                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">power</span>
-                <span>Dual 220V Outlets per Desk + USB-C PD</span>
+                    <div class="lg:col-span-3 space-y-1.5">
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Assigned Batches</div>
+                      <div class="flex flex-wrap gap-1.5">
+                        @for (bId of v.batchIds; track bId) {
+                          <span class="px-2.5 py-1 rounded-lg bg-base-200 text-text-primary border border-base-300 text-[11px] font-semibold">
+                            {{ getBatchLabel(t, bId) }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="lg:col-span-2 space-y-1">
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Content</div>
+                      @if (v.contentOverride) {
+                        <span class="inline-block px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
+                          Overridden ({{ v.contentItemIds.length }})
+                        </span>
+                      } @else {
+                        <span class="text-xs text-text-secondary">
+                          Shared ({{ t.sharedContentIds?.length || 0 }})
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
               </div>
             </div>
+          }
+        } @else {
+          <div class="p-6 rounded-2xl bg-base-100 border border-base-300 text-xs text-text-secondary">
+            Venue: <strong class="text-text-primary">{{ t.venueName }}</strong> ({{ t.roomName }}) · Trainer: <strong class="text-text-primary">{{ t.defaultTrainerName }}</strong>
           </div>
-
-        </div>
-
-        <!-- Right: Physical Entry & Badging -->
-        <div class="lg:col-span-4 p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-          <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-[#ff007a] text-lg">badge</span>
-            <h3 class="font-bold text-sm text-text-primary">Physical Entry & Badging</h3>
-          </div>
-          <div class="space-y-3 text-xs text-text-secondary leading-relaxed">
-            <p>Trainees must show their corporate digital ID badge at the security gate to obtain building access.</p>
-            <p>Guest parking passes can be validated at the Reception Desk upon arrival.</p>
-          </div>
-        </div>
-
+        }
       </div>
     }
 
     <!-- ========================================================================= -->
-    <!-- 6. TAB 3: INSTRUCTORS & FACULTY (Matches Design Image 2)                  -->
+    <!-- TAB 3: PASSING RULE & PUBLISHING CYCLE                                    -->
     <!-- ========================================================================= -->
-    @if (activeTab() === 'instructors') {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Left: Lead Workshop Facilitator -->
-        <div class="lg:col-span-8 p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-          <div class="flex items-center justify-between pb-2">
-            <div class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-[#ff007a] text-xl">person</span>
-              <h3 class="font-bold text-base text-text-primary">Lead Workshop Facilitator</h3>
-            </div>
-            <span class="px-3 py-1 text-[11px] font-bold uppercase rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-              PRIMARY INSTRUCTOR
-            </span>
-          </div>
+    @if (activeTab() === 'passing') {
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-4">
+          <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600">fact_check</span>
+            <span>Passing Rule Configuration</span>
+          </h2>
 
-          <!-- Profile -->
-          <div class="flex items-start gap-4">
-            <img [src]="t.defaultTrainerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'" 
-                 alt="Lead Facilitator" 
-                 class="w-16 h-16 rounded-2xl object-cover border border-base-300 shadow-xs shrink-0" />
-            <div class="min-w-0 space-y-1">
-              <h4 class="font-bold text-base text-text-primary">{{ getTrainerDisplayName(t) }}</h4>
-              <div class="text-xs font-bold text-[#ff007a]">
-                Senior Principal Technical Fellow • Cloud Infrastructure
-              </div>
-              <div class="text-xs text-text-secondary flex items-center gap-1.5 pt-0.5">
-                <span class="material-symbols-outlined text-sm">mail</span>
-                <span>{{ t.primaryTrainerEmail || t.defaultTrainerEmail || 'tanvir.hossain@grameenphone.com' }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bio -->
-          <p class="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            Extensive background guiding enterprise architectural refactorings, high-concurrency database deployments, and operational resilient disaster-recovery drills across national telecom backbones.
-          </p>
-
-          <!-- Badges -->
-          <div class="pt-4 border-t border-base-200 flex items-center gap-2.5 flex-wrap">
-            <span class="px-2.5 py-1 text-xs font-mono font-bold rounded-lg bg-base-200/70 text-text-secondary border border-base-300">
-              ID: inst-01
-            </span>
-            <span class="px-2.5 py-1 text-xs font-medium rounded-lg bg-base-200/50 text-text-secondary">
-              Active Certification: 2026–2028
-            </span>
-            <span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Certified Master Trainer
-            </span>
-          </div>
-        </div>
-
-        <!-- Right: Cohort Trainer Overrides -->
-        <div class="lg:col-span-4 p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-4">
-          <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-[#ff007a] text-lg">sync_alt</span>
-            <h3 class="font-bold text-sm text-text-primary">Cohort Trainer Overrides</h3>
-          </div>
-          <p class="text-xs text-text-secondary leading-relaxed">
-            When this offline training is embedded into a specific course cohort, phase, or learning plan, curriculum admins can designate an overridden instructor without modifying this master template.
-          </p>
-        </div>
-
-      </div>
-    }
-
-    <!-- ========================================================================= -->
-    <!-- 7. TAB 4: ASSESSMENTS & RUBRICS (Matches Design Image 3)                  -->
-    <!-- ========================================================================= -->
-    @if (activeTab() === 'assessments') {
-      <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-        <div class="flex items-center justify-between pb-2 flex-wrap gap-4">
-          <div>
-            <div class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-[#ff007a] text-xl">fact_check</span>
-              <h3 class="font-bold text-base text-text-primary">Evaluation Architecture & Assessment Items</h3>
-            </div>
-            <p class="text-xs text-text-secondary mt-1">
-              Specifications for practical scoring rubrics and online knowledge checkpoints.
-            </p>
-          </div>
-          <span class="px-3 py-1 text-[11px] font-bold uppercase rounded-full bg-pink-50 text-[#ff007a] border border-pink-200">
-            2 ASSESSMENT MODE(S)
-          </span>
-        </div>
-
-        <!-- 2 Side-by-Side Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          <!-- Card 1: Mode A -->
-          <div class="p-5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 text-xs font-mono font-bold rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                MODE A: REFERENCED MODULE
+          <div class="space-y-3">
+            <div class="p-4 rounded-xl bg-base-200/50 border border-base-300 flex items-center justify-between">
+              <div class="text-xs font-bold text-text-primary">Attendance Capture</div>
+              <span
+                class="px-2.5 py-0.5 rounded-md text-[11px] font-bold border"
+                [class]="t.passingRule?.attendanceEnabled
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                  : 'bg-base-200 text-text-secondary border-base-300'">
+                {{ t.passingRule?.attendanceEnabled ? 'Required (Auto-Enabled)' : 'Not Required' }}
               </span>
-              <span class="text-xs font-bold text-[#ff007a]">40% Weightage</span>
             </div>
-            <div>
-              <div class="font-bold text-sm text-text-primary">Workplace Safety & Ergonomics Knowledge Check</div>
-              <div class="text-xs text-text-secondary mt-1">
-                Evaluated directly by the classroom instructor via the in-person trainee gradebook.
+
+            <div class="p-4 rounded-xl bg-base-200/50 border border-base-300 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-bold text-text-primary">Minimum Quiz Score</div>
+                @if (t.passingRule?.quizScoreEnabled) {
+                  <span class="px-2.5 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-xs font-mono font-bold">
+                    Pass Mark: {{ t.passingRule?.passMarkPercent }}%
+                  </span>
+                } @else {
+                  <span class="px-2.5 py-0.5 rounded-md bg-base-200 text-text-secondary text-[11px] font-bold">Not Required</span>
+                }
               </div>
-            </div>
-            <div class="pt-3 border-t border-base-200 flex items-center justify-between text-xs">
-              <span class="text-text-secondary">Maximum Score: <strong class="text-text-primary font-bold">100 Marks</strong></span>
-              <span>Passing Threshold: <strong class="text-emerald-600 font-bold">60%</strong></span>
+
+              @if (passingRuleAssessments().length > 0) {
+                <div class="space-y-2 pt-2 border-t border-base-300/70">
+                  @for (a of passingRuleAssessments(); track a.id) {
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="font-semibold text-text-primary truncate">{{ a.title }}</span>
+                      <span
+                        class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 border"
+                        [class]="a.isManual
+                          ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
+                        {{ a.gradingLabel }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              }
             </div>
           </div>
+        </div>
 
-          <!-- Card 2: Mode C -->
-          <div class="p-5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 text-xs font-mono font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                MODE C: MANUAL MARKS RUBRIC
-              </span>
-              <span class="text-xs font-bold text-[#ff007a]">60% Weightage</span>
-            </div>
-            <div>
-              <div class="font-bold text-sm text-text-primary">Practical Trauma & CPR Mannequin Exam</div>
-              <div class="text-xs text-text-secondary mt-1">
-                Evaluated directly by the classroom instructor via the in-person trainee gradebook.
+        <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-4">
+          <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600">event_repeat</span>
+            <span>Publishing Mode &amp; Scheduled Runs</span>
+          </h2>
+          <p class="text-xs font-semibold text-text-primary">{{ recurrenceSummary() }}</p>
+          <div class="space-y-2">
+            @for (occ of recurrencePreview(); track occ.index) {
+              <div class="px-3.5 py-2.5 rounded-xl bg-base-200/50 border border-base-300 flex items-center justify-between text-xs">
+                <span class="font-bold text-text-secondary">Occurrence #{{ occ.index }}</span>
+                <span class="font-mono font-semibold text-text-primary tabular-nums">{{ occ.dates.join(', ') }}</span>
               </div>
-            </div>
-            <div class="pt-3 border-t border-base-200 flex items-center justify-between text-xs">
-              <span class="text-text-secondary">Maximum Score: <strong class="text-text-primary font-bold">100 Marks</strong></span>
-              <span>Passing Threshold: <strong class="text-emerald-600 font-bold">70%</strong></span>
-            </div>
+            }
           </div>
-
         </div>
       </div>
     }
 
     <!-- ========================================================================= -->
-    <!-- 8. TAB 5: COURSEWARE & HANDOUTS (Matches Design Image 4)                  -->
+    <!-- TAB 4: ATTACHED CONTENT                                                   -->
     <!-- ========================================================================= -->
     @if (activeTab() === 'materials') {
-      <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-        <div class="flex items-center justify-between pb-2 flex-wrap gap-4">
-          <div>
-            <div class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-[#ff007a] text-xl">folder</span>
-              <h3 class="font-bold text-base text-text-primary">Courseware, Slide Decks & Pre-Read Materials</h3>
-            </div>
-            <p class="text-xs text-text-secondary mt-1">
-              Reusable documents, slides, and reference files made available to enrolled candidates.
-            </p>
-          </div>
-          <span class="px-3 py-1 text-[11px] font-bold rounded-full bg-base-200 text-text-secondary">
-            2 Files
-          </span>
-        </div>
+      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-4">
+        <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+          <span class="material-symbols-outlined text-tenant-600">folder</span>
+          <span>Attached Courseware &amp; Venue Overrides</span>
+        </h2>
 
-        <div class="space-y-3">
-          
-          <!-- File 1 -->
-          <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-pink-50 text-[#ff007a] flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-lg">description</span>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h4 class="font-bold text-sm text-text-primary">Trauma Care & Triage Handbook (PDF Standard)</h4>
-                  <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold text-[10px] border border-amber-200">
-                    REQUIRED PRE-READ
-                  </span>
-                </div>
-                <div class="text-xs text-text-secondary font-medium uppercase mt-0.5">
-                  DOCUMENT • 4.8 MB • Repository Item
+        @if (resolvedMaterials().length > 0) {
+          <div class="divide-y divide-base-200 rounded-xl border border-base-300 overflow-hidden">
+            @for (item of resolvedMaterials(); track item.id) {
+              <div class="p-4 bg-base-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-text-primary truncate">{{ item.title }}</div>
+                  <div class="text-xs text-text-secondary mt-0.5">
+                    {{ item.type }} • {{ item.sizeOrDuration }} • <strong class="text-text-primary">{{ item.scope }}</strong>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
-              <button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 border border-base-300 text-xs font-semibold text-text-primary shadow-xs transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-sm">visibility</span>
-                <span>Preview</span>
-              </button>
-              <a href="#" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-xs font-bold text-[#ff007a] shadow-xs transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-sm">download</span>
-                <span>Download</span>
-              </a>
-            </div>
+            }
           </div>
-
-          <!-- File 2 -->
-          <div class="p-4.5 rounded-2xl bg-base-100 border border-base-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-10 h-10 rounded-full bg-pink-50 text-[#ff007a] flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-lg">play_circle</span>
-              </div>
-              <div class="min-w-0">
-                <h4 class="font-bold text-sm text-text-primary">AED Device Deployment & Rhythm Analysis Demo</h4>
-                <div class="text-xs text-text-secondary font-medium uppercase mt-0.5">
-                  VIDEO • 12 mins • New Item
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
-              <button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 border border-base-300 text-xs font-semibold text-text-primary shadow-xs transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-sm">visibility</span>
-                <span>Preview</span>
-              </button>
-              <a href="#" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-xs font-bold text-[#ff007a] shadow-xs transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-sm">download</span>
-                <span>Download</span>
-              </a>
-            </div>
-          </div>
-
-        </div>
+        } @else {
+          <p class="text-xs text-text-secondary">No content items attached to this training (content is optional).</p>
+        }
       </div>
     }
 
     <!-- ========================================================================= -->
-    <!-- 9. TAB 6: ACTIVE EMBEDDINGS (Matches Design Image 5)                      -->
+    <!-- TAB 5: EMBEDDINGS                                                         -->
     <!-- ========================================================================= -->
     @if (activeTab() === 'embeddings') {
-      <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-        <div class="flex items-center justify-between pb-2 flex-wrap gap-4">
-          <div>
-            <div class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-[#ff007a] text-xl">hub</span>
-              <h3 class="font-bold text-base text-text-primary">Active Course & Learning Plan Embeddings</h3>
-            </div>
-            <p class="text-xs text-text-secondary mt-1">
-              Tracks every parent curriculum that incorporates this offline workshop module.
-            </p>
-          </div>
-          <button (click)="openEmbedModal()" 
-                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#ff007a] hover:bg-pink-600 text-white text-xs font-bold shadow-sm shadow-pink-500/20 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-sm">add</span>
-            <span>Embed New Cohort</span>
+      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600">hub</span>
+            <span>Active Course &amp; Plan Embeddings</span>
+          </h2>
+          <button
+            type="button"
+            (click)="openEmbedModal()"
+            class="px-3.5 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold cursor-pointer">
+            + Embed New Cohort
           </button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          <!-- Cohort 1 -->
-          <div class="p-5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 text-xs font-mono font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                HOST: PHASE
-              </span>
-              <span class="text-xs font-mono text-text-secondary">ID: phase-01</span>
-            </div>
-            <div class="font-bold text-sm text-text-primary">
-              Foundation Phase: Safety & Operational Protocols
-            </div>
-            <div class="space-y-1.5 text-xs pt-1 border-t border-base-200">
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Assigned Trainer:</span>
-                <strong class="text-text-primary font-bold">Dr. Tanvir Hossain</strong>
+        @if (embeddings().length > 0) {
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            @for (emb of embeddings(); track emb.embeddingId) {
+              <div class="p-4 rounded-xl bg-base-200/40 border border-base-300 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded-md bg-base-100 border border-base-300 font-mono font-bold uppercase">{{ emb.hostType }}</span>
+                  <span class="font-mono text-text-secondary">{{ emb.customSessionDate }}</span>
+                </div>
+                <div class="text-sm font-bold text-text-primary">{{ emb.hostTitle }}</div>
+                <div class="text-text-secondary">Instructor: <strong class="text-text-primary">{{ emb.effectiveTrainerName }}</strong></div>
               </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Session Date:</span>
-                <strong class="text-text-primary font-bold font-mono">28/03/2026</strong>
-              </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Linked By:</span>
-                <span class="text-text-secondary">Plan Academic Lead</span>
-              </div>
-            </div>
+            }
           </div>
-
-          <!-- Cohort 2 -->
-          <div class="p-5 rounded-2xl bg-base-100 border border-base-200 shadow-xs space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 text-xs font-mono font-bold rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                HOST: PHASE
-              </span>
-              <span class="text-xs font-mono text-text-secondary">ID: phase-02</span>
-            </div>
-            <div class="font-bold text-sm text-text-primary">
-              Regional Field Preparedness Phase
-            </div>
-            <div class="space-y-1.5 text-xs pt-1 border-t border-base-200">
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Assigned Trainer:</span>
-                <strong class="text-text-primary font-bold">Engr. Sarah Rahman</strong>
-              </div>
-              <div class="text-xs text-amber-600 flex items-center gap-1 font-medium">
-                <span class="material-symbols-outlined text-xs">info</span>
-                <span>Instructor overridden for this cohort</span>
-              </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Session Date:</span>
-                <strong class="text-text-primary font-bold font-mono">02/04/2026</strong>
-              </div>
-              <div class="flex justify-between items-center text-text-secondary">
-                <span>Linked By:</span>
-                <span class="text-text-secondary">Regional Phaser Lead</span>
-              </div>
-            </div>
-          </div>
-
-        </div>
+        } @else {
+          <p class="text-xs text-text-secondary">This training has not been embedded into a course or plan yet.</p>
+        }
       </div>
     }
 
     <!-- ========================================================================= -->
-    <!-- 10. TAB 7: TRAINEE ROSTER & RESULTS (Matches Design Image 6)              -->
+    <!-- TAB 6: TRAINEE ROSTER & RESULTS                                           -->
     <!-- ========================================================================= -->
     @if (activeTab() === 'roster') {
-      <div class="space-y-6">
-        
-        <!-- 3 Summary Metrics -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-sm flex items-center justify-between">
-            <div>
-              <span class="text-xs text-text-secondary font-medium">Enrolled Candidates</span>
-              <div class="text-2xl font-black text-text-primary mt-1">4</div>
-            </div>
-            <div class="w-10 h-10 rounded-full bg-pink-50 text-[#ff007a] flex items-center justify-center">
-              <span class="material-symbols-outlined text-xl">group</span>
-            </div>
-          </div>
-
-          <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-sm flex items-center justify-between">
-            <div>
-              <span class="text-xs text-text-secondary font-medium">Attendance Rate</span>
-              <div class="text-2xl font-black text-emerald-500 mt-1">75%</div>
-            </div>
-            <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <span class="material-symbols-outlined text-xl">fact_check</span>
-            </div>
-          </div>
-
-          <div class="p-5 bg-base-100 rounded-2xl border border-base-300 shadow-sm flex items-center justify-between">
-            <div>
-              <span class="text-xs text-text-secondary font-medium">Overall Pass Rate</span>
-              <div class="text-2xl font-black text-indigo-600 mt-1">75%</div>
-            </div>
-            <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <span class="material-symbols-outlined text-xl">military_tech</span>
-            </div>
+      <div class="p-6 bg-base-100 rounded-2xl border border-base-300 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="font-bold text-base text-text-primary flex items-center gap-2">
+            <span class="material-symbols-outlined text-tenant-600">group</span>
+            <span>Trainee Attendance &amp; Results</span>
+          </h2>
+          <div class="flex items-center gap-1.5">
+            @for (f of ['all', 'present', 'absent', 'passed']; track f) {
+              <button
+                type="button"
+                (click)="rosterFilter.set($any(f))"
+                class="px-3 py-1 rounded-lg text-xs font-bold capitalize border transition-colors cursor-pointer"
+                [class]="rosterFilter() === f
+                  ? 'bg-tenant-600 text-white border-tenant-600'
+                  : 'bg-base-100 text-text-secondary border-base-300 hover:bg-base-200'">
+                {{ f }}
+              </button>
+            }
           </div>
         </div>
 
-        <!-- Main Roster Table Container -->
-        <div class="p-6 bg-base-100 rounded-3xl border border-base-300 shadow-sm space-y-6">
-          
-          <!-- Filter and Action Bar -->
-          <div class="flex items-center justify-between flex-wrap gap-4">
-            <div class="flex items-center gap-2 flex-wrap">
-              <button (click)="rosterFilter.set('all')"
-                      [class]="rosterFilter() === 'all'
-                               ? 'px-3.5 py-1.5 rounded-full bg-[#ff007a] text-white font-bold text-xs shadow-xs transition-all cursor-pointer'
-                               : 'px-3.5 py-1.5 rounded-full bg-base-200/80 hover:bg-base-200 text-text-secondary text-xs font-semibold transition-all cursor-pointer'">
-                All (4)
-              </button>
-              <button (click)="rosterFilter.set('present')"
-                      [class]="rosterFilter() === 'present'
-                               ? 'px-3.5 py-1.5 rounded-full bg-[#ff007a] text-white font-bold text-xs shadow-xs transition-all cursor-pointer'
-                               : 'px-3.5 py-1.5 rounded-full bg-base-200/80 hover:bg-base-200 text-text-secondary text-xs font-semibold transition-all cursor-pointer'">
-                Present
-              </button>
-              <button (click)="rosterFilter.set('absent')"
-                      [class]="rosterFilter() === 'absent'
-                               ? 'px-3.5 py-1.5 rounded-full bg-[#ff007a] text-white font-bold text-xs shadow-xs transition-all cursor-pointer'
-                               : 'px-3.5 py-1.5 rounded-full bg-base-200/80 hover:bg-base-200 text-text-secondary text-xs font-semibold transition-all cursor-pointer'">
-                Late / Absent
-              </button>
-              <button (click)="rosterFilter.set('passed')"
-                      [class]="rosterFilter() === 'passed'
-                               ? 'px-3.5 py-1.5 rounded-full bg-[#ff007a] text-white font-bold text-xs shadow-xs transition-all cursor-pointer'
-                               : 'px-3.5 py-1.5 rounded-full bg-base-200/80 hover:bg-base-200 text-text-secondary text-xs font-semibold transition-all cursor-pointer'">
-                Passed
-              </button>
-            </div>
-
-            <button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 border border-base-300 text-xs font-semibold text-text-primary shadow-xs transition-colors cursor-pointer">
-              <span class="material-symbols-outlined text-sm">download</span>
-              <span>Export CSV</span>
-            </button>
-          </div>
-
-          <!-- Table -->
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-text-primary">
-              <thead class="text-text-secondary uppercase font-bold text-[11px] border-b border-base-200 tracking-wider">
+        <div class="overflow-x-auto rounded-xl border border-base-300">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-base-200/80 text-[10px] uppercase tracking-wider text-text-secondary">
+              <tr>
+                <th class="px-4 py-3 font-bold">Trainee</th>
+                <th class="px-4 py-3 font-bold">Batch</th>
+                <th class="px-4 py-3 font-bold">Attendance</th>
+                <th class="px-4 py-3 font-bold">Score</th>
+                <th class="px-4 py-3 font-bold">Outcome</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-base-200 bg-base-100">
+              @for (r of filteredTraineeResults(); track r.traineeId) {
                 <tr>
-                  <th class="py-3 pr-4">TRAINEE CANDIDATE</th>
-                  <th class="py-3 px-4">ATTENDANCE STATUS</th>
-                  <th class="py-3 px-4">LAB DEMONSTRATION SCORE</th>
-                  <th class="py-3 px-4">RESULT STATUS</th>
-                  <th class="py-3 pl-4 text-center">QUICK ATTENDANCE</th>
+                  <td class="px-4 py-3">
+                    <div class="font-bold text-text-primary">{{ r.traineeName }}</div>
+                    <div class="text-[11px] text-text-secondary">{{ r.traineeEmail }}</div>
+                  </td>
+                  <td class="px-4 py-3 text-text-secondary">{{ r.batchName || 'Assigned Cohort' }}</td>
+                  <td class="px-4 py-3 capitalize font-semibold">{{ r.attendance?.status || 'pending' }}</td>
+                  <td class="px-4 py-3 font-mono font-bold tabular-nums">{{ r.overallScore !== undefined ? r.overallScore + '%' : '—' }}</td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                      [class]="r.passed
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-base-200 text-text-secondary'">
+                      {{ r.passed ? 'Passed' : 'In Progress' }}
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody class="divide-y divide-base-200">
-                @for (res of filteredTraineeResults(); track res.traineeId) {
-                  <tr class="hover:bg-base-200/30 transition-colors">
-                    
-                    <!-- Trainee -->
-                    <td class="py-3.5 pr-4">
-                      <div class="flex items-center gap-3">
-                        <img [src]="res.traineeAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'" 
-                             alt="Avatar" 
-                             class="w-8 h-8 rounded-full object-cover border border-base-300 shrink-0" />
-                        <div class="min-w-0">
-                          <div class="font-bold text-sm text-text-primary">{{ res.traineeName }}</div>
-                          <div class="text-xs text-text-secondary">{{ res.traineeEmail }}</div>
-                        </div>
-                      </div>
-                    </td>
-
-                    <!-- Attendance -->
-                    <td class="py-3.5 px-4">
-                      @if (res.attendance.status === 'present') {
-                        <span class="px-2.5 py-1 text-[11px] font-bold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-                          PRESENT
-                        </span>
-                      } @else {
-                        <span class="px-2.5 py-1 text-[11px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 uppercase">
-                          ABSENT
-                        </span>
-                      }
-                    </td>
-
-                    <!-- Lab Score & Notes -->
-                    <td class="py-3.5 px-4">
-                      @if (res.manualMarks && res.manualMarks.length > 0) {
-                        <div>
-                          <strong class="font-bold text-text-primary">{{ res.manualMarks[0].mark }} / 100 pts</strong>
-                          <div class="text-[11px] text-text-secondary mt-0.5 line-clamp-1 italic">
-                            "{{ res.manualMarks[0].remark || 'Good demonstration technique and CPR precision.' }}"
-                          </div>
-                        </div>
-                      } @else {
-                        <span class="text-text-secondary italic">No practical exam score recorded</span>
-                      }
-                    </td>
-
-                    <!-- Result Status -->
-                    <td class="py-3.5 px-4">
-                      @if (res.passed) {
-                        <div class="flex items-center gap-1 text-emerald-600 font-bold">
-                          <span class="material-symbols-outlined text-sm">verified</span>
-                          <span>PASSED</span>
-                        </div>
-                      } @else {
-                        <div class="flex items-center gap-1 text-rose-600 font-bold">
-                          <span class="material-symbols-outlined text-sm">cancel</span>
-                          <span>FAILED</span>
-                        </div>
-                      }
-                    </td>
-
-                    <!-- Quick Attendance Actions -->
-                    <td class="py-3.5 pl-4">
-                      <div class="flex items-center justify-center gap-2">
-                        <button (click)="markQuickAttendance(res.traineeId, 'present')" 
-                                [title]="'Mark ' + res.traineeName + ' Present'"
-                                [class]="res.attendance.status === 'present' ? 'w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs cursor-pointer' : 'w-8 h-8 rounded-lg bg-base-200 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition-colors cursor-pointer'">
-                          <span class="material-symbols-outlined text-base">check</span>
-                        </button>
-                        <button (click)="markQuickAttendance(res.traineeId, 'absent')" 
-                                [title]="'Mark ' + res.traineeName + ' Absent'"
-                                [class]="res.attendance.status === 'absent' ? 'w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shadow-xs cursor-pointer' : 'w-8 h-8 rounded-lg bg-base-200 hover:bg-rose-100 text-rose-700 flex items-center justify-center transition-colors cursor-pointer'">
-                          <span class="material-symbols-outlined text-base">close</span>
-                        </button>
-                      </div>
-                    </td>
-
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-4 py-8 text-center text-text-secondary">No trainee result records match this filter.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
-
       </div>
     }
 
   </div>
 } @else {
-  <!-- Fallback if training ID not found -->
-  <div class="p-12 text-center bg-base-100 rounded-3xl border border-base-300 shadow-sm max-w-2xl mx-auto mt-8">
-    <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto mb-4">
-      <span class="material-symbols-outlined text-3xl">error_outline</span>
-    </div>
-    <h3 class="text-lg font-bold text-text-primary">Offline Training Not Found</h3>
-    <p class="text-xs sm:text-sm text-text-secondary mt-1 mb-6">
-      The requested training module "{{ trainingId() }}" could not be located in the catalog.
-    </p>
-    <a routerLink="/offline-trainings" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#ff007a] hover:bg-pink-600 text-white text-xs font-bold transition-all">
-      <span class="material-symbols-outlined text-base">arrow_back</span>
-      <span>Back to Training Catalog</span>
+  <div class="p-12 text-center space-y-3">
+    <span class="material-symbols-outlined text-4xl text-text-secondary/50">search_off</span>
+    <h2 class="text-base font-bold text-text-primary">Offline training not found</h2>
+    <a routerLink="/offline-trainings" class="inline-block px-4 py-2 rounded-xl bg-tenant-600 text-white text-xs font-bold">
+      Back to Catalog
     </a>
   </div>
 }
 
-<!-- ========================================================================= -->
-<!-- 11. EMBED MODAL                                                           -->
-<!-- ========================================================================= -->
+<!-- Embed Modal -->
 <app-modal-overlay
   [isOpen]="isEmbedModalOpen()"
-  (close)="closeEmbedModal()"
+  title="Embed Offline Training"
+  subtitle="Link this offline training to a course, phase, or learning plan."
   maxWidth="lg"
-  title="Embed Offline Workshop"
-  subtitle="Select target course or plan and configure instructor overrides"
-  icon="hub">
-
+  (close)="closeEmbedModal()">
   <form [formGroup]="embedForm" (ngSubmit)="submitEmbed()" class="space-y-4">
     <div>
-      <label class="block text-xs font-semibold text-text-primary mb-1">Target Host Program Title *</label>
-      <input type="text" formControlName="hostEntityTitle" class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-[#ff007a] focus:outline-none text-text-primary" />
+      <label class="block text-xs font-bold text-text-primary mb-1">Host Type</label>
+      <select formControlName="hostEntityType" class="w-full px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-primary">
+        <option value="course">Course</option>
+        <option value="phase">Phase</option>
+        <option value="plan">Learning Plan</option>
+      </select>
     </div>
     <div>
-      <label class="block text-xs font-semibold text-text-primary mb-1">Batch / Cohort Identifier</label>
-      <input type="text" formControlName="customBatchName" class="w-full px-3 py-2 text-sm bg-base-200 border border-base-300 rounded-xl focus:border-[#ff007a] focus:outline-none text-text-primary" />
+      <label class="block text-xs font-bold text-text-primary mb-1">Host Entity Title</label>
+      <input type="text" formControlName="hostEntityTitle" class="w-full px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-primary" />
     </div>
-
-    <div class="p-4 rounded-2xl bg-base-200/50 border border-base-300 space-y-2">
-      <label class="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" formControlName="overrideTrainer" class="accent-[#ff007a] rounded cursor-pointer" />
-        <span class="text-xs font-bold text-text-primary">Override Instructor for this Cohort?</span>
-      </label>
-      @if (embedForm.get('overrideTrainer')?.value) {
-        <input type="text" formControlName="customTrainerName" placeholder="Enter alternate instructor name"
-               class="w-full px-3 py-2 text-xs bg-base-100 border border-base-300 rounded-xl focus:border-[#ff007a] focus:outline-none text-text-primary mt-2" />
-      }
-    </div>
-
-    <div class="pt-3 border-t border-base-300 flex items-center justify-end gap-2.5">
-      <button type="button" (click)="closeEmbedModal()" class="px-4 py-2 text-xs font-semibold text-text-primary bg-base-200 hover:bg-base-300 rounded-xl border border-base-300 transition-colors cursor-pointer">
-        Cancel
-      </button>
-      <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-[#ff007a] hover:bg-pink-600 active:scale-95 rounded-xl shadow-md shadow-pink-500/20 transition-all cursor-pointer">
-        Confirm Embed
-      </button>
+    <div class="flex justify-end gap-2 pt-3 border-t border-base-200">
+      <button type="button" (click)="closeEmbedModal()" class="px-4 py-2 rounded-xl border border-base-300 text-xs font-semibold cursor-pointer">Cancel</button>
+      <button type="submit" class="px-4 py-2 rounded-xl bg-tenant-600 text-white text-xs font-bold cursor-pointer">Embed Training</button>
     </div>
   </form>
 </app-modal-overlay>
 
-<!-- ========================================================================= -->
-<!-- 12. CONFIRMATION MODAL                                                    -->
-<!-- ========================================================================= -->
+<!-- Confirm Modal -->
 <app-modal-overlay
   [isOpen]="confirmDialog().isOpen"
-  (close)="closeConfirm()"
-  maxWidth="md"
   [title]="confirmDialog().title"
-  subtitle="Please review the requested action"
-  icon="warning">
-
+  maxWidth="md"
+  (close)="closeConfirm()">
   <div class="space-y-4">
-    <p class="text-xs sm:text-sm text-text-secondary leading-relaxed">{{ confirmDialog().message }}</p>
-    <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-base-300">
-      <button (click)="closeConfirm()" class="px-4 py-2 text-xs font-semibold text-text-primary bg-base-200 hover:bg-base-300 rounded-xl border border-base-300 transition-colors cursor-pointer">
-        Cancel
-      </button>
-      <button (click)="executeConfirm()" class="px-5 py-2 text-xs font-bold text-white bg-[#ff007a] hover:bg-pink-600 active:scale-95 rounded-xl shadow-md shadow-pink-500/20 transition-all cursor-pointer">
-        {{ confirmDialog().confirmLabel }}
-      </button>
+    <p class="text-xs text-text-secondary leading-relaxed">{{ confirmDialog().message }}</p>
+    <div class="flex justify-end gap-2">
+      <button type="button" (click)="closeConfirm()" class="px-4 py-2 rounded-xl border border-base-300 text-xs font-semibold cursor-pointer">Cancel</button>
+      <button type="button" (click)="executeConfirm()" class="px-4 py-2 rounded-xl bg-tenant-600 text-white text-xs font-bold cursor-pointer">{{ confirmDialog().confirmLabel }}</button>
     </div>
   </div>
 </app-modal-overlay>

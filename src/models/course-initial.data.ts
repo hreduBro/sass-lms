@@ -184,6 +184,16 @@ export const INITIAL_COURSES_ENTITIES: CourseEntity[] = [
       scale: '5-star-likert',
       allowComments: true
     },
+    gradingPolicy: { sectionProgression: 'sequential' },
+    passingRule: { completeAllContent: true, passAssessment: true, combinator: 'AND' },
+    courseInstructors: [MOCK_INSTRUCTORS_REPO[0]],
+    courseAuthors: [
+      { rowId: 'row-101-1', personId: MOCK_CREATORS_REPO[0].id, name: MOCK_CREATORS_REPO[0].name, email: MOCK_CREATORS_REPO[0].email, avatar: MOCK_CREATORS_REPO[0].avatar, specialization: MOCK_CREATORS_REPO[0].title },
+      { rowId: 'row-101-2', personId: MOCK_CREATORS_REPO[1].id, name: MOCK_CREATORS_REPO[1].name, email: MOCK_CREATORS_REPO[1].email, avatar: MOCK_CREATORS_REPO[1].avatar, specialization: MOCK_CREATORS_REPO[1].title }
+    ],
+    userTagging: { accessType: 'open_to_all', taggedUserIds: [], batchIds: [] },
+    publishFrom: '15/01/2026',
+    skills: ['skl-001', 'skl-002'],
     version: {
       versionNumber: 1,
       label: 'v1.0',
@@ -311,6 +321,16 @@ export const INITIAL_COURSES_ENTITIES: CourseEntity[] = [
       instructorReviewsEnabled: true,
       scale: '5-star-likert'
     },
+    gradingPolicy: { sectionProgression: 'sequential' },
+    passingRule: { completeAllContent: true, passAssessment: true, combinator: 'AND' },
+    courseInstructors: [MOCK_INSTRUCTORS_REPO[2]],
+    courseAuthors: [
+      { rowId: 'row-102-1', personId: MOCK_CREATORS_REPO[2].id, name: MOCK_CREATORS_REPO[2].name, email: MOCK_CREATORS_REPO[2].email, avatar: MOCK_CREATORS_REPO[2].avatar, specialization: MOCK_CREATORS_REPO[2].title }
+    ],
+    userTagging: { accessType: 'closed_batch', taggedUserIds: [], batchIds: ['crs-batch-cohort-a'] },
+    publishFrom: '20/02/2026',
+    publishUntil: '31/12/2026',
+    skills: ['skl-002'],
     version: {
       versionNumber: 2,
       label: 'v2.0',
@@ -463,6 +483,15 @@ export const INITIAL_COURSES_ENTITIES: CourseEntity[] = [
       instructorReviewsEnabled: true,
       scale: '5-star-likert'
     },
+    gradingPolicy: { sectionProgression: 'free' },
+    passingRule: { completeAllContent: false, passAssessment: true, combinator: 'AND' },
+    courseInstructors: [MOCK_INSTRUCTORS_REPO[3]],
+    courseAuthors: [
+      { rowId: 'row-103-1', personId: MOCK_CREATORS_REPO[2].id, name: MOCK_CREATORS_REPO[2].name, email: MOCK_CREATORS_REPO[2].email, avatar: MOCK_CREATORS_REPO[2].avatar, specialization: MOCK_CREATORS_REPO[2].title }
+    ],
+    userTagging: { accessType: 'open_to_all', taggedUserIds: [], batchIds: [] },
+    publishFrom: '02/02/2026',
+    skills: ['skl-001'],
     version: {
       versionNumber: 1,
       label: 'v1.0',
@@ -561,6 +590,14 @@ export const INITIAL_COURSES_ENTITIES: CourseEntity[] = [
       contentReviewsEnabled: false,
       instructorReviewsEnabled: false
     },
+    gradingPolicy: { sectionProgression: 'sequential' },
+    passingRule: { completeAllContent: true, passAssessment: false, combinator: 'AND' },
+    courseInstructors: [MOCK_INSTRUCTORS_REPO[1]],
+    courseAuthors: [
+      { rowId: 'row-104-1', personId: MOCK_CREATORS_REPO[0].id, name: MOCK_CREATORS_REPO[0].name, email: MOCK_CREATORS_REPO[0].email, avatar: MOCK_CREATORS_REPO[0].avatar, specialization: MOCK_CREATORS_REPO[0].title }
+    ],
+    userTagging: { accessType: 'open_to_all', taggedUserIds: [], batchIds: [] },
+    publishFrom: '15/06/2026',
     version: {
       versionNumber: 1,
       label: 'v1.0-draft',
@@ -644,6 +681,14 @@ export const INITIAL_COURSES_ENTITIES: CourseEntity[] = [
       contentReviewsEnabled: true,
       instructorReviewsEnabled: true
     },
+    gradingPolicy: { sectionProgression: 'sequential' },
+    passingRule: { completeAllContent: true, passAssessment: true, combinator: 'AND' },
+    courseInstructors: [], // NO COURSE-LEVEL INSTRUCTOR TAGGED -> Triggers C-10 blocker!
+    courseAuthors: [
+      { rowId: 'row-105-1', personId: MOCK_CREATORS_REPO[1].id, name: MOCK_CREATORS_REPO[1].name, email: MOCK_CREATORS_REPO[1].email, avatar: MOCK_CREATORS_REPO[1].avatar, specialization: MOCK_CREATORS_REPO[1].title }
+    ],
+    userTagging: { accessType: 'open_to_all', taggedUserIds: [], batchIds: [] },
+    publishFrom: '01/04/2026',
     version: {
       versionNumber: 1,
       label: 'v1.0-draft',

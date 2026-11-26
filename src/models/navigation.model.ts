@@ -32,6 +32,14 @@ export const APP_NAV_ITEMS: NavItem[] = [
     description: 'Overview metrics, recent activities & quick insights'
   },
   {
+    label: 'Instructor Dashboard',
+    route: '/instructor/dashboard',
+    icon: 'co_present',
+    roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
+    description: 'Unified delivery hub for assigned Offline Trainings & Online Courses',
+    matchPatterns: ['/instructor/**']
+  },
+  {
     label: 'My Learning',
     route: '/my-plans',
     icon: 'school',
@@ -272,7 +280,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
         label: 'Create Training',
         route: '/offline-trainings/create',
         icon: 'add_circle',
-        description: '5-step in-person offline training creation wizard',
+        description: '4-step multi-day, multi-venue offline training wizard',
         roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
         matchPatterns: ['/offline-trainings/create', '/offline-trainings/edit/**']
       },
@@ -332,14 +340,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
         description: 'Browse, filter & manage course blueprints',
         roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
         matchPatterns: ['/courses/templates', '/courses/templates/view/**']
-      },
-      {
-        label: 'Create Course',
-        route: '/courses/create',
-        icon: 'add_circle',
-        description: '6-step structured curriculum creation wizard',
-        roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
-        matchPatterns: ['/courses/create', '/courses/edit/**']
       }
     ]
   },

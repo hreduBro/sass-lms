@@ -70,6 +70,298 @@ export interface OfflineSessionMeta {
   cohortName?: string;
 }
 
+export interface OfflineTrainingPrerequisite {
+  id: string;
+  courseId?: string;
+  code?: string;
+  title: string;
+}
+
+export interface OfflineTrainingCompetency {
+  id: string;
+  skillId?: string;
+  label: string;
+  clusterName?: string;
+}
+
+export interface OfflineBatchMember {
+  userId: string;
+  name: string;
+  email: string;
+  bracPin?: string;
+  designation?: string;
+  department?: string;
+  avatar?: string;
+  source: 'tagged' | 'bulk_upload' | 'walk_in';
+  addedAt?: string;
+}
+
+export interface OfflineBatch {
+  id: string;
+  name: string;
+  members: OfflineBatchMember[];
+}
+
+export interface OfflineVenueRow {
+  id: string;
+  venueId: string;
+  venueName: string;
+  roomId?: string;
+  roomName?: string;
+  roomCapacity?: number;
+  startTime?: string; // 24h HH:mm (e.g. '09:00')
+  endTime?: string;   // 24h HH:mm (e.g. '12:00')
+  instructorId: string;
+  instructorName: string;
+  instructorEmail?: string;
+  instructorAvatar?: string;
+  batchIds: string[];
+  contentOverride: boolean;
+  contentItemIds: string[];
+}
+
+export interface OfflineDaySchedule {
+  dayNumber: number;
+  date: string; // DD/MM/YYYY
+  venues: OfflineVenueRow[];
+}
+
+/**
+ * Parses a 24h "HH:mm" time string into minutes since midnight (0..1439).
+ */
+export function parseTimeToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const parts = timeStr.trim().split(':');
+  if (parts.length !== 2) return null;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+/**
+ * Formats a 24h "HH:mm" string into "hh:mm AM/PM" (e.g. "09:00" -> "09:00 AM", "13:30" -> "01:30 PM").
+ */
+export function formatTime12Hour(timeStr?: string | null): string {
+  const mins = parseTimeToMinutes(timeStr);
+  if (mins === null) return timeStr || '';
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+/**
+ * Formats a session time range as "09:00 AM – 12:00 PM".
+ */
+export function formatTimeRange(startTime?: string | null, endTime?: string | null): string {
+  if (!startTime || !endTime) return '';
+  return `${formatTime12Hour(startTime)} – ${formatTime12Hour(endTime)}`;
+}
+
+/**
+ * Checks whether two [start, end) time intervals overlap.
+ * Boundary-touching intervals (e.g. 09:00–12:00 and 12:00–15:00) do NOT overlap,
+ * meaning the instructor is immediately free once their previous session ends.
+ */
+export function doTimeRangesOverlap(
+  startA?: string | null,
+  endA?: string | null,
+  startB?: string | null,
+  endB?: string | null
+): boolean {
+  const sA = parseTimeToMinutes(startA);
+  const eA = parseTimeToMinutes(endA);
+  const sB = parseTimeToMinutes(startB);
+  const eB = parseTimeToMinutes(endB);
+  if (sA === null || eA === null || sB === null || eB === null) return false;
+  if (eA <= sA || eB <= sB) return false;
+  return sA < eB && sB < eA;
+}
+
+export interface OfflinePassingRule {
+  attendanceEnabled: boolean;
+  quizScoreEnabled: boolean;
+  assessmentIds: string[]; // Content Repository item IDs (family === 'Assessment')
+  passMarkPercent: number; // 0-100
+  combinator: 'AND';
+}
+
+export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+export type RecurrenceEndType = 'date' | 'occurrences' | 'never';
+
+export interface OfflinePublishingConfig {
+  mode: 'once' | 'recurring';
+  frequency: RecurrenceFrequency;
+  interval: number;
+  endType: RecurrenceEndType;
+  endDate?: string; // DD/MM/YYYY
+  occurrences?: number;
+  carryForwardVenuesInstructors: boolean;
+  carryForwardBatches: boolean;
+}
+
+export interface InstructorUploadedMaterial {
+  id: string;
+  title: string;
+  fileName: string;
+  fileType: 'photo' | 'handout' | 'recording' | 'document';
+  fileSize: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  dayDate?: string;
+  venueId?: string;
+  venueName?: string;
+  notes?: string;
+}
+
+export interface OfflineSessionAttendanceRecord {
+  traineeId: string;
+  traineeName: string;
+  traineeEmail: string;
+  dayDate: string;
+  venueId?: string;
+  status: AttendanceStatus;
+  remarks?: string;
+  markedBy: string;
+  markedAt: string;
+}
+
+export const OFFLINE_CURRICULUM_CATEGORIES: string[] = [
+  'Compliance & Security',
+  'Enterprise Leadership',
+  'Healthcare & Safety',
+  'Financial Inclusion & Microfinance',
+  'Climate & Humanitarian Action',
+  'Digital Transformation',
+  'Operations & Field Management',
+  'Customer Experience'
+];
+
+export function parseDDMMYYYY(dateStr: string): Date | null {
+  if (!dateStr) return null;
+  const parts = dateStr.trim().split('/');
+  if (parts.length !== 3) return null;
+  const d = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10) - 1;
+  const y = parseInt(parts[2], 10);
+  if (isNaN(d) || isNaN(m) || isNaN(y)) return null;
+  const dt = new Date(y, m, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m || dt.getDate() !== d) return null;
+  return dt;
+}
+
+export function formatDDMMYYYY(dt: Date): string {
+  const d = String(dt.getDate()).padStart(2, '0');
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const y = dt.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+export function addRecurrenceStep(baseDate: Date, frequency: RecurrenceFrequency, stepCount: number): Date {
+  const next = new Date(baseDate.getTime());
+  switch (frequency) {
+    case 'daily':
+      next.setDate(next.getDate() + stepCount);
+      break;
+    case 'weekly':
+      next.setDate(next.getDate() + stepCount * 7);
+      break;
+    case 'monthly':
+      next.setMonth(next.getMonth() + stepCount);
+      break;
+    case 'quarterly':
+      next.setMonth(next.getMonth() + stepCount * 3);
+      break;
+    case 'yearly':
+      next.setFullYear(next.getFullYear() + stepCount);
+      break;
+  }
+  return next;
+}
+
+export function generateRecurrencePreview(
+  sessionDates: string[],
+  config: OfflinePublishingConfig | undefined,
+  maxPreview = 6
+): Array<{ index: number; startDate: string; endDate: string; dates: string[] }> {
+  if (!sessionDates || sessionDates.length === 0) return [];
+  const parsedDates = sessionDates
+    .map(parseDDMMYYYY)
+    .filter((d): d is Date => d !== null)
+    .sort((a, b) => a.getTime() - b.getTime());
+  if (parsedDates.length === 0) return [];
+
+  const firstBase = parsedDates[0];
+  const dayOffsets = parsedDates.map(d => Math.round((d.getTime() - firstBase.getTime()) / (1000 * 60 * 60 * 24)));
+
+  if (!config || config.mode === 'once') {
+    const dates = parsedDates.map(formatDDMMYYYY);
+    return [{ index: 1, startDate: dates[0], endDate: dates[dates.length - 1], dates }];
+  }
+
+  const interval = Math.max(1, Number(config.interval) || 1);
+  const endDt = config.endType === 'date' && config.endDate ? parseDDMMYYYY(config.endDate) : null;
+  const targetCount = config.endType === 'occurrences'
+    ? Math.max(1, Math.min(24, Number(config.occurrences) || 1))
+    : maxPreview;
+
+  const occurrences: Array<{ index: number; startDate: string; endDate: string; dates: string[] }> = [];
+  for (let i = 0; i < Math.min(targetCount, maxPreview); i++) {
+    const occStart = addRecurrenceStep(firstBase, config.frequency, i * interval);
+    if (endDt && occStart.getTime() > endDt.getTime()) break;
+    const dates = dayOffsets.map(offset => {
+      const dt = new Date(occStart.getTime());
+      dt.setDate(dt.getDate() + offset);
+      return formatDDMMYYYY(dt);
+    });
+    occurrences.push({
+      index: i + 1,
+      startDate: dates[0],
+      endDate: dates[dates.length - 1],
+      dates
+    });
+  }
+  return occurrences;
+}
+
+export function formatRecurrenceSummary(
+  sessionDates: string[],
+  config: OfflinePublishingConfig | undefined
+): string {
+  if (!config || config.mode === 'once') {
+    if (!sessionDates || sessionDates.length === 0) return 'Single delivery run (no session dates selected yet)';
+    if (sessionDates.length === 1) return `Single delivery run on ${sessionDates[0]}`;
+    return `Single delivery run across ${sessionDates.length} dates (${sessionDates[0]} – ${sessionDates[sessionDates.length - 1]})`;
+  }
+
+  const interval = Math.max(1, Number(config.interval) || 1);
+  const freqMap: Record<RecurrenceFrequency, { single: string; plural: string }> = {
+    daily: { single: 'daily', plural: 'days' },
+    weekly: { single: 'weekly', plural: 'weeks' },
+    monthly: { single: 'monthly', plural: 'months' },
+    quarterly: { single: 'quarterly', plural: 'quarters' },
+    yearly: { single: 'yearly', plural: 'years' }
+  };
+  const freqPhrase = interval === 1
+    ? `Repeats ${freqMap[config.frequency].single}`
+    : `Repeats every ${interval} ${freqMap[config.frequency].plural}`;
+
+  if (config.endType === 'occurrences') {
+    const count = Math.max(1, Number(config.occurrences) || 1);
+    const preview = generateRecurrencePreview(sessionDates, config, count);
+    const lastEnd = preview.length > 0 ? preview[preview.length - 1].endDate : '';
+    return lastEnd
+      ? `${freqPhrase}, ${count} occurrence${count === 1 ? '' : 's'}, ending ${lastEnd}`
+      : `${freqPhrase}, ${count} occurrence${count === 1 ? '' : 's'}`;
+  }
+  if (config.endType === 'date' && config.endDate) {
+    return `${freqPhrase}, ending ${config.endDate}`;
+  }
+  return `${freqPhrase}, with no end date`;
+}
+
 export interface OfflineTraining {
   id: string;
   trainingId?: string;
@@ -78,13 +370,28 @@ export interface OfflineTraining {
   description: string;
   categoryTags: string[];
   category?: string;
+  coverImage?: string;
+  tags?: string[];
+  prerequisites?: OfflineTrainingPrerequisite[];
+  competencies?: OfflineTrainingCompetency[];
+  estimatedDays?: number;
+  sessionDates?: string[]; // DD/MM/YYYY sorted
+  batches?: OfflineBatch[];
+  sharedContentIds?: string[];
+  daySchedules?: OfflineDaySchedule[];
+  passingRule?: OfflinePassingRule;
+  publishing?: OfflinePublishingConfig;
+  physicalEntryBadging?: string;
+  instructorUploads?: InstructorUploadedMaterial[];
+  sessionAttendance?: OfflineSessionAttendanceRecord[];
+
   deliveryMode?: string;
   targetAudience?: string;
   durationHours?: number;
   durationDays?: number;
   sessionMeta?: OfflineSessionMeta;
   
-  // Venue & Room reference (BRD §4.11 / Spec §4.1)
+  // Legacy / primary summary Venue & Room reference (derived from first daySchedules row for grid compatibility)
   venueId: string;
   venueName?: string;
   roomId: string;
@@ -172,6 +479,8 @@ export interface OfflineTraineeResult {
   traineeAvatar?: string;
   embeddingId: string;
   offlineTrainingId: string;
+  batchId?: string;
+  batchName?: string;
   manualMarks: OfflineManualMarkEntry[];
   manualMarkScore?: number;
   attendancePercentage?: number;
@@ -227,72 +536,193 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
   {
     id: 'off-001',
     trainingId: 'off-001',
-    code: 'OFL-FIRST-AID-2026',
-    title: 'Advanced Tactical First-Aid & Emergency Response Workshop',
-    description: 'In-person simulation workshop covering triage protocol, CPR certification, automated external defibrillator (AED) operation, and practical field trauma management.',
-    categoryTags: ['Emergency Response', 'Occupational Safety', 'Field Operations', 'Healthcare'],
-    category: 'Emergency Response',
-    durationHours: 4,
-    durationDays: 1,
+    code: 'OFL-BHP-FIRSTAID-2026',
+    title: 'BRAC Health Programme: Tactical First-Aid & Community Triage',
+    description: 'Multi-district in-person practical workshop equipping BRAC Health Programme field supervisors with triage protocol, CPR certification, AED operation, and emergency field trauma stabilization.',
+    category: 'Healthcare & Safety',
+    categoryTags: ['Healthcare & Safety', 'Field Operations', 'First-Aid', 'Triage'],
+    tags: ['First-Aid', 'Emergency Triage', 'BHP Field', 'CPR'],
+    coverImage: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=900&auto=format&fit=crop&q=80',
+    prerequisites: [
+      { id: 'pre-1', courseId: 'course-brac-101', code: 'MF-101', title: 'BRAC Microfinance Operations & Client Protection Principles' },
+      { id: 'pre-2', title: 'Active BRAC Field Staff or Health Programme ID Badge' }
+    ],
+    competencies: [
+      { id: 'comp-1', skillId: 'skl-002', label: 'Client Protection & Ethical Field Engagement', clusterName: 'Field Operations & Ethics' },
+      { id: 'comp-2', skillId: 'skl-005', label: 'Emergency Triage & Field Trauma Stabilization', clusterName: 'Field Operations & Ethics' },
+      { id: 'comp-3', label: 'Automated External Defibrillator (AED) Deployment', clusterName: 'Field Operations & Ethics' }
+    ],
+    estimatedDays: 2,
+    sessionDates: ['28/03/2026', '30/03/2026'],
+    batches: [
+      {
+        id: 'batch-1',
+        name: 'Batch 1 — Dhaka North Field Officers',
+        members: [
+          { userId: 'usr-101', name: 'Shakil Ahmed', email: 'shakil.ahmed@brac.net', bracPin: 'BRAC-10421', designation: 'Field Organizer', source: 'tagged' },
+          { userId: 'usr-102', name: 'Rashedul Karim', email: 'rashedul.karim@brac.net', bracPin: 'BRAC-10422', designation: 'Health Supervisor', source: 'tagged' },
+          { userId: 'usr-103', name: 'Mahmuda Akter', email: 'mahmuda.akter@brac.net', bracPin: 'BRAC-10423', designation: 'Community Health Lead', source: 'bulk_upload' }
+        ]
+      },
+      {
+        id: 'batch-2',
+        name: 'Batch 2 — Chattogram Coastal Rapid Unit',
+        members: [
+          { userId: 'usr-104', name: 'Kamrul Hassan', email: 'kamrul.hassan@brac.net', bracPin: 'BRAC-10489', designation: 'Area Coordinator', source: 'tagged' },
+          { userId: 'usr-105', name: 'Nadia Sultana', email: 'nadia.sultana@brac.net', bracPin: 'BRAC-10490', designation: 'District Field Officer', source: 'bulk_upload' }
+        ]
+      }
+    ],
+    sharedContentIds: ['repo-item-01', 'repo-item-06'],
+    daySchedules: [
+      {
+        dayNumber: 1,
+        date: '28/03/2026',
+        venues: [
+          {
+            id: 'vrow-d1-1',
+            venueId: 'venue-001',
+            venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)',
+            roomId: 'room-101',
+            roomName: 'Hall A (Grand Auditorium)',
+            roomCapacity: 65,
+            startTime: '09:00',
+            endTime: '12:00',
+            instructorId: 'inst-tanvir',
+            instructorName: 'Tanvir Hossain',
+            instructorEmail: 'tanvir.hossain@brac.net',
+            instructorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+            batchIds: ['batch-1'],
+            contentOverride: false,
+            contentItemIds: []
+          },
+          {
+            id: 'vrow-d1-2',
+            venueId: 'venue-002',
+            venueName: 'BRAC Coastal Training Hub — Chattogram',
+            roomId: 'room-202',
+            roomName: 'Karnaphuli Skills Lab',
+            roomCapacity: 25,
+            startTime: '13:00',
+            endTime: '16:00',
+            instructorId: 'inst-farhana',
+            instructorName: 'Farhana Ahmed',
+            instructorEmail: 'farhana.ahmed@brac.net',
+            instructorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+            batchIds: ['batch-2'],
+            contentOverride: true,
+            contentItemIds: ['repo-item-06', 'repo-item-02']
+          }
+        ]
+      },
+      {
+        dayNumber: 2,
+        date: '30/03/2026',
+        venues: [
+          {
+            id: 'vrow-d2-1',
+            venueId: 'venue-001',
+            venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)',
+            roomId: 'room-101',
+            roomName: 'Hall A (Grand Auditorium)',
+            roomCapacity: 65,
+            startTime: '09:00',
+            endTime: '12:30',
+            instructorId: 'inst-tanvir',
+            instructorName: 'Tanvir Hossain',
+            instructorEmail: 'tanvir.hossain@brac.net',
+            instructorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+            batchIds: ['batch-1', 'batch-2'],
+            contentOverride: false,
+            contentItemIds: []
+          }
+        ]
+      }
+    ],
+    passingRule: {
+      attendanceEnabled: true,
+      quizScoreEnabled: true,
+      assessmentIds: ['repo-item-03'],
+      passMarkPercent: 75,
+      combinator: 'AND'
+    },
+    publishing: {
+      mode: 'recurring',
+      frequency: 'quarterly',
+      interval: 1,
+      endType: 'occurrences',
+      occurrences: 4,
+      carryForwardVenuesInstructors: true,
+      carryForwardBatches: false
+    },
+    physicalEntryBadging: 'Trainees must present their valid BRAC Staff ID or printed workshop invitation at Gate 2 Security Desk by 08:30 AM. Temporary visitor badges will be issued at Reception Desk B upon biometric check-in. Please wear closed-toe footwear suitable for practical CPR and triage floor drills.',
+    instructorUploads: [
+      {
+        id: 'upl-001',
+        title: 'Day 1 Triage Drill Practical Checklist (Printed Handout)',
+        fileName: 'BHP_Day1_Triage_Checklist.pdf',
+        fileType: 'handout',
+        fileSize: '1.4 MB',
+        uploadedBy: 'Tanvir Hossain',
+        uploadedAt: '28/03/2026 11:20',
+        dayDate: '28/03/2026',
+        venueId: 'venue-001',
+        venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)'
+      }
+    ],
+    durationHours: 8,
+    durationDays: 2,
     sessionMeta: {
       sessionDate: '28/03/2026',
       startTime: '09:00 AM',
-      durationMinutes: 240,
-      cohortName: 'Q1 Field Operations Batch'
+      durationMinutes: 480,
+      cohortName: 'Batch 1 — Dhaka North Field Officers'
     },
     venueId: 'venue-001',
-    venueName: 'Dhaka Executive Learning Center',
+    venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)',
     roomId: 'room-101',
     roomName: 'Hall A (Grand Auditorium)',
     roomCapacityAtTagging: 65,
     maxCapacity: 65,
-    defaultTrainerId: 'inst-01',
-    defaultTrainerName: 'Dr. Tanvir Hossain',
-    defaultTrainerEmail: 'tanvir.hossain@grameenphone.com',
-    defaultTrainerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    primaryTrainerId: 'inst-01',
-    primaryTrainerName: 'Dr. Tanvir Hossain',
-    primaryTrainerEmail: 'tanvir.hossain@grameenphone.com',
+    defaultTrainerId: 'inst-tanvir',
+    defaultTrainerName: 'Tanvir Hossain',
+    defaultTrainerEmail: 'tanvir.hossain@brac.net',
+    defaultTrainerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+    primaryTrainerId: 'inst-tanvir',
+    primaryTrainerName: 'Tanvir Hossain',
+    primaryTrainerEmail: 'tanvir.hossain@brac.net',
     assessmentMode: 'reference_assessment',
     content: [
       {
-        contentId: 'c-01',
+        contentId: 'repo-item-01',
         source: 'repository',
         family: 'learning',
         subtype: 'document',
-        title: 'Trauma Care & Triage Handbook (PDF Standard)',
-        urlOrRef: 'https://assets.onelms.enterprise/docs/first-aid-triage-2026.pdf',
+        title: 'BRAC Microfinance Operations & Village Banking Field Handbook',
+        urlOrRef: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
         fileSizeOrDuration: '4.8 MB',
         isRequired: true
       },
       {
-        contentId: 'c-02',
-        source: 'new',
+        contentId: 'repo-item-06',
+        source: 'repository',
         family: 'learning',
-        subtype: 'video',
-        title: 'AED Device Deployment & Rhythm Analysis Demo',
-        urlOrRef: 'https://assets.onelms.enterprise/videos/aed-deployment.mp4',
-        fileSizeOrDuration: '12 mins',
-        isRequired: false
+        subtype: 'reading',
+        title: 'Coastal Cyclone Evacuation Protocol & Early Warning Reading Manual',
+        urlOrRef: 'https://assets.onelms.enterprise/docs/cyclone-evacuation.pdf',
+        fileSizeOrDuration: '3.2 MB',
+        isRequired: true
       }
     ],
     assessments: [
       {
         id: 'asm-off-01',
         mode: 'reference',
-        assessmentId: 'asm-001',
-        assessmentTitle: 'Workplace Safety & Ergonomics Knowledge Check',
+        assessmentId: 'repo-item-03',
+        assessmentTitle: 'Smart Campaign Client Protection Core Ethics & Standards Exam',
         assessmentVersionId: 'v1.0',
-        weightagePercent: 40
-      },
-      {
-        id: 'asm-off-02',
-        mode: 'manual',
-        label: 'Practical Trauma & CPR Mannequin Exam',
-        maxMarks: 100,
-        passMarkPercent: 70,
-        passingScore: 70,
-        weightagePercent: 60
+        passMarkPercent: 75,
+        weightagePercent: 100
       }
     ],
     deliveryMode: 'in_person',
@@ -313,9 +743,9 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
       transcriptEnabled: true
     },
     completionRule: 'attended_and_passed',
-    skillIds: ['skill-01', 'skill-02'],
+    skillIds: ['skl-002', 'skl-004'],
     status: 'published',
-    version: 1,
+    version: 2,
     usedInCount: 3,
     createdBy: 'Chief Medical & Safety Officer',
     createdAt: '12/01/2026 10:15:00',
@@ -324,60 +754,124 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
   {
     id: 'off-002',
     trainingId: 'off-002',
-    code: 'OFL-DATA-LAB-2026',
-    title: 'Executive Cloud Architecture & SQL Performance Masterclass',
-    description: 'Hands-on laboratory training exploring Postgres query tuning, database indexing strategies, scale-to-zero serverless deployment, and high-availability clustering.',
-    categoryTags: ['Cloud Architecture', 'Database Tuning', 'DevOps', 'Software Engineering'],
-    category: 'Cloud Architecture',
-    durationHours: 3,
+    code: 'OFL-POS-LAB-2026',
+    title: 'Tablet POS Biometric Sync & Branch Cash Audit Lab',
+    description: 'Hands-on technical laboratory workshop for branch operations leads covering biometric POS tablet recovery, offline ledger reconciliation, and zero-discrepancy cash controls.',
+    category: 'Digital Transformation',
+    categoryTags: ['Digital Transformation', 'Tablet POS', 'Branch Operations'],
+    tags: ['Tablet POS', 'Biometric KYC', 'Audit Lab'],
+    coverImage: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=900&auto=format&fit=crop&q=80',
+    prerequisites: [
+      { id: 'pre-201', courseId: 'course-brac-101', code: 'MF-101', title: 'BRAC Microfinance Operations & Client Protection Principles' }
+    ],
+    competencies: [
+      { id: 'comp-201', skillId: 'skl-001', label: 'SQL Querying & Data Extraction', clusterName: 'Data & Analytics Competency' },
+      { id: 'comp-202', skillId: 'skl-003', label: 'Offline Biometric POS Reconciliation', clusterName: 'Digital Systems & Mobile POS' }
+    ],
+    estimatedDays: 1,
+    sessionDates: ['05/04/2026'],
+    batches: [
+      {
+        id: 'batch-201',
+        name: 'Senior Engineering & POS Cohort',
+        members: [
+          { userId: 'usr-101', name: 'Shakil Ahmed', email: 'shakil.ahmed@brac.net', bracPin: 'BRAC-10421', designation: 'Field Organizer', source: 'tagged' },
+          { userId: 'usr-102', name: 'Rashedul Karim', email: 'rashedul.karim@brac.net', bracPin: 'BRAC-10422', designation: 'Health Supervisor', source: 'tagged' }
+        ]
+      }
+    ],
+    sharedContentIds: ['repo-item-02', 'repo-item-05'],
+    daySchedules: [
+      {
+        dayNumber: 1,
+        date: '05/04/2026',
+        venues: [
+          {
+            id: 'vrow-201',
+            venueId: 'venue-002',
+            venueName: 'BRAC Coastal Training Hub — Chattogram',
+            roomId: 'room-202',
+            roomName: 'Karnaphuli Skills Lab',
+            roomCapacity: 25,
+            startTime: '10:00',
+            endTime: '14:00',
+            instructorId: 'inst-farhana',
+            instructorName: 'Farhana Ahmed',
+            instructorEmail: 'farhana.ahmed@brac.net',
+            instructorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+            batchIds: ['batch-201'],
+            contentOverride: false,
+            contentItemIds: []
+          }
+        ]
+      }
+    ],
+    passingRule: {
+      attendanceEnabled: false,
+      quizScoreEnabled: true,
+      assessmentIds: ['repo-item-13'], // Auto-graded Quiz
+      passMarkPercent: 75,
+      combinator: 'AND'
+    },
+    publishing: {
+      mode: 'once',
+      frequency: 'monthly',
+      interval: 1,
+      endType: 'occurrences',
+      occurrences: 1,
+      carryForwardVenuesInstructors: true,
+      carryForwardBatches: false
+    },
+    physicalEntryBadging: 'Bring your assigned BRAC POS Tablet and charging adapter. Lab access cards are handed out at Building 2 IT Reception starting 09:30 AM.',
+    instructorUploads: [],
+    durationHours: 4,
     durationDays: 1,
     sessionMeta: {
       sessionDate: '05/04/2026',
       startTime: '10:00 AM',
-      durationMinutes: 180,
-      cohortName: 'Senior Engineering Cohort'
+      durationMinutes: 240,
+      cohortName: 'Senior Engineering & POS Cohort'
     },
     venueId: 'venue-002',
-    venueName: 'Chittagong Coastal Training Institute',
+    venueName: 'BRAC Coastal Training Hub — Chattogram',
     roomId: 'room-202',
     roomName: 'Karnaphuli Skills Lab',
     roomCapacityAtTagging: 25,
     maxCapacity: 25,
-    defaultTrainerId: 'inst-02',
-    defaultTrainerName: 'Engr. Sarah Rahman',
-    defaultTrainerEmail: 'sarah.rahman@grameenphone.com',
+    defaultTrainerId: 'inst-farhana',
+    defaultTrainerName: 'Farhana Ahmed',
+    defaultTrainerEmail: 'farhana.ahmed@brac.net',
     defaultTrainerAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    primaryTrainerId: 'inst-02',
-    primaryTrainerName: 'Engr. Sarah Rahman',
-    primaryTrainerEmail: 'sarah.rahman@grameenphone.com',
-    assessmentMode: 'manual_marks',
+    primaryTrainerId: 'inst-farhana',
+    primaryTrainerName: 'Farhana Ahmed',
+    primaryTrainerEmail: 'farhana.ahmed@brac.net',
+    assessmentMode: 'reference_assessment',
     content: [
       {
-        contentId: 'c-03',
+        contentId: 'repo-item-02',
         source: 'repository',
         family: 'learning',
-        subtype: 'slides',
-        title: 'Postgres Indexing & EXPLAIN ANALYZE Deck',
-        urlOrRef: 'https://assets.onelms.enterprise/decks/sql-perf-v2.pptx',
-        fileSizeOrDuration: '18 Slides',
+        subtype: 'video',
+        title: 'Biometric Tablet POS KYC Troubleshooting Video Guide',
+        urlOrRef: 'https://www.w3schools.com/html/mov_bbb.mp4',
+        fileSizeOrDuration: '14 mins',
         isRequired: true
       }
     ],
     assessments: [
       {
         id: 'asm-off-03',
-        mode: 'manual',
-        label: 'Hands-on Query Optimization Benchmark Rubric',
-        maxMarks: 50,
-        passMarkPercent: 60,
-        passingScore: 30,
+        mode: 'reference',
+        assessmentId: 'repo-item-13',
+        assessmentTitle: 'Field Operations & Tablet POS Mastery Diagnostic Quiz',
+        passMarkPercent: 75,
         weightagePercent: 100
       }
     ],
     attendance: {
-      required: true,
-      requiredForCompletion: true,
-      minimumAttendancePercentage: 80
+      required: false,
+      requiredForCompletion: false,
+      minimumAttendancePercentage: 0
     },
     outputs: {
       certificateTemplateId: 'cert-002',
@@ -386,76 +880,130 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
       badgeTemplateName: 'Cloud Specialist Badge',
       transcriptEnabled: true
     },
-    completionRule: 'attended_and_passed',
-    skillIds: ['skill-03'],
+    completionRule: 'passed_only',
+    skillIds: ['skl-001', 'skl-003'],
     status: 'published',
     version: 1,
     usedInCount: 2,
-    createdBy: 'DevOps Lead Architect',
+    createdBy: 'IT Operations Lead',
     createdAt: '18/01/2026 14:00:00',
     updatedAt: '02/03/2026 11:20:00'
   },
   {
     id: 'off-003',
     trainingId: 'off-003',
-    code: 'OFL-NEGOTIATION-2026',
-    title: 'High-Stakes Strategic Negotiation & Dispute Resolution Clinic',
-    description: 'Intensive peer-to-peer roleplay session evaluating executive negotiation psychology, term-sheet compromise tactics, and live arbitrations.',
-    categoryTags: ['Leadership', 'Negotiation', 'Executive Soft Skills', 'Conflict Resolution'],
+    code: 'OFL-LEAD-CLINIC-2026',
+    title: 'District Leadership & Community Mediation Clinic',
+    description: 'Intensive peer-to-peer roleplay session evaluating stakeholder dialogue, ethical conflict mediation, and regional team leadership.',
     category: 'Enterprise Leadership',
-    durationHours: 3.5,
+    categoryTags: ['Enterprise Leadership', 'Negotiation', 'Conflict Resolution'],
+    tags: ['Leadership', 'Mediation', 'District Managers'],
+    coverImage: 'https://images.unsplash.com/photo-1552664730-d307ca884978?w=900&auto=format&fit=crop&q=80',
+    prerequisites: [
+      { id: 'pre-301', title: 'Minimum 1 year managing a BRAC Branch or District unit' }
+    ],
+    competencies: [
+      { id: 'comp-301', label: 'Stakeholder Negotiation & Consensus Building', clusterName: 'Leadership & Team Management' },
+      { id: 'comp-302', label: 'Field Escalation & Grievance Mediation', clusterName: 'Leadership & Team Management' }
+    ],
+    estimatedDays: 1,
+    sessionDates: ['15/04/2026'],
+    batches: [
+      {
+        id: 'batch-301',
+        name: 'Enterprise Leadership Fellows',
+        members: [
+          { userId: 'usr-103', name: 'Mahmuda Akter', email: 'mahmuda.akter@brac.net', bracPin: 'BRAC-10423', designation: 'Community Health Lead', source: 'tagged' }
+        ]
+      }
+    ],
+    sharedContentIds: ['repo-item-04'],
+    daySchedules: [
+      {
+        dayNumber: 1,
+        date: '15/04/2026',
+        venues: [
+          {
+            id: 'vrow-301',
+            venueId: 'venue-001',
+            venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)',
+            roomId: 'room-103',
+            roomName: 'Room 202 (Executive Boardroom)',
+            roomCapacity: 20,
+            startTime: '13:30',
+            endTime: '17:30',
+            instructorId: 'inst-rafiq',
+            instructorName: 'Rafiqul Islam',
+            instructorEmail: 'rafiqul.islam@brac.net',
+            instructorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+            batchIds: ['batch-301'],
+            contentOverride: false,
+            contentItemIds: []
+          }
+        ]
+      }
+    ],
+    passingRule: {
+      attendanceEnabled: true,
+      quizScoreEnabled: false,
+      assessmentIds: [],
+      passMarkPercent: 70,
+      combinator: 'AND'
+    },
+    publishing: {
+      mode: 'once',
+      frequency: 'quarterly',
+      interval: 1,
+      endType: 'occurrences',
+      occurrences: 1,
+      carryForwardVenuesInstructors: true,
+      carryForwardBatches: false
+    },
+    physicalEntryBadging: 'Executive Boardroom access is on Floor 4. Check in at the main lobby reception to collect your printed mediation case folder and lanyard.',
+    instructorUploads: [],
+    durationHours: 4,
     durationDays: 1,
     sessionMeta: {
       sessionDate: '15/04/2026',
       startTime: '01:30 PM',
-      durationMinutes: 210,
+      durationMinutes: 240,
       cohortName: 'Enterprise Leadership Fellows'
     },
     venueId: 'venue-001',
-    venueName: 'Dhaka Executive Learning Center',
+    venueName: 'BRAC Learning Center — Dhaka (BLC Mohakhali)',
     roomId: 'room-103',
     roomName: 'Room 202 (Executive Boardroom)',
     roomCapacityAtTagging: 20,
     maxCapacity: 20,
-    defaultTrainerId: 'inst-03',
-    defaultTrainerName: 'Prof. Anisul Haque',
-    defaultTrainerEmail: 'anisul.haque@grameenphone.com',
-    defaultTrainerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    primaryTrainerId: 'inst-03',
-    primaryTrainerName: 'Prof. Anisul Haque',
-    primaryTrainerEmail: 'anisul.haque@grameenphone.com',
-    assessmentMode: 'manual_marks',
+    defaultTrainerId: 'inst-rafiq',
+    defaultTrainerName: 'Rafiqul Islam',
+    defaultTrainerEmail: 'rafiqul.islam@brac.net',
+    defaultTrainerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+    primaryTrainerId: 'inst-rafiq',
+    primaryTrainerName: 'Rafiqul Islam',
+    primaryTrainerEmail: 'rafiqul.islam@brac.net',
+    assessmentMode: 'none',
     content: [
       {
-        contentId: 'c-04',
-        source: 'new',
+        contentId: 'repo-item-04',
+        source: 'repository',
         family: 'learning',
-        subtype: 'reading',
-        title: 'Harvard Program on Negotiation Case Briefs',
-        urlOrRef: 'https://assets.onelms.enterprise/readings/pon-cases.pdf',
-        fileSizeOrDuration: '15 Pages',
-        isRequired: true
+        subtype: 'audio',
+        title: 'Early Childhood Play Facilitation Audio Masterclass',
+        urlOrRef: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        fileSizeOrDuration: '22 mins',
+        isRequired: false
       }
     ],
-    assessments: [
-      {
-        id: 'asm-off-04',
-        mode: 'manual',
-        label: 'Live Roleplay Performance Assessment',
-        maxMarks: 100,
-        passMarkPercent: 75,
-        passingScore: 75,
-        weightagePercent: 100
-      }
-    ],
+    assessments: [],
     deliveryMode: 'in_person',
     attendance: {
       required: true,
       requiredForCompletion: true,
-      minimumAttendancePercentage: 80
+      minimumAttendancePercentage: 100
     },
     attendanceConfig: {
-      minAttendancePercentage: 80,
+      minAttendancePercentage: 100,
       mode: 'physical_rollcall'
     },
     outputs: {
@@ -464,8 +1012,9 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
       badgeTemplateId: null,
       transcriptEnabled: true
     },
-    completionRule: 'attended_and_passed',
-    status: 'draft',
+    completionRule: 'attended_only',
+    skillIds: ['skl-002'],
+    status: 'published',
     version: 1,
     usedInCount: 0,
     createdBy: 'Executive Education Board',
@@ -478,14 +1027,14 @@ export const INITIAL_OFFLINE_TRAINING_EMBEDDINGS: OfflineTrainingEmbedding[] = [
   {
     embeddingId: 'embed-001',
     offlineTrainingId: 'off-001',
-    offlineTrainingVersion: 1,
+    offlineTrainingVersion: 2,
     hostType: 'phase',
     hostId: 'phase-01',
     hostTitle: 'Foundation Phase: Safety & Operational Protocols',
-    effectiveTrainerId: 'inst-01',
-    effectiveTrainerName: 'Dr. Tanvir Hossain',
-    effectiveTrainerEmail: 'tanvir.hossain@grameenphone.com',
-    effectiveTrainerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    effectiveTrainerId: 'inst-tanvir',
+    effectiveTrainerName: 'Tanvir Hossain',
+    effectiveTrainerEmail: 'tanvir.hossain@brac.net',
+    effectiveTrainerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     trainerOverridden: false,
     customSessionDate: '28/03/2026',
     customSessionTime: '09:00 AM',
@@ -495,16 +1044,16 @@ export const INITIAL_OFFLINE_TRAINING_EMBEDDINGS: OfflineTrainingEmbedding[] = [
   {
     embeddingId: 'embed-002',
     offlineTrainingId: 'off-001',
-    offlineTrainingVersion: 1,
+    offlineTrainingVersion: 2,
     hostType: 'phase',
     hostId: 'phase-02',
     hostTitle: 'Regional Field Preparedness Phase',
-    effectiveTrainerId: 'inst-02', // Overridden trainer for this specific cohort!
-    effectiveTrainerName: 'Engr. Sarah Rahman',
-    effectiveTrainerEmail: 'sarah.rahman@grameenphone.com',
+    effectiveTrainerId: 'inst-farhana',
+    effectiveTrainerName: 'Farhana Ahmed',
+    effectiveTrainerEmail: 'farhana.ahmed@brac.net',
     effectiveTrainerAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
     trainerOverridden: true,
-    customSessionDate: '02/04/2026',
+    customSessionDate: '30/03/2026',
     customSessionTime: '10:00 AM',
     embeddedBy: 'Regional Phaser Lead',
     embeddedAt: '20/01/2026 14:00:00'
@@ -515,28 +1064,30 @@ export const INITIAL_OFFLINE_TRAINEE_RESULTS: OfflineTraineeResult[] = [
   {
     traineeId: 'usr-101',
     traineeName: 'Shakil Ahmed',
-    traineeEmail: 'shakil.ahmed@grameenphone.com',
+    traineeEmail: 'shakil.ahmed@brac.net',
     traineeAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     embeddingId: 'embed-001',
     offlineTrainingId: 'off-001',
+    batchId: 'batch-1',
+    batchName: 'Batch 1 — Dhaka North Field Officers',
     manualMarks: [
       {
-        assessmentRef: 'manual:Practical Trauma & CPR Mannequin Exam',
+        assessmentRef: 'repo-item-03',
         mark: 88,
         maxMark: 100,
         remark: 'Excellent chest compression tempo and accurate AED paddle placement.',
-        enteredBy: 'Dr. Tanvir Hossain',
+        enteredBy: 'Tanvir Hossain',
         enteredAt: '28/03/2026 14:00:00'
       }
     ],
     attendance: {
       status: 'present',
-      markedBy: 'Dr. Tanvir Hossain',
+      markedBy: 'Tanvir Hossain',
       markedAt: '28/03/2026 09:05:00'
     },
     onlineAssessmentPassed: true,
     onlineScore: 92,
-    overallScore: 90,
+    overallScore: 88,
     completed: true,
     passed: true,
     updatedAt: '28/03/2026 14:30:00'
@@ -544,28 +1095,30 @@ export const INITIAL_OFFLINE_TRAINEE_RESULTS: OfflineTraineeResult[] = [
   {
     traineeId: 'usr-102',
     traineeName: 'Rashedul Karim',
-    traineeEmail: 'rashedul.karim@grameenphone.com',
+    traineeEmail: 'rashedul.karim@brac.net',
     traineeAvatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=150&auto=format&fit=crop&q=80',
     embeddingId: 'embed-001',
     offlineTrainingId: 'off-001',
+    batchId: 'batch-1',
+    batchName: 'Batch 1 — Dhaka North Field Officers',
     manualMarks: [
       {
-        assessmentRef: 'manual:Practical Trauma & CPR Mannequin Exam',
-        mark: 74,
+        assessmentRef: 'repo-item-03',
+        mark: 78,
         maxMark: 100,
-        remark: 'Satisfactory bandage wrapping; needs minor review on triage color tagging.',
-        enteredBy: 'Dr. Tanvir Hossain',
+        remark: 'Satisfactory bandage wrapping; passed triage scenario.',
+        enteredBy: 'Tanvir Hossain',
         enteredAt: '28/03/2026 14:15:00'
       }
     ],
     attendance: {
       status: 'present',
-      markedBy: 'Dr. Tanvir Hossain',
+      markedBy: 'Tanvir Hossain',
       markedAt: '28/03/2026 09:10:00'
     },
     onlineAssessmentPassed: true,
     onlineScore: 80,
-    overallScore: 77,
+    overallScore: 78,
     completed: true,
     passed: true,
     updatedAt: '28/03/2026 14:30:00'
@@ -573,28 +1126,30 @@ export const INITIAL_OFFLINE_TRAINEE_RESULTS: OfflineTraineeResult[] = [
   {
     traineeId: 'usr-103',
     traineeName: 'Mahmuda Akter',
-    traineeEmail: 'mahmuda.akter@grameenphone.com',
+    traineeEmail: 'mahmuda.akter@brac.net',
     traineeAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
     embeddingId: 'embed-001',
     offlineTrainingId: 'off-001',
+    batchId: 'batch-1',
+    batchName: 'Batch 1 — Dhaka North Field Officers',
     manualMarks: [
       {
-        assessmentRef: 'manual:Practical Trauma & CPR Mannequin Exam',
+        assessmentRef: 'repo-item-03',
         mark: 95,
         maxMark: 100,
         remark: 'Flawless execution of emergency airway stabilization.',
-        enteredBy: 'Dr. Tanvir Hossain',
+        enteredBy: 'Tanvir Hossain',
         enteredAt: '28/03/2026 14:20:00'
       }
     ],
     attendance: {
       status: 'present',
-      markedBy: 'Dr. Tanvir Hossain',
+      markedBy: 'Tanvir Hossain',
       markedAt: '28/03/2026 09:00:00'
     },
     onlineAssessmentPassed: true,
     onlineScore: 98,
-    overallScore: 96,
+    overallScore: 95,
     completed: true,
     passed: true,
     updatedAt: '28/03/2026 14:30:00'
@@ -602,14 +1157,16 @@ export const INITIAL_OFFLINE_TRAINEE_RESULTS: OfflineTraineeResult[] = [
   {
     traineeId: 'usr-104',
     traineeName: 'Kamrul Hassan',
-    traineeEmail: 'kamrul.hassan@grameenphone.com',
+    traineeEmail: 'kamrul.hassan@brac.net',
     traineeAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
     embeddingId: 'embed-001',
     offlineTrainingId: 'off-001',
+    batchId: 'batch-2',
+    batchName: 'Batch 2 — Chattogram Coastal Rapid Unit',
     manualMarks: [],
     attendance: {
       status: 'absent',
-      markedBy: 'Dr. Tanvir Hossain',
+      markedBy: 'Farhana Ahmed',
       markedAt: '28/03/2026 09:30:00',
       remarks: 'Excused medical absence'
     },
@@ -617,5 +1174,49 @@ export const INITIAL_OFFLINE_TRAINEE_RESULTS: OfflineTraineeResult[] = [
     completed: false,
     passed: false,
     updatedAt: '28/03/2026 14:30:00'
+  },
+  {
+    traineeId: 'usr-101',
+    traineeName: 'Shakil Ahmed',
+    traineeEmail: 'shakil.ahmed@brac.net',
+    traineeAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+    embeddingId: 'embed-off-002',
+    offlineTrainingId: 'off-002',
+    batchId: 'batch-201',
+    batchName: 'Senior Engineering & POS Cohort',
+    manualMarks: [],
+    attendance: {
+      status: 'present',
+      markedBy: 'System',
+      markedAt: '05/04/2026 10:00:00'
+    },
+    onlineAssessmentPassed: true,
+    onlineScore: 85,
+    overallScore: 85,
+    completed: true,
+    passed: true,
+    updatedAt: '05/04/2026 14:00:00'
+  },
+  {
+    traineeId: 'usr-102',
+    traineeName: 'Rashedul Karim',
+    traineeEmail: 'rashedul.karim@brac.net',
+    traineeAvatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=150&auto=format&fit=crop&q=80',
+    embeddingId: 'embed-off-002',
+    offlineTrainingId: 'off-002',
+    batchId: 'batch-201',
+    batchName: 'Senior Engineering & POS Cohort',
+    manualMarks: [],
+    attendance: {
+      status: 'present',
+      markedBy: 'System',
+      markedAt: '05/04/2026 10:00:00'
+    },
+    onlineAssessmentPassed: false,
+    onlineScore: 65,
+    overallScore: 65,
+    completed: false,
+    passed: false,
+    updatedAt: '05/04/2026 14:00:00'
   }
 ];

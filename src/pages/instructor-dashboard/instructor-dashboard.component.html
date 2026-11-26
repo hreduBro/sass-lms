@@ -1,0 +1,222 @@
+<div class="max-w-7xl mx-auto space-y-6 pb-20">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <div class="text-xs font-bold uppercase tracking-wider text-tenant-600 mb-1 flex items-center gap-1.5">
+        <span class="material-symbols-outlined text-base">co_present</span>
+        <span>Instructor Delivery Portal</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
+        Instructor Dashboard
+      </h1>
+      <p class="text-xs sm:text-sm text-text-secondary mt-1">
+        All assigned offline trainings and online courses in one view — showing what it is, when it runs, and where you are assigned.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <a
+        routerLink="/assessments/results"
+        class="px-3.5 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary flex items-center gap-1.5 transition-colors">
+        <span class="material-symbols-outlined text-base text-amber-600">rate_review</span>
+        <span>Grading Queue</span>
+      </a>
+      <a
+        routerLink="/offline-trainings/create"
+        class="px-4 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
+        <span class="material-symbols-outlined text-base">add</span>
+        <span>New Offline Training</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Summary KPI Row -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs flex items-center justify-between">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Offline Trainings</div>
+        <div class="text-2xl font-extrabold text-text-primary font-mono tabular-nums mt-1">{{ offlineCount() }}</div>
+        <div class="text-xs text-text-secondary mt-0.5">Full 5-action delivery workspace</div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-tenant-50 dark:bg-tenant-500/20 text-tenant-600 flex items-center justify-center">
+        <span class="material-symbols-outlined text-2xl">groups_3</span>
+      </div>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs flex items-center justify-between">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Online Courses</div>
+        <div class="text-2xl font-extrabold text-text-primary font-mono tabular-nums mt-1">{{ onlineCount() }}</div>
+        <div class="text-xs text-text-secondary mt-0.5">Read-only trainee perspective</div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+        <span class="material-symbols-outlined text-2xl">school</span>
+      </div>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs flex items-center justify-between">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Manual Grading Active</div>
+        <div class="text-2xl font-extrabold text-text-primary font-mono tabular-nums mt-1">{{ manualGradingCount() }}</div>
+        <div class="text-xs text-text-secondary mt-0.5">Trainings requiring mark sheet entry</div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <span class="material-symbols-outlined text-2xl">fact_check</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter & Search Bar -->
+  <div class="p-4 rounded-2xl bg-base-100 border border-base-300 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex items-center gap-1.5 bg-base-200/70 p-1 rounded-xl border border-base-300 self-start">
+      <button
+        type="button"
+        (click)="filterKind.set('all')"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+        [class]="filterKind() === 'all' ? 'bg-base-100 text-text-primary shadow-2xs border border-base-300' : 'text-text-secondary hover:text-text-primary'">
+        All ({{ allDeliveries().length }})
+      </button>
+      <button
+        type="button"
+        (click)="filterKind.set('offline')"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+        [class]="filterKind() === 'offline' ? 'bg-base-100 text-text-primary shadow-2xs border border-base-300' : 'text-text-secondary hover:text-text-primary'">
+        Offline Trainings ({{ offlineCount() }})
+      </button>
+      <button
+        type="button"
+        (click)="filterKind.set('online')"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+        [class]="filterKind() === 'online' ? 'bg-base-100 text-text-primary shadow-2xs border border-base-300' : 'text-text-secondary hover:text-text-primary'">
+        Online Courses ({{ onlineCount() }})
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-1 md:max-w-lg justify-end">
+      <div class="relative flex-1">
+        <span class="material-symbols-outlined text-base text-text-secondary absolute left-3 top-1/2 -translate-y-1/2">search</span>
+        <input
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Search trainings, courses, venues, or dates..."
+          class="w-full pl-9 pr-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30" />
+      </div>
+
+      <select
+        [value]="selectedInstructorFilter()"
+        (change)="onInstructorFilterChange($event)"
+        aria-label="Filter by assigned instructor"
+        class="px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs font-semibold text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30">
+        <option value="all">All Instructors</option>
+        @for (inst of instructorFilterList(); track inst.id) {
+          <option [value]="inst.name">{{ inst.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- Unified Assignment Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    @for (item of filteredDeliveries(); track item.kind + '-' + item.id) {
+      <div class="rounded-2xl bg-base-100 border border-base-300 shadow-xs hover:border-tenant-500/50 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
+        <div class="p-5 space-y-4">
+          <!-- Top Type & Category Strip -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              @if (item.kind === 'offline') {
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-tenant-50 dark:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 border border-tenant-500/30 text-[11px] font-bold">
+                  <span class="material-symbols-outlined text-sm">groups_3</span>
+                  <span>Offline Training</span>
+                </span>
+              } @else {
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-bold">
+                  <span class="material-symbols-outlined text-sm">school</span>
+                  <span>Online Course · View Only</span>
+                </span>
+              }
+              <span class="px-2 py-0.5 rounded-md bg-base-200 text-text-secondary text-[11px] font-semibold">
+                {{ item.category }}
+              </span>
+            </div>
+
+            <span class="text-[11px] font-mono font-bold text-text-secondary shrink-0">{{ item.code }}</span>
+          </div>
+
+          <!-- Title -->
+          <div>
+            <h2 class="text-base font-extrabold text-text-primary leading-snug">
+              {{ item.title }}
+            </h2>
+          </div>
+
+          <!-- When it runs & Where assigned -->
+          <div class="space-y-2 text-xs">
+            <div class="flex items-start gap-2.5 text-text-secondary">
+              <span class="material-symbols-outlined text-base text-tenant-600 shrink-0 mt-0.5">calendar_today</span>
+              <div>
+                <span class="font-bold text-text-primary">When:</span>
+                <span class="ml-1">{{ item.whenItRuns }}</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2.5 text-text-secondary">
+              <span class="material-symbols-outlined text-base text-tenant-600 shrink-0 mt-0.5">
+                {{ item.kind === 'offline' ? 'location_on' : 'layers' }}
+              </span>
+              <div>
+                <span class="font-bold text-text-primary">Where assigned:</span>
+                <span class="ml-1">{{ item.whereAssigned }}</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2.5 text-text-secondary">
+              <span class="material-symbols-outlined text-base text-emerald-600 shrink-0 mt-0.5">fact_check</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-text-primary">Evaluation:</span>
+                <span>{{ item.passingSummary }}</span>
+                @if (item.hasManualGrading) {
+                  <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
+                    Manual grading
+                  </span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer CTA -->
+        <div class="px-5 py-3.5 bg-base-200/40 border-t border-base-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            @for (b of item.scheduleBadges; track b) {
+              <span class="px-2 py-0.5 rounded-md bg-base-100 border border-base-300 text-[11px] font-semibold text-text-secondary">
+                {{ b }}
+              </span>
+            }
+          </div>
+
+          <a
+            [routerLink]="item.route"
+            [queryParams]="item.queryParams || null"
+            class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+            [class]="item.kind === 'offline'
+              ? 'bg-tenant-600 hover:bg-tenant-700 text-white shadow-xs'
+              : 'bg-base-100 hover:bg-base-200 text-text-primary border border-base-300'">
+            <span class="material-symbols-outlined text-sm">
+              {{ item.kind === 'offline' ? 'open_in_new' : 'visibility' }}
+            </span>
+            <span>{{ item.actionCountLabel }}</span>
+          </a>
+        </div>
+      </div>
+    } @empty {
+      <div class="lg:col-span-2 p-12 rounded-2xl bg-base-100 border border-dashed border-base-300 text-center space-y-2">
+        <span class="material-symbols-outlined text-4xl text-text-secondary/50">inbox</span>
+        <h3 class="text-sm font-bold text-text-primary">No matching assignments</h3>
+        <p class="text-xs text-text-secondary">Try clearing your search or switching the filter tab.</p>
+      </div>
+    }
+  </div>
+
+</div>

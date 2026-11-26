@@ -88,17 +88,17 @@
         </div>
       </div>
 
-      <!-- In-Progress Drafts -->
+      <!-- Incomplete Courses -->
       <div class="p-5 rounded-[24px] bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-medium text-slate-500 dark:text-text-secondary">Drafts In-Progress</span>
+          <span class="text-xs font-medium text-slate-500 dark:text-text-secondary">Incomplete</span>
           <div class="w-8 h-8 rounded-full bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center">
             <span class="material-symbols-outlined text-base">edit_document</span>
           </div>
         </div>
         <div>
           <div class="text-2xl font-extrabold tracking-tight text-sky-600 dark:text-sky-400">{{ courseLibraryStats().draft }}</div>
-          <p class="text-xs text-slate-400 dark:text-text-secondary mt-0.5">Unpublished curriculum</p>
+          <p class="text-xs text-slate-400 dark:text-text-secondary mt-0.5">Awaiting publication</p>
         </div>
       </div>
 
@@ -111,8 +111,8 @@
           </div>
         </div>
         <div>
-          <div class="text-2xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400">
-            {{ courseLibraryStats().avgDuration }} <span class="text-xs font-normal text-slate-400">mins</span>
+          <div class="text-2xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400 tabular-nums">
+            {{ formatDuration(courseLibraryStats().avgDuration) }}
           </div>
           <p class="text-xs text-slate-400 dark:text-text-secondary mt-0.5">Per course syllabus</p>
         </div>
@@ -135,57 +135,12 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 3. UNPUBLISHED COURSE DRAFTS (If any)                                     -->
-  <!-- ========================================================================= -->
-  @if (draftCourses().length > 0) {
-    <div class="bg-[#fef9ee] dark:bg-amber-950/20 border border-[#fed7aa] dark:border-amber-800/40 rounded-3xl p-4 sm:p-5 shadow-2xs animate-in fade-in duration-200">
-      <div class="flex items-center gap-1.5 text-xs mb-3 flex-wrap">
-        <span class="material-symbols-outlined text-amber-600 text-sm font-bold">bookmark</span>
-        <span class="font-bold text-text-primary text-xs">Unpublished Course Drafts ({{ draftCourses().length }})</span>
-        <span class="text-text-secondary text-xs font-normal">Curriculum in drafting stage awaiting publishing or review</span>
-      </div>
-
-      <div class="flex flex-wrap gap-3">
-        @for (draft of draftCourses(); track draft.courseId) {
-          <div class="bg-white dark:bg-base-100 rounded-2xl border border-slate-200/80 dark:border-base-300 px-4 py-3 flex items-center justify-between gap-4 shadow-2xs w-full sm:w-auto min-w-[320px] max-w-md">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-xs text-text-primary truncate">
-                  {{ draft.title }}
-                </span>
-                <span class="text-[11px] font-mono font-bold bg-[#f1f5f9] dark:bg-base-200 text-slate-500 dark:text-slate-400 px-1.5 py-0.5 rounded border border-slate-200/80 dark:border-base-300">
-                  #{{ draft.code }}
-                </span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1">
-                <span class="material-symbols-outlined text-amber-500 text-[13px] font-bold">pending_actions</span>
-                <span>{{ draft.structureConfig.layerCount }}-Tier &bull; {{ draft.category }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 flex-shrink-0">
-              <button
-                type="button"
-                (click)="editCourse(draft)"
-                class="px-3.5 py-1.5 rounded-full bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95"
-                title="Resume Editing Course">
-                <span>Edit</span>
-                <span class="material-symbols-outlined text-sm font-bold">east</span>
-              </button>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- 4. REUSABLE DATA GRID & FILTERING                                         -->
+  <!-- 3. REUSABLE DATA GRID & FILTERING                                         -->
   <!-- ========================================================================= -->
   <app-data-grid
     [searchQuery]="searchQuery()"
     (searchChange)="onSearchChange($event)"
-    searchPlaceholder="Search by course title, code, tags, or owner..."
+    searchPlaceholder="Search by course title, category, or tags..."
     [isFilterOpen]="showFilterDrawer()"
     (filterToggle)="onFilterToggle($event)"
     [activeFilterCount]="activeFilterCount()"
@@ -217,7 +172,7 @@
     itemLabel="courses">
 
     <!-- Filter Panel Drawer Projection -->
-    <div filter-panel class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 text-xs pt-1">
+    <div filter-panel class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs pt-1">
       <!-- Status Filter -->
       <div class="space-y-1.5">
         <label class="font-bold text-text-primary block">Status</label>
@@ -289,18 +244,6 @@
           placeholder="Recently Created">
         </app-custom-select>
       </div>
-
-      <!-- Course Owner -->
-      <div class="space-y-1.5">
-        <label class="font-bold text-text-primary block">Course Owner</label>
-        <app-custom-select
-          [options]="ownerOptions()"
-          [ngModel]="draftOwnerId()"
-          (ngModelChange)="draftOwnerId.set($event)"
-          [clearable]="true"
-          placeholder="All Owners">
-        </app-custom-select>
-      </div>
     </div>
 
     <!-- Active Filter Chips Projection -->
@@ -358,15 +301,6 @@
           </button>
         </span>
       }
-
-      @if (selectedOwnerId() !== 'All') {
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-base-200 border border-base-300 text-text-primary">
-          <span>Owner Active</span>
-          <button type="button" (click)="selectedOwnerId.set('All')" class="hover:text-rose-600 cursor-pointer">
-            <span class="material-symbols-outlined text-xs">close</span>
-          </button>
-        </span>
-      }
     </div>
 
     <!-- Grid View Projection -->
@@ -382,41 +316,42 @@
 
           <!-- Card Top Image & Header Overlays -->
           <div class="relative h-48 w-full overflow-hidden bg-base-300 flex-shrink-0">
-            <img 
-              [src]="crs.coverImage" 
-              [alt]="crs.title" 
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-              referrerpolicy="no-referrer" />
+            @if (crs.coverImage) {
+              <img 
+                [src]="crs.coverImage" 
+                [alt]="crs.title" 
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                referrerpolicy="no-referrer" />
+            } @else {
+              <div class="w-full h-full bg-base-200 flex flex-col items-center justify-center text-text-secondary/50 gap-1">
+                <span class="material-symbols-outlined text-4xl">image</span>
+              </div>
+            }
             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
 
             <!-- Top Badges Row -->
             <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-black/60 text-white backdrop-blur-xs border border-white/10 uppercase tracking-wide truncate max-w-[220px]">
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-black/60 text-white backdrop-blur-xs border border-white/10 uppercase tracking-wide truncate max-w-[200px]">
                 {{ crs.category }}
               </span>
 
-              <!-- Status Badge -->
+              <!-- Status Badge (C-14: Scheduled state when published with future publishFrom) -->
               <span 
-                class="text-[10px] font-bold px-2.5 py-1 rounded-full backdrop-blur-xs shadow-xs border border-white/10"
-                [class]="crs.status === 'published' ? 'bg-emerald-500/90 text-white' : (crs.status === 'draft' ? 'bg-sky-500/90 text-white' : 'bg-slate-700/90 text-white')">
-                {{ crs.status | uppercase }}
+                class="text-[10px] font-bold px-2.5 py-1 rounded-full backdrop-blur-xs shadow-xs border border-white/10 inline-flex items-center gap-1"
+                [class]="isScheduled(crs) ? 'bg-indigo-600/90 text-white' : (crs.status === 'published' ? 'bg-emerald-500/90 text-white' : (crs.status === 'draft' ? 'bg-sky-500/90 text-white' : 'bg-slate-700/90 text-white'))">
+                @if (isScheduled(crs)) {
+                  <span class="material-symbols-outlined text-[12px]">schedule</span>
+                }
+                {{ getDisplayStatus(crs) | uppercase }}
               </span>
             </div>
 
-            <!-- Bottom Image Info: Code & Version -->
+            <!-- Bottom Image Info: Access Mode & Version (Course Code hidden per C-02) -->
             <div class="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between text-white text-xs">
-              <div class="flex items-center gap-1.5 font-mono" (click)="$event.stopPropagation()">
-                <span class="px-2.5 py-0.5 rounded-lg bg-white/20 backdrop-blur-xs text-[11px] font-bold border border-white/20">
-                  #{{ crs.code }}
-                </span>
-                <button 
-                  type="button"
-                  (click)="copyCourseCode(crs.code, $event)" 
-                  title="Copy Course Code" 
-                  class="hover:text-tenant-300 text-white/80 p-0.5 transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-sm">content_copy</span>
-                </button>
-              </div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-white/20 backdrop-blur-xs text-[11px] font-semibold border border-white/20 inline-flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs">{{ crs.userTagging?.accessType === 'closed_batch' ? 'group' : 'public' }}</span>
+                {{ getAccessLabel(crs) }}
+              </span>
 
               <span class="px-2.5 py-0.5 rounded-lg bg-tenant-500/80 backdrop-blur-xs text-[11px] font-bold border border-tenant-400/40">
                 v{{ crs.version.label }}
@@ -454,13 +389,21 @@
               </div>
             </div>
 
-            <!-- Owner & Action Bar -->
+            <!-- Duration, Schedule & Action Bar (Course Owner removed per C-05) -->
             <div class="flex items-center justify-between pt-1" (click)="$event.stopPropagation()">
               <div class="flex items-center gap-2 min-w-0">
-                <app-custom-avatar [src]="crs.ownerAvatar" [name]="crs.ownerName" size="xs"></app-custom-avatar>
+                <div class="w-8 h-8 rounded-xl bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-base">schedule</span>
+                </div>
                 <div class="truncate text-[11px]">
-                  <span class="font-medium text-text-primary block truncate">{{ crs.ownerName }}</span>
-                  <span class="text-[10px] text-text-secondary">{{ crs.durationMinutes }} mins</span>
+                  <span class="font-bold text-text-primary block tabular-nums">{{ formatDuration(crs.durationMinutes) }}</span>
+                  <span class="text-[10px] text-text-secondary">
+                    @if (crs.publishFrom) {
+                      {{ isScheduled(crs) ? 'Starts ' + crs.publishFrom : 'Published ' + crs.publishFrom }}
+                    } @else {
+                      {{ crs.difficulty }}
+                    }
+                  </span>
                 </div>
               </div>
 
@@ -500,11 +443,11 @@
             <tr>
               <th class="py-3.5 px-4 min-w-[240px] border-b border-base-300">Course Information</th>
               <th class="py-3.5 px-4 min-w-[140px] border-b border-base-300">Category</th>
+              <th class="py-3.5 px-4 min-w-[100px] border-b border-base-300">Duration</th>
               <th class="py-3.5 px-4 min-w-[100px] border-b border-base-300">Structure</th>
               <th class="py-3.5 px-4 min-w-[140px] border-b border-base-300">Composition</th>
-              <th class="py-3.5 px-4 min-w-[90px] border-b border-base-300">Version</th>
+              <th class="py-3.5 px-4 min-w-[120px] border-b border-base-300">Access</th>
               <th class="py-3.5 px-4 min-w-[130px] border-b border-base-300">Status</th>
-              <th class="py-3.5 px-4 min-w-[140px] border-b border-base-300">Owner</th>
               <th class="py-3.5 px-4 text-right sticky right-0 bg-base-200 dark:bg-base-300 z-10 w-[140px] min-w-[140px] border-b border-l border-base-300 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">Actions</th>
             </tr>
           </thead>
@@ -516,17 +459,23 @@
                 (click)="openStructureDrawer(crs)"
                 class="group hover:bg-base-200/50 transition-colors cursor-pointer">
                 
-                <!-- Course Info -->
+                <!-- Course Info (Course Code removed per C-02) -->
                 <td class="py-3 px-4 border-b border-base-300/60">
                   <div class="flex items-center gap-3 min-w-[200px]">
                     <div class="w-10 h-10 rounded-xl bg-base-200 border border-base-300 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                      <img [src]="crs.coverImage" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+                      @if (crs.coverImage) {
+                        <img [src]="crs.coverImage" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+                      } @else {
+                        <div class="w-full h-full bg-base-200 flex items-center justify-center text-text-secondary/60">
+                          <span class="material-symbols-outlined text-base">image</span>
+                        </div>
+                      }
                     </div>
                     <div class="min-w-0">
-                      <span class="font-bold text-text-primary block truncate group-hover:text-tenant-600 dark:group-hover:text-tenant-400 transition-colors max-w-[200px]">
+                      <span class="font-bold text-text-primary block truncate group-hover:text-tenant-600 dark:group-hover:text-tenant-400 transition-colors max-w-[220px]">
                         {{ crs.title }}
                       </span>
-                      <span class="font-mono text-[10px] text-text-secondary">#{{ crs.code }} &bull; {{ crs.durationMinutes }}m</span>
+                      <span class="text-[10px] text-text-secondary font-medium">{{ crs.difficulty }} &bull; {{ crs.version.label }}</span>
                     </div>
                   </div>
                 </td>
@@ -534,6 +483,11 @@
                 <!-- Category -->
                 <td class="py-3 px-4 text-text-secondary font-medium border-b border-base-300/60">
                   {{ crs.category }}
+                </td>
+
+                <!-- Duration (C-04: 2h 30m) -->
+                <td class="py-3 px-4 font-mono font-bold text-text-primary tabular-nums border-b border-base-300/60">
+                  {{ formatDuration(crs.durationMinutes) }}
                 </td>
 
                 <!-- Hierarchy -->
@@ -549,34 +503,34 @@
                   <span class="text-indigo-700 dark:text-indigo-400 font-bold">{{ metrics.assessmentCount }}</span> Assess
                 </td>
 
-                <!-- Version -->
-                <td class="py-3 px-4 font-mono font-bold text-tenant-700 dark:text-tenant-300 border-b border-base-300/60">
-                  {{ crs.version.label }}
+                <!-- Access Type (C-12) -->
+                <td class="py-3 px-4 border-b border-base-300/60 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded-md bg-base-200 border border-base-300 text-[10px] font-semibold text-text-primary">
+                    {{ getAccessLabel(crs) }}
+                  </span>
                 </td>
 
-                <!-- Status -->
+                <!-- Status (C-14: Scheduled support) -->
                 <td class="py-3 px-4 min-w-[130px] whitespace-nowrap border-b border-base-300/60">
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center gap-1"
-                        [class]="getStatusBadgeClass(crs.status)">
-                    @if (crs.status === 'published') {
+                        [class]="getStatusBadgeClass(crs)">
+                    @if (isScheduled(crs)) {
+                      <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                      Scheduled
+                    } @else if (crs.status === 'published') {
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                       Published
                     } @else if (crs.status === 'draft') {
                       <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
-                      Draft
+                      Incomplete
                     } @else {
                       <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
                       {{ crs.status | titlecase }}
                     }
                   </span>
-                </td>
-
-                <!-- Owner -->
-                <td class="py-3 px-4 border-b border-base-300/60">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <app-custom-avatar [src]="crs.ownerAvatar" [name]="crs.ownerName" size="xs"></app-custom-avatar>
-                    <span class="text-[11px] font-medium text-text-primary truncate max-w-[100px]">{{ crs.ownerName }}</span>
-                  </div>
+                  @if (isScheduled(crs) && crs.publishFrom) {
+                    <span class="block text-[10px] font-mono text-text-secondary mt-0.5">{{ crs.publishFrom }}</span>
+                  }
                 </td>
 
                 <!-- Actions -->

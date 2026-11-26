@@ -21,10 +21,11 @@ import {
   NewsItem
 } from '../../models/landing-page.model';
 import { SafeResourceUrlPipe } from '../../pipes/safe-url.pipe';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-public-landing',
-  imports: [CommonModule, RouterModule, FormsModule, SafeResourceUrlPipe],
+  imports: [CommonModule, RouterModule, FormsModule, SafeResourceUrlPipe, MatIconModule],
   templateUrl: './landing.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

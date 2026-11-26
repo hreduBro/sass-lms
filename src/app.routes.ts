@@ -44,7 +44,6 @@ import { ProfileComponent } from './pages/profile/profile.component';
 import { LoginBrandingPreviewComponent } from './pages/login-branding/login-branding-preview/login-branding-preview.component';
 import { LoginBrandingEditComponent } from './pages/login-branding/login-branding-edit/login-branding-edit.component';
 import { LoginComponent } from './pages/login/login.component';
-import { AdminLoginComponent } from './pages/admin-login/admin-login.component';
 import { LandingBuilderComponent } from './pages/landing-builder/landing-builder.component';
 import { LandingComponent } from './pages/landing/landing.component';
 
@@ -703,6 +702,22 @@ export const routes: Routes = [
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
 
+  // Instructor Unified Delivery Dashboard & Offline Training Workspace (OT-14)
+  {
+    path: 'instructor/dashboard',
+    loadComponent: () => import('./pages/instructor-dashboard/instructor-dashboard.component').then(m => m.InstructorDashboardComponent),
+    title: 'Instructor Dashboard | Multi-Tenant LMS',
+    canActivate: [roleGuard],
+    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
+  },
+  {
+    path: 'instructor/offline-training/:id',
+    loadComponent: () => import('./pages/instructor-dashboard/instructor-offline-workspace.component').then(m => m.InstructorOfflineWorkspaceComponent),
+    title: 'Instructor Offline Training Workspace | Multi-Tenant LMS',
+    canActivate: [roleGuard],
+    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
+  },
+
   // Theming, Layout & Branding Setup (Org Admin, System Admin)
   { 
     path: 'settings', 
@@ -745,7 +760,7 @@ export const routes: Routes = [
   // Dedicated BRAC Admin Live Authentication Portal (System Admin & Org Admin)
   {
     path: 'login/admin',
-    component: AdminLoginComponent,
+    component: LoginComponent,
     title: 'BRAC Admin Portal Sign In | OneLMS'
   },
   {

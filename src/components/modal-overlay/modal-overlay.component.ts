@@ -24,7 +24,7 @@ import { CommonModule } from '@angular/common';
           
           <!-- Modal Header (Default or Custom Slot) -->
           @if (title() || hasHeaderSlot) {
-            <div class="px-6 py-4.5 border-b border-base-300 dark:border-slate-800 flex items-center justify-between bg-base-200/50 dark:bg-base-300/30">
+            <div class="px-6 py-5 border-b border-base-300 dark:border-slate-800 flex items-center justify-between gap-4 bg-base-200/50 dark:bg-base-300/30">
               <div class="flex items-center gap-3">
                 @if (icon()) {
                   <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 dark:bg-tenant-400/20 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">

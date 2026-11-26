@@ -255,6 +255,9 @@ import {
   AssessmentMode,
   AttendanceStatus,
   OfflineTrainingPermissions,
+  OfflineBatchMember,
+  InstructorUploadedMaterial,
+  OfflineSessionAttendanceRecord,
   DEFAULT_OFFLINE_TRAINING_PERMISSIONS,
   INITIAL_OFFLINE_TRAININGS,
   INITIAL_OFFLINE_TRAINING_EMBEDDINGS,
@@ -7663,13 +7666,51 @@ export class LmsDataService {
     return `CRS-${catPrefix}-${titlePart || 'COR'}-${randNum}`;
   }
 
+  // Shared Course Batches Store (C-13: reusable across courses)
+  courseBatches = signal<import('../models/course.model').CourseBatch[]>([
+    {
+      id: 'crs-batch-cohort-a',
+      name: 'FY26 Microfinance Induction — Cohort A',
+      createdAt: '12/01/2026',
+      members: [
+        { userId: 'usr-brac-tanvir', name: 'Tanvir Hossain', email: 'tanvir.hossain@brac.net', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80', source: 'manual_tag' },
+        { userId: 'usr-brac-nusrat', name: 'Nusrat Jahan', email: 'nusrat.jahan@brac.net', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80', source: 'manual_tag' }
+      ]
+    },
+    {
+      id: 'crs-batch-field-ops',
+      name: 'Regional Field Operations Supervisors',
+      createdAt: '05/02/2026',
+      members: [
+        { userId: 'usr-brac-farhana', name: 'Farhana Ahmed', email: 'farhana.ahmed@brac.net', avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80', source: 'manual_tag' },
+        { userId: 'usr-brac-shakil', name: 'Shakil Anwar', email: 'shakil.anwar@brac.net', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80', source: 'bulk_upload' },
+        { userId: 'usr-brac-sadia', name: 'Sadia Rahman', email: 'sadia.rahman@brac.net', avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=150&q=80', source: 'bulk_upload' }
+      ]
+    }
+  ]);
+
+  upsertCourseBatch(batch: import('../models/course.model').CourseBatch): void {
+    this.courseBatches.update(list => {
+      const idx = list.findIndex(b => b.id === batch.id);
+      if (idx >= 0) {
+        const next = [...list];
+        next[idx] = batch;
+        return next;
+      }
+      return [batch, ...list];
+    });
+  }
+
+  deleteCourseBatch(batchId: string): void {
+    this.courseBatches.update(list => list.filter(b => b.id !== batchId));
+  }
+
   addCourseEntity(courseData: Partial<CourseEntity>): CourseEntity {
     const activeTenant = this.activeTenant();
     const activeLms = this.activeLms();
     const user = this.activeUser();
     const now = new Date();
     const formattedDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-    const timestampStr = `${formattedDate} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 
     const newId = `crs-${Date.now()}`;
     const code = courseData.code?.trim() || this.generateCourseCode(courseData.title || 'New Course', courseData.category || 'General');
@@ -7687,7 +7728,7 @@ export class LmsDataService {
       tags: courseData.tags && courseData.tags.length > 0 ? courseData.tags : ['Curriculum'],
       difficulty: courseData.difficulty || 'Intermediate',
       durationMinutes: courseData.durationMinutes || 60,
-      coverImage: courseData.coverImage || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
+      coverImage: courseData.coverImage ?? '',
       lmsId: activeLms?.id || 'LMS-1972-01',
       lmsName: activeLms?.basicInfo?.lmsName || activeTenant.name + ' Academy',
       tenantId: activeTenant.id,
@@ -7701,6 +7742,19 @@ export class LmsDataService {
         instructorReviewsEnabled: true,
         scale: '5-star-likert'
       },
+      gradingPolicy: courseData.gradingPolicy || { sectionProgression: 'sequential' },
+      passingRule: courseData.passingRule || { completeAllContent: true, passAssessment: false, combinator: 'AND' },
+      courseInstructors: courseData.courseInstructors || [],
+      courseAuthors: courseData.courseAuthors || [],
+      userTagging: courseData.userTagging || { accessType: '', taggedUserIds: [], batchIds: [] },
+      courseBatches: courseData.courseBatches || [],
+      publishFrom: courseData.publishFrom || '',
+      publishUntil: courseData.publishUntil || '',
+      skills: courseData.skills || [],
+      badgeTemplateId: courseData.badgeTemplateId || '',
+      badgeTemplateName: courseData.badgeTemplateName || '',
+      certificateTemplateId: courseData.certificateTemplateId || '',
+      certificateTemplateName: courseData.certificateTemplateName || '',
       version: {
         versionNumber: 1,
         label: 'v1.0-draft',
@@ -7723,11 +7777,11 @@ export class LmsDataService {
 
     this.logAction(
       'Course Created',
-      `New course draft "${newCourse.title}" (${newCourse.code}) created by ${user.name}`,
+      `New course "${newCourse.title}" created by ${user.name}`,
       'info'
     );
 
-    this.showToast(`Course "${newCourse.title}" saved as draft.`, 'success', 3500, 'Draft Created');
+    this.showToast(`Course "${newCourse.title}" saved.`, 'success', 3500, 'Course Saved');
     return newCourse;
   }
 
@@ -10851,32 +10905,77 @@ export class LmsDataService {
     const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
     const code = data.code?.trim().toUpperCase() || `OFL-${Date.now().toString().slice(-4)}`;
 
-    const venue = this.getVenueById(data.venueId || '');
-    const room = venue ? venue.rooms.find(r => r.roomId === data.roomId) : undefined;
-    const trainer = this.getInstructorById(data.defaultTrainerId || '');
+    const firstVenueRow = data.daySchedules?.[0]?.venues?.[0];
+    const resolvedVenueId = firstVenueRow?.venueId || data.venueId || '';
+    const resolvedRoomId = firstVenueRow?.roomId || data.roomId || '';
+    const resolvedTrainerId = firstVenueRow?.instructorId || data.defaultTrainerId || '';
+
+    const venue = this.getVenueById(resolvedVenueId);
+    const room = venue ? venue.rooms.find(r => r.roomId === resolvedRoomId) : undefined;
+    const trainer = this.getInstructorById(resolvedTrainerId);
+
+    const passingRule = data.passingRule;
+    const derivedCompletionRule = passingRule
+      ? (passingRule.attendanceEnabled && passingRule.quizScoreEnabled
+          ? 'attended_and_passed'
+          : passingRule.quizScoreEnabled
+            ? 'passed_only'
+            : 'attended_only')
+      : (data.completionRule || 'attended_and_passed');
 
     const newTraining: OfflineTraining = {
       id: `off-${Date.now()}`,
+      trainingId: `off-${Date.now()}`,
       code,
       title: data.title?.trim() || 'New In-Person Offline Training',
       description: data.description?.trim() || '',
-      categoryTags: data.categoryTags || ['Technical', 'Hands-On'],
-      sessionMeta: data.sessionMeta,
-      venueId: data.venueId || (venue ? venue.venueId : ''),
-      venueName: venue ? venue.name : data.venueName,
-      roomId: data.roomId || (room ? room.roomId : ''),
-      roomName: room ? room.name : data.roomName,
-      roomCapacityAtTagging: room ? room.capacity : (data.roomCapacityAtTagging || 30),
-      defaultTrainerId: data.defaultTrainerId || (trainer ? trainer.id : ''),
-      defaultTrainerName: trainer ? trainer.name : data.defaultTrainerName,
-      defaultTrainerEmail: trainer ? trainer.email : data.defaultTrainerEmail,
-      defaultTrainerAvatar: trainer ? trainer.avatar : data.defaultTrainerAvatar,
+      category: data.category || data.categoryTags?.[0] || 'Healthcare & Safety',
+      categoryTags: data.categoryTags || (data.category ? [data.category, ...(data.tags || [])] : ['Healthcare & Safety']),
+      coverImage: data.coverImage,
+      tags: data.tags || [],
+      prerequisites: data.prerequisites || [],
+      competencies: data.competencies || [],
+      estimatedDays: data.estimatedDays ?? data.sessionDates?.length ?? 1,
+      sessionDates: data.sessionDates || [],
+      batches: data.batches || [],
+      sharedContentIds: data.sharedContentIds || [],
+      daySchedules: data.daySchedules || [],
+      passingRule: data.passingRule,
+      publishing: data.publishing,
+      physicalEntryBadging: data.physicalEntryBadging || '',
+      instructorUploads: data.instructorUploads || [],
+      sessionAttendance: data.sessionAttendance || [],
+      durationDays: data.sessionDates?.length || data.estimatedDays || data.durationDays || 1,
+      durationHours: data.durationHours || ((data.sessionDates?.length || 1) * 4),
+      sessionMeta: data.sessionMeta || {
+        sessionDate: data.sessionDates?.[0] || '',
+        startTime: '09:00 AM',
+        durationMinutes: ((data.sessionDates?.length || 1) * 240),
+        cohortName: data.batches?.[0]?.name || 'Assigned Cohort'
+      },
+      venueId: resolvedVenueId || (venue ? venue.venueId : ''),
+      venueName: firstVenueRow?.venueName || (venue ? venue.name : data.venueName),
+      roomId: resolvedRoomId || (room ? room.roomId : ''),
+      roomName: firstVenueRow?.roomName || (room ? room.name : data.roomName),
+      roomCapacityAtTagging: firstVenueRow?.roomCapacity || (room ? room.capacity : (data.roomCapacityAtTagging || 30)),
+      maxCapacity: firstVenueRow?.roomCapacity || (room ? room.capacity : (data.maxCapacity || 30)),
+      defaultTrainerId: resolvedTrainerId || (trainer ? trainer.id : ''),
+      defaultTrainerName: firstVenueRow?.instructorName || (trainer ? trainer.name : data.defaultTrainerName),
+      defaultTrainerEmail: firstVenueRow?.instructorEmail || (trainer ? trainer.email : data.defaultTrainerEmail),
+      defaultTrainerAvatar: firstVenueRow?.instructorAvatar || (trainer ? trainer.avatar : data.defaultTrainerAvatar),
+      primaryTrainerId: resolvedTrainerId || (trainer ? trainer.id : ''),
+      primaryTrainerName: firstVenueRow?.instructorName || (trainer ? trainer.name : data.defaultTrainerName),
+      primaryTrainerEmail: firstVenueRow?.instructorEmail || (trainer ? trainer.email : data.defaultTrainerEmail),
       coTrainerIds: data.coTrainerIds || [],
       content: data.content || [],
       assessments: data.assessments || [],
-      attendance: data.attendance || { required: true, requiredForCompletion: true },
+      attendance: data.attendance || {
+        required: passingRule ? passingRule.attendanceEnabled : true,
+        requiredForCompletion: passingRule ? passingRule.attendanceEnabled : true,
+        minimumAttendancePercentage: passingRule?.attendanceEnabled ? 100 : 0
+      },
       outputs: data.outputs || { certificateTemplateId: null, badgeTemplateId: null, transcriptEnabled: true },
-      completionRule: data.completionRule || 'attended_and_passed',
+      completionRule: derivedCompletionRule,
       skillIds: data.skillIds || [],
       status: data.status || 'draft',
       version: 1,
@@ -10885,9 +10984,15 @@ export class LmsDataService {
       createdAt: formatted,
       updatedAt: formatted
     };
+    newTraining.trainingId = newTraining.id;
 
     this.offlineTrainings.update(list => [newTraining, ...list]);
-    this.showToast('Offline training created successfully.', 'success', 3000, 'Training Saved');
+    this.showToast(
+      newTraining.status === 'published' ? 'Offline training published successfully.' : 'Offline training saved as draft.',
+      'success',
+      3000,
+      newTraining.status === 'published' ? 'Training Published' : 'Draft Saved'
+    );
     this.logAction('Offline Training Created', `Created offline training "${newTraining.title}" (${newTraining.code})`, 'info');
     return newTraining;
   }
@@ -10896,43 +11001,65 @@ export class LmsDataService {
     const now = new Date();
     const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 
-    let venueName = data.venueName;
-    let roomName = data.roomName;
-    let roomCap = data.roomCapacityAtTagging;
+    const firstVenueRow = data.daySchedules?.[0]?.venues?.[0];
+    let venueName = firstVenueRow?.venueName || data.venueName;
+    let roomName = firstVenueRow?.roomName || data.roomName;
+    let roomCap = firstVenueRow?.roomCapacity || data.roomCapacityAtTagging;
+    const resolvedVenueId = firstVenueRow?.venueId || data.venueId;
+    const resolvedRoomId = firstVenueRow?.roomId || data.roomId;
 
-    if (data.venueId && data.roomId) {
-      const venue = this.getVenueById(data.venueId);
-      const room = venue?.rooms.find(r => r.roomId === data.roomId);
-      if (venue) venueName = venue.name;
-      if (room) {
+    if (resolvedVenueId && resolvedRoomId) {
+      const venue = this.getVenueById(resolvedVenueId);
+      const room = venue?.rooms.find(r => r.roomId === resolvedRoomId);
+      if (venue && !venueName) venueName = venue.name;
+      if (room && !roomName) {
         roomName = room.name;
         roomCap = room.capacity;
       }
     }
 
-    let trainerName = data.defaultTrainerName;
-    let trainerEmail = data.defaultTrainerEmail;
-    let trainerAvatar = data.defaultTrainerAvatar;
-    if (data.defaultTrainerId) {
-      const inst = this.getInstructorById(data.defaultTrainerId);
+    const resolvedTrainerId = firstVenueRow?.instructorId || data.defaultTrainerId;
+    let trainerName = firstVenueRow?.instructorName || data.defaultTrainerName;
+    let trainerEmail = firstVenueRow?.instructorEmail || data.defaultTrainerEmail;
+    let trainerAvatar = firstVenueRow?.instructorAvatar || data.defaultTrainerAvatar;
+    if (resolvedTrainerId) {
+      const inst = this.getInstructorById(resolvedTrainerId);
       if (inst) {
-        trainerName = inst.name;
-        trainerEmail = inst.email;
-        trainerAvatar = inst.avatar;
+        trainerName = trainerName || inst.name;
+        trainerEmail = trainerEmail || inst.email;
+        trainerAvatar = trainerAvatar || inst.avatar;
       }
     }
 
     this.offlineTrainings.update(list => list.map(t => {
-      if (t.id === id) {
+      if (t.id === id || t.trainingId === id) {
+        const passingRule = data.passingRule ?? t.passingRule;
+        const derivedCompletionRule = passingRule
+          ? (passingRule.attendanceEnabled && passingRule.quizScoreEnabled
+              ? 'attended_and_passed'
+              : passingRule.quizScoreEnabled
+                ? 'passed_only'
+                : 'attended_only')
+          : (data.completionRule || t.completionRule);
+
         return {
           ...t,
           ...data,
+          venueId: resolvedVenueId || t.venueId,
+          roomId: resolvedRoomId || t.roomId,
           venueName: venueName || t.venueName,
           roomName: roomName || t.roomName,
           roomCapacityAtTagging: roomCap || t.roomCapacityAtTagging,
+          maxCapacity: roomCap || t.maxCapacity,
+          defaultTrainerId: resolvedTrainerId || t.defaultTrainerId,
           defaultTrainerName: trainerName || t.defaultTrainerName,
           defaultTrainerEmail: trainerEmail || t.defaultTrainerEmail,
           defaultTrainerAvatar: trainerAvatar || t.defaultTrainerAvatar,
+          primaryTrainerId: resolvedTrainerId || t.primaryTrainerId,
+          primaryTrainerName: trainerName || t.primaryTrainerName,
+          primaryTrainerEmail: trainerEmail || t.primaryTrainerEmail,
+          completionRule: derivedCompletionRule,
+          durationDays: data.sessionDates?.length || data.estimatedDays || t.durationDays,
           updatedAt: formatted
         };
       }
@@ -10946,17 +11073,23 @@ export class LmsDataService {
     const training = this.getOfflineTrainingById(id);
     if (!training) return { success: false, message: 'Offline training not found.' };
 
-    if (!training.venueId || !training.roomId) {
-      const msg = 'Publishing blocked: A physical Venue and Room are required for an in-person offline training.';
+    const hasStructuredSchedule = !!(training.daySchedules && training.daySchedules.length > 0);
+    if (hasStructuredSchedule) {
+      const missingVenue = training.daySchedules!.some(d => !d.venues || d.venues.length === 0);
+      if (missingVenue) {
+        const msg = 'Publishing blocked: Every scheduled day must have at least one venue assigned.';
+        this.showToast(msg, 'error', 4000, 'Incomplete Schedule');
+        return { success: false, message: msg };
+      }
+    } else if (!training.venueId) {
+      const msg = 'Publishing blocked: A physical Venue is required for an in-person offline training.';
       this.showToast(msg, 'error', 4000, 'Missing Venue');
       return { success: false, message: msg };
     }
 
-    // Check if manual assessment exists without a trainer assigned
-    const hasManual = training.assessments.some(a => a.mode === 'manual');
-    if (hasManual && !training.defaultTrainerId) {
-      const msg = 'Publishing blocked: Manual mark entry rubric requires a default instructor assigned.';
-      this.showToast(msg, 'error', 4000, 'Missing Trainer');
+    if (training.passingRule && !training.passingRule.attendanceEnabled && !training.passingRule.quizScoreEnabled) {
+      const msg = 'Publishing blocked: Select at least one passing rule (Attendance or Minimum Quiz Score).';
+      this.showToast(msg, 'error', 4000, 'Missing Passing Rule');
       return { success: false, message: msg };
     }
 
@@ -11164,6 +11297,258 @@ export class LmsDataService {
     });
 
     this.showToast('Attendance has been recorded.', 'success', 2500, 'Attendance Logged');
+  }
+
+  // =========================================================================
+  // INSTRUCTOR DELIVERY WORKSPACE ACTIONS (OT-14)
+  // =========================================================================
+  addInstructorOfflineUpload(
+    trainingId: string,
+    material: Omit<InstructorUploadedMaterial, 'id' | 'uploadedAt'>
+  ): void {
+    const now = new Date();
+    const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const entry: InstructorUploadedMaterial = {
+      ...material,
+      id: `upl-${Date.now()}`,
+      uploadedAt: formatted
+    };
+    this.offlineTrainings.update(list => list.map(t => {
+      if (t.id === trainingId || t.trainingId === trainingId) {
+        return { ...t, instructorUploads: [entry, ...(t.instructorUploads || [])] };
+      }
+      return t;
+    }));
+    this.showToast(`Uploaded "${material.title}" to this training.`, 'success', 2800, 'Material Uploaded');
+  }
+
+  removeInstructorOfflineUpload(trainingId: string, uploadId: string): void {
+    this.offlineTrainings.update(list => list.map(t => {
+      if (t.id === trainingId || t.trainingId === trainingId) {
+        return { ...t, instructorUploads: (t.instructorUploads || []).filter(u => u.id !== uploadId) };
+      }
+      return t;
+    }));
+    this.showToast('Uploaded material removed.', 'info', 2200);
+  }
+
+  addWalkInTraineeToOfflineTraining(
+    trainingId: string,
+    batchId: string,
+    member: OfflineBatchMember
+  ): boolean {
+    const training = this.getOfflineTrainingById(trainingId);
+    if (!training) return false;
+    const batches = training.batches || [];
+    const targetBatch = batches.find(b => b.id === batchId) || batches[0];
+    if (!targetBatch) return false;
+
+    const alreadyInBatch = targetBatch.members.some(
+      m => m.email.toLowerCase() === member.email.toLowerCase() || m.userId === member.userId
+    );
+    if (alreadyInBatch) {
+      this.showToast(`${member.name} is already assigned to ${targetBatch.name}.`, 'warning', 3000, 'Already Assigned');
+      return false;
+    }
+
+    const now = new Date();
+    const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    this.offlineTrainings.update(list => list.map(t => {
+      if (t.id === trainingId || t.trainingId === trainingId) {
+        const updatedBatches = (t.batches || []).map(b =>
+          b.id === targetBatch.id ? { ...b, members: [...b.members, { ...member, addedAt: formatted }] } : b
+        );
+        return { ...t, batches: updatedBatches };
+      }
+      return t;
+    }));
+
+    // Also ensure a trainee result row exists so attendance/marks can be recorded immediately
+    this.offlineTraineeResults.update(results => {
+      const exists = results.some(
+        r => (r.offlineTrainingId === training.id || r.offlineTrainingId === training.trainingId) && r.traineeId === member.userId
+      );
+      if (exists) return results;
+      const newRes: OfflineTraineeResult = {
+        traineeId: member.userId,
+        resultId: `${member.userId}-${training.id}`,
+        traineeName: member.name,
+        traineeEmail: member.email,
+        traineeAvatar: member.avatar,
+        embeddingId: `embed-${training.id}`,
+        offlineTrainingId: training.id,
+        batchId: targetBatch.id,
+        batchName: targetBatch.name,
+        manualMarks: [],
+        attendance: { status: 'present', markedBy: this.activeUser().name, markedAt: formatted, remarks: 'Added on-site by instructor' },
+        completed: false,
+        passed: false,
+        updatedAt: formatted
+      };
+      return [...results, newRes];
+    });
+
+    this.showToast(`Added ${member.name} to ${targetBatch.name}.`, 'success', 2800, 'Trainee Added');
+    return true;
+  }
+
+  saveOfflineSessionAttendance(
+    trainingId: string,
+    records: Array<{
+      traineeId: string;
+      traineeName: string;
+      traineeEmail: string;
+      dayDate: string;
+      venueId?: string;
+      status: AttendanceStatus;
+      remarks?: string;
+    }>
+  ): void {
+    const training = this.getOfflineTrainingById(trainingId);
+    if (!training || records.length === 0) return;
+
+    const now = new Date();
+    const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const marker = this.activeUser().name || 'Instructor';
+
+    this.offlineTrainings.update(list => list.map(t => {
+      if (t.id === training.id || t.trainingId === training.id) {
+        const existing = [...(t.sessionAttendance || [])];
+        for (const rec of records) {
+          const idx = existing.findIndex(e => e.traineeId === rec.traineeId && e.dayDate === rec.dayDate);
+          const nextEntry: OfflineSessionAttendanceRecord = {
+            traineeId: rec.traineeId,
+            traineeName: rec.traineeName,
+            traineeEmail: rec.traineeEmail,
+            dayDate: rec.dayDate,
+            venueId: rec.venueId,
+            status: rec.status,
+            remarks: rec.remarks,
+            markedBy: marker,
+            markedAt: formatted
+          };
+          if (idx >= 0) existing[idx] = nextEntry;
+          else existing.push(nextEntry);
+        }
+        return { ...t, sessionAttendance: existing };
+      }
+      return t;
+    }));
+
+    // Sync overall attendance status on offlineTraineeResults
+    const passMark = training.passingRule?.passMarkPercent ?? 70;
+    const quizRequired = training.passingRule?.quizScoreEnabled ?? false;
+
+    this.offlineTraineeResults.update(results => {
+      const updated = [...results];
+      for (const rec of records) {
+        const idx = updated.findIndex(r => r.offlineTrainingId === training.id && r.traineeId === rec.traineeId);
+        const isPresent = rec.status === 'present' || rec.status === 'late';
+        if (idx >= 0) {
+          const cur = updated[idx];
+          const scoreOk = !quizRequired || (cur.overallScore ?? 0) >= passMark;
+          const passed = isPresent && scoreOk;
+          updated[idx] = {
+            ...cur,
+            attendance: { status: rec.status, markedBy: marker, markedAt: formatted, remarks: rec.remarks },
+            passed,
+            completed: passed,
+            updatedAt: formatted
+          };
+        } else {
+          const passed = isPresent && !quizRequired;
+          updated.push({
+            traineeId: rec.traineeId,
+            resultId: `${rec.traineeId}-${training.id}`,
+            traineeName: rec.traineeName,
+            traineeEmail: rec.traineeEmail,
+            embeddingId: `embed-${training.id}`,
+            offlineTrainingId: training.id,
+            manualMarks: [],
+            attendance: { status: rec.status, markedBy: marker, markedAt: formatted, remarks: rec.remarks },
+            passed,
+            completed: passed,
+            updatedAt: formatted
+          });
+        }
+      }
+      return updated;
+    });
+
+    this.showToast(`Saved attendance for ${records.length} trainee record(s).`, 'success', 2800, 'Attendance Saved');
+  }
+
+  saveOfflineMarksBatch(
+    trainingId: string,
+    assessmentRef: string,
+    records: Array<{
+      traineeId: string;
+      traineeName: string;
+      traineeEmail: string;
+      mark: number;
+      maxMark: number;
+      remark?: string;
+    }>
+  ): void {
+    const training = this.getOfflineTrainingById(trainingId);
+    if (!training || records.length === 0) return;
+
+    const now = new Date();
+    const formatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const marker = this.activeUser().name || 'Instructor';
+    const passMark = training.passingRule?.passMarkPercent ?? 70;
+    const attendanceRequired = training.passingRule?.attendanceEnabled ?? false;
+
+    this.offlineTraineeResults.update(results => {
+      const updated = [...results];
+      for (const rec of records) {
+        const pct = Math.round((rec.mark / Math.max(1, rec.maxMark)) * 100);
+        const idx = updated.findIndex(r => r.offlineTrainingId === training.id && r.traineeId === rec.traineeId);
+        const markEntry = {
+          assessmentRef,
+          mark: rec.mark,
+          maxMark: rec.maxMark,
+          remark: rec.remark,
+          enteredBy: marker,
+          enteredAt: formatted
+        };
+        if (idx >= 0) {
+          const cur = updated[idx];
+          const nextMarks = [...cur.manualMarks.filter(m => m.assessmentRef !== assessmentRef), markEntry];
+          const avgPct = Math.round(nextMarks.reduce((s, m) => s + (m.mark / Math.max(1, m.maxMark)) * 100, 0) / nextMarks.length);
+          const attOk = !attendanceRequired || cur.attendance.status === 'present' || cur.attendance.status === 'late';
+          const passed = avgPct >= passMark && attOk;
+          updated[idx] = {
+            ...cur,
+            manualMarks: nextMarks,
+            overallScore: avgPct,
+            passed,
+            completed: passed,
+            updatedAt: formatted
+          };
+        } else {
+          const passed = pct >= passMark && !attendanceRequired;
+          updated.push({
+            traineeId: rec.traineeId,
+            resultId: `${rec.traineeId}-${training.id}`,
+            traineeName: rec.traineeName,
+            traineeEmail: rec.traineeEmail,
+            embeddingId: `embed-${training.id}`,
+            offlineTrainingId: training.id,
+            manualMarks: [markEntry],
+            attendance: { status: 'present', markedBy: marker, markedAt: formatted },
+            overallScore: pct,
+            passed,
+            completed: passed,
+            updatedAt: formatted
+          });
+        }
+      }
+      return updated;
+    });
+
+    this.showToast(`Saved scores for ${records.length} trainee record(s).`, 'success', 2800, 'Mark Sheet Saved');
   }
 
   // =========================================================================

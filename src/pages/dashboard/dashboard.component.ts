@@ -38,6 +38,8 @@ export class DashboardComponent {
     // If the active role is lms_admin and user visits /dashboard directly, redirect them to the dedicated LMS Admin Dashboard
     if (this.lms.activeRole() === 'lms_admin') {
       this.router.navigate(['/lms/dashboard'], { replaceUrl: true });
+    } else if (this.lms.activeRole() === 'instructor') {
+      this.router.navigate(['/instructor/dashboard'], { replaceUrl: true });
     }
   }
   isBuilderMode = signal<boolean>(false);

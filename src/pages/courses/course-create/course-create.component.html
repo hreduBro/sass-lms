@@ -16,38 +16,38 @@
         @if (isEditMode()) {
           @if (currentStep() === 1) { Edit Course – Basic Details }
           @else if (currentStep() === 2) { Edit Course – Structure Setup }
-          @else if (currentStep() === 3) { Edit Course – Build Content }
-          @else if (currentStep() === 4) { Edit Course – Tagging & Instructors }
-          @else if (currentStep() === 5) { Edit Course – Feedback and Grading }
-          @else { Edit Course – Review & Publish }
+          @else if (currentStep() === 3) { Edit Course – Build, Faculty &amp; Grading }
+          @else if (currentStep() === 4) { Edit Course – Tagging, Users &amp; Publishing }
+          @else if (currentStep() === 5) { Edit Course – Feedback &amp; Audit }
+          @else { Edit Course – Review &amp; Publish }
         } @else {
           @if (currentStep() === 1) { Create Course – Basic Details }
           @else if (currentStep() === 2) { Create Course – Structure Setup }
-          @else if (currentStep() === 3) { Create Course – Build Content }
-          @else if (currentStep() === 4) { Create Course – Tagging & Instructors }
-          @else if (currentStep() === 5) { Create Course – Feedback and Grading }
-          @else { Create Course – Review & Publish }
+          @else if (currentStep() === 3) { Create Course – Build, Faculty &amp; Grading }
+          @else if (currentStep() === 4) { Create Course – Tagging, Users &amp; Publishing }
+          @else if (currentStep() === 5) { Create Course – Feedback &amp; Audit }
+          @else { Create Course – Review &amp; Publish }
         }
       </h1>
       <p class="text-xs text-text-secondary mt-0.5">
-        @if (currentStep() === 1) { Define core identifiers, ownership, category, and visual identity. }
+        @if (currentStep() === 1) { Define course title, description, estimated duration, category, and cover image. }
         @else if (currentStep() === 2) { Select layer depth and configure hierarchical naming conventions. }
-        @else if (currentStep() === 3) { Build sections, add learning modules, and attach assessments. }
-        @else if (currentStep() === 4) { Configure instructor exclusivity and assign authors. }
-        @else if (currentStep() === 5) { Configure feedback collection and audit grading coverage. }
-        @else { Audit compliance gates and publish course to catalog. }
+        @else if (currentStep() === 3) { Build curriculum nodes, tag course instructors, and set grading &amp; passing rules. }
+        @else if (currentStep() === 4) { Map skills, credentials, course authors, user access &amp; batches, and publish schedule. }
+        @else if (currentStep() === 5) { Configure learner feedback collection and audit manual grading coverage. }
+        @else { Review blocking validation gates and warnings before publishing. }
       </p>
     </div>
 
-    <!-- Save As Draft & Cancel Actions -->
+    <!-- Save As Incomplete & Cancel Actions (C-01) -->
     <div class="flex items-center gap-2">
       <button 
         type="button"
         (click)="saveAsDraft()"
         class="px-3.5 py-2 rounded-xl text-xs font-semibold text-text-primary hover:text-tenant-600 bg-base-100 hover:bg-base-200 border border-base-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-        title="Save course as draft">
+        title="Save progress as Incomplete and resume later from the Courses list">
         <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">bookmark_border</span>
-        <span>Save as Draft</span>
+        <span>Save as Incomplete</span>
       </button>
 
       <button 
@@ -85,7 +85,7 @@
   <!-- ========================================================================= -->
   @if (currentStep() === 1) {
     <form [formGroup]="detailsForm" class="space-y-6 animate-fade-in">
-      <!-- Section 1: Basic Information -->
+      <!-- Section 1: Basic Information (C-04, C-06, C-07) -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
         <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
           <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
@@ -93,7 +93,7 @@
           </div>
           <div>
             <h2 class="text-sm font-bold text-text-primary">1. Basic Information</h2>
-            <p class="text-[11px] text-text-secondary">Core course identity, code, and taxonomy</p>
+            <p class="text-[11px] text-text-secondary">Course title, mandatory description, and estimated duration</p>
           </div>
         </div>
 
@@ -114,65 +114,107 @@
             }
           </div>
 
-          <!-- Course Code -->
-          <div class="space-y-1">
-            <label class="text-xs font-semibold text-text-primary">
-              Course Code <span class="text-rose-500">*</span>
-            </label>
-            <div class="relative">
-              <input 
-                type="text" 
-                formControlName="code"
-                placeholder="e.g. SEC-2026-01"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-base-200 border text-xs font-mono uppercase focus:outline-none focus:border-tenant-500 transition-all"
-                [class]="isFieldInvalid(detailsForm, 'code') ? 'border-rose-500 bg-rose-50/20' : 'border-base-300'" />
+          <!-- C-04: Estimated Duration (Hours + Minutes) -->
+          <div class="md:col-span-2 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-semibold text-text-primary">
+                Estimated Duration <span class="text-rose-500">*</span>
+              </label>
+              <span class="px-2.5 py-0.5 rounded-lg bg-tenant-500/10 text-tenant-700 dark:text-tenant-300 text-[11px] font-mono font-bold border border-tenant-500/20 tabular-nums">
+                Displays as: {{ formattedDuration() }}
+              </span>
             </div>
-            @if (isFieldInvalid(detailsForm, 'code')) {
-              <p class="text-[11px] text-rose-500 mt-1">Course code is required.</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-center">
+              <div class="relative">
+                <input 
+                  type="number"
+                  min="0"
+                  step="1"
+                  [value]="durationHours()"
+                  (input)="onDurationHoursChange($any($event.target).value)"
+                  placeholder="0"
+                  class="w-full pl-3.5 pr-16 py-2.5 rounded-xl bg-base-200 border text-xs font-mono font-semibold text-text-primary focus:outline-none focus:border-tenant-500 transition-all tabular-nums"
+                  [class]="isFieldInvalid(detailsForm, 'durationMinutes') ? 'border-rose-500 bg-rose-50/20' : 'border-base-300'" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-text-secondary pointer-events-none">
+                  Hours
+                </span>
+              </div>
+
+              <div class="relative">
+                <input 
+                  type="number"
+                  min="0"
+                  [value]="durationRemainderMinutes()"
+                  (change)="onDurationMinutesChange($any($event.target).value)"
+                  (blur)="onDurationMinutesChange($any($event.target).value)"
+                  placeholder="0"
+                  class="w-full pl-3.5 pr-20 py-2.5 rounded-xl bg-base-200 border text-xs font-mono font-semibold text-text-primary focus:outline-none focus:border-tenant-500 transition-all tabular-nums"
+                  [class]="isFieldInvalid(detailsForm, 'durationMinutes') ? 'border-rose-500 bg-rose-50/20' : 'border-base-300'" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-text-secondary pointer-events-none">
+                  Minutes
+                </span>
+              </div>
+
+              <div class="col-span-2 text-[11px] text-text-secondary">
+                Enter hours and minutes (0–59). Values of 60+ minutes automatically roll over into hours.
+              </div>
+            </div>
+
+            @if (isFieldInvalid(detailsForm, 'durationMinutes') || (durationHours() === 0 && durationRemainderMinutes() === 0)) {
+              <p class="text-[11px] text-rose-500 mt-1">Estimated duration must be at least 1 minute.</p>
             }
           </div>
 
-          <!-- Target Duration -->
-          <div class="space-y-1">
-            <label class="text-xs font-semibold text-text-primary">
-              Estimated Duration (Minutes) <span class="text-rose-500">*</span>
-            </label>
-            <input 
-              type="number" 
-              formControlName="durationMinutes"
-              min="5"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-base-200 border text-xs focus:outline-none focus:border-tenant-500 transition-all"
-              [class]="isFieldInvalid(detailsForm, 'durationMinutes') ? 'border-rose-500 bg-rose-50/20' : 'border-base-300'" />
-            @if (isFieldInvalid(detailsForm, 'durationMinutes')) {
-              <p class="text-[11px] text-rose-500 mt-1">Duration must be at least 5 minutes.</p>
-            }
-          </div>
-
-          <!-- Description -->
+          <!-- C-06: Mandatory Course Description (Max 500 characters + live counter) -->
           <div class="md:col-span-2 space-y-1">
-            <label class="text-xs font-semibold text-text-primary">Course Description &amp; Objectives</label>
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-semibold text-text-primary">
+                Course Description &amp; Objectives <span class="text-rose-500">*</span>
+              </label>
+              <span
+                class="text-[11px] font-mono font-semibold tabular-nums"
+                [class]="descriptionCharCount() > maxDescriptionLength
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : descriptionCharCount() >= 450
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-text-secondary'">
+                {{ descriptionCharCount() }} / {{ maxDescriptionLength }}
+              </span>
+            </div>
             <textarea 
               formControlName="description"
               rows="3"
-              placeholder="Outline what learners will achieve, prerequisites, and learning objectives..."
-              class="w-full px-3.5 py-2.5 rounded-xl bg-base-200 border border-base-300 text-xs focus:outline-none focus:border-tenant-500 transition-all"></textarea>
+              [attr.maxlength]="maxDescriptionLength"
+              placeholder="Outline what learners will achieve, prerequisites, and core learning objectives (max 500 characters)..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-base-200 border text-xs focus:outline-none focus:border-tenant-500 transition-all"
+              [class]="isFieldInvalid(detailsForm, 'description') ? 'border-rose-500 bg-rose-50/20' : 'border-base-300'"></textarea>
+            @if (isFieldInvalid(detailsForm, 'description')) {
+              <p class="text-[11px] text-rose-500 mt-1">
+                @if (descriptionCharCount() > maxDescriptionLength) {
+                  Course description cannot exceed {{ maxDescriptionLength }} characters.
+                } @else {
+                  Course description is required.
+                }
+              </p>
+            }
           </div>
         </div>
       </div>
 
-      <!-- Section 2: Classification & Ownership -->
+      <!-- Section 2: Classification (C-05: Course Owner removed) -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
         <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
           <div class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
             <span class="material-symbols-outlined text-base">category</span>
           </div>
           <div>
-            <h2 class="text-sm font-bold text-text-primary">2. Classification &amp; Ownership</h2>
-            <p class="text-[11px] text-text-secondary">Categorization, difficulty rating, and lead author/owner</p>
+            <h2 class="text-sm font-bold text-text-primary">2. Classification</h2>
+            <p class="text-[11px] text-text-secondary">Category from Config module and target proficiency level</p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <!-- Category Custom Select -->
           <div>
             <app-custom-select
@@ -188,7 +230,7 @@
           <!-- Difficulty Rating Custom Select -->
           <div>
             <app-custom-select
-              label="Target Proficiency"
+              label="Difficulty Level"
               [required]="true"
               [options]="difficultyOptions"
               formControlName="difficulty"
@@ -196,22 +238,10 @@
               [error]="isFieldInvalid(detailsForm, 'difficulty') ? 'Difficulty is required' : ''">
             </app-custom-select>
           </div>
-
-          <!-- Course Owner Custom Select -->
-          <div>
-            <app-custom-select
-              label="Designated Course Owner"
-              [required]="true"
-              [options]="ownerOptions()"
-              formControlName="ownerId"
-              placeholder="Select course lead..."
-              [error]="isFieldInvalid(detailsForm, 'ownerId') ? 'Owner is required' : ''">
-            </app-custom-select>
-          </div>
         </div>
       </div>
 
-      <!-- Section 3: Visual Identity & Tags -->
+      <!-- Section 3: Visual Identity & Tags (C-08: Upload Image Only) -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-6">
         <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
           <div class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
@@ -219,350 +249,144 @@
           </div>
           <div>
             <h2 class="text-sm font-bold text-text-primary">3. Visual Identity &amp; Tags</h2>
-            <p class="text-[11px] text-text-secondary">Banner artwork, theme styling, and discovery keywords</p>
+            <p class="text-[11px] text-text-secondary">Upload a 16:9 course cover image (optional)</p>
           </div>
         </div>
 
         <div class="space-y-6">
-          <!-- Custom Select for Cover Image Source Options -->
-          <div>
-            <app-custom-select
-              label="Cover Image Source"
-              hint="Choose between preset artwork collection, local upload, or web URL"
-              [options]="coverImageSourceOptions"
-              [value]="coverSourceType()"
-              (valueChange)="onCoverSourceChange($event)"
-              placeholder="Select cover image option...">
-            </app-custom-select>
-          </div>
-
-          <!-- Feature 1: Cover Image Artwork Preset Collection -->
-          @if (coverSourceType() === 'preset') {
-            <div class="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-3 animate-fadeIn">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-tenant-600">collections</span>
-                  Cover Image Artwork Presets
-                </label>
-                <span class="text-[11px] text-text-secondary">Select a curated preset (16:9 ratio)</span>
-              </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                @for (preset of coverImagePresets; track preset.url) {
-                  <button 
-                    type="button"
-                    (click)="selectCoverPreset(preset)"
-                    class="relative rounded-2xl overflow-hidden border-2 transition-all p-1 text-left cursor-pointer group hover:shadow-xs"
-                    [class]="isPresetSelected(preset.url) ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-base-100' : 'border-base-300 hover:border-tenant-400 bg-base-100'">
-                    <div class="h-16 w-full rounded-xl overflow-hidden relative">
-                      <img [src]="preset.url" [alt]="preset.label" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" />
-                      @if (isPresetSelected(preset.url)) {
-                        <div class="absolute inset-0 bg-tenant-600/40 flex items-center justify-center">
-                          <span class="material-symbols-outlined text-white text-base drop-shadow-xs">check_circle</span>
-                        </div>
-                      }
-                    </div>
-                    <span class="block text-[11px] font-semibold text-text-primary truncate mt-1 px-1">{{ preset.label }}</span>
-                  </button>
-                }
-              </div>
+          <!-- C-08: Upload Image Only -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-4">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-tenant-600">add_photo_alternate</span>
+                Upload Image
+              </label>
+              <span class="text-[11px] font-mono text-text-secondary">16:9 Ratio • Max 5MB</span>
             </div>
-          }
 
-          <!-- Feature 2: Local Machine Image Uploader (Drag & Drop + Click to Browse) -->
-          @if (coverSourceType() === 'upload') {
-            <div class="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-3 animate-fadeIn">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-tenant-600">add_photo_alternate</span>
-                  Upload Image from Device
-                </label>
-                <span class="text-[11px] font-mono text-text-secondary">Library Card Ratio 16:9</span>
-              </div>
+            <!-- Hidden file input -->
+            <input 
+              #imageFileInput 
+              type="file" 
+              (change)="onImageFileSelected($event)" 
+              accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" 
+              class="hidden" />
 
-              <!-- Hidden file input -->
-              <input 
-                #imageFileInput 
-                type="file" 
-                (change)="onImageFileSelected($event)" 
-                accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" 
-                class="hidden" />
-
-              <!-- Uploaded Image Display (16:9 Course Library Card Banner Size) -->
-              @if (customUploadedImage() && isCustomImageActive()) {
-                <div class="relative rounded-2xl overflow-hidden border border-tenant-500/40 bg-base-100 p-3 sm:p-4 space-y-3">
-                  <!-- 16:9 Card Image Canvas (Matching Course Library Card Banner) -->
-                  <div class="relative w-full aspect-video max-h-56 sm:max-h-64 rounded-xl overflow-hidden border border-base-300 shadow-xs group bg-base-300">
-                    <img 
-                      [src]="customUploadedImage()" 
-                      alt="Uploaded Course Banner" 
-                      class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" 
-                      referrerpolicy="no-referrer" />
-                    
-                    <!-- Gradient and Badges overlay like in Course Library -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity"></div>
-                    
-                    <div class="absolute top-3 left-3 flex items-center gap-1.5">
-                      <span class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                        <span class="material-symbols-outlined text-xs text-emerald-400">check_circle</span>
-                        Active Course Banner (16:9)
-                      </span>
-                    </div>
-
-                    <!-- Hover quick replace & remove buttons -->
-                    <div class="absolute inset-0 flex items-center justify-center gap-2.5 opacity-0 group-hover:opacity-100 bg-black/40 backdrop-blur-2xs transition-opacity duration-200">
-                      <button 
-                        type="button" 
-                        (click)="imageFileInput.click()"
-                        class="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold shadow-lg hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer transition-all">
-                        <span class="material-symbols-outlined text-sm">sync</span>
-                        Change Image
-                      </button>
-                      <button 
-                        type="button" 
-                        (click)="clearUploadedImage()"
-                        class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-lg hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer transition-all">
-                        <span class="material-symbols-outlined text-sm">delete</span>
-                        Remove
-                      </button>
-                    </div>
+            @if (hasCoverImage()) {
+              <div class="relative rounded-2xl overflow-hidden border border-tenant-500/40 bg-base-100 p-3 sm:p-4 space-y-3">
+                <div class="relative w-full aspect-video max-h-56 sm:max-h-64 rounded-xl overflow-hidden border border-base-300 shadow-xs group bg-base-300">
+                  <img 
+                    [src]="activeCoverImageUrl()" 
+                    alt="Uploaded Course Banner" 
+                    class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" 
+                    referrerpolicy="no-referrer" />
+                  
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity"></div>
+                  
+                  <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                      <span class="material-symbols-outlined text-xs text-emerald-400">check_circle</span>
+                      Active Course Banner (16:9)
+                    </span>
                   </div>
 
-                  <!-- File metadata bar & controls -->
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-1">
-                    <div class="flex items-center gap-2">
-                      <span class="w-7 h-7 rounded-lg bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-sm">image</span>
-                      </span>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                          <span class="text-xs font-bold text-text-primary truncate max-w-[220px] sm:max-w-xs">
-                            {{ uploadedImageFileName() || 'Custom Banner Image' }}
+                  <div class="absolute inset-0 flex items-center justify-center gap-2.5 opacity-0 group-hover:opacity-100 bg-black/40 backdrop-blur-2xs transition-opacity duration-200">
+                    <button 
+                      type="button" 
+                      (click)="imageFileInput.click()"
+                      class="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold shadow-lg hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer transition-all">
+                      <span class="material-symbols-outlined text-sm">sync</span>
+                      Change Image
+                    </button>
+                    <button 
+                      type="button" 
+                      (click)="clearUploadedImage()"
+                      class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-lg hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer transition-all">
+                      <span class="material-symbols-outlined text-sm">delete</span>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-1">
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">
+                      <span class="material-symbols-outlined text-sm">image</span>
+                    </span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-text-primary truncate max-w-[220px] sm:max-w-xs">
+                          {{ uploadedImageFileName() || 'Course Cover Image' }}
+                        </span>
+                        @if (uploadedImageFileSize()) {
+                          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-base-300 text-text-secondary font-semibold">
+                            {{ uploadedImageFileSize() }}
                           </span>
-                          @if (uploadedImageFileSize()) {
-                            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-base-300 text-text-secondary font-semibold">
-                              {{ uploadedImageFileSize() }}
-                            </span>
-                          }
-                        </div>
-                        <span class="text-[10px] text-text-secondary">Formatted to 16:9 ratio for Course Library</span>
+                        }
                       </div>
+                      <span class="text-[10px] text-text-secondary">Cropped to 16:9 ratio for Course Catalog cards</span>
                     </div>
+                  </div>
 
-                    <div class="flex items-center gap-2 shrink-0">
-                      <button 
-                        type="button" 
-                        (click)="imageFileInput.click()"
-                        class="px-3 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary text-xs font-semibold border border-base-300 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors">
-                        <span class="material-symbols-outlined text-xs">sync</span>
-                        Replace File
-                      </button>
-                      <button 
-                        type="button" 
-                        (click)="clearUploadedImage()"
-                        class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold border border-rose-200 dark:border-rose-800/60 flex items-center gap-1 cursor-pointer transition-colors">
-                        <span class="material-symbols-outlined text-xs">delete</span>
-                        Reset
-                      </button>
-                    </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button 
+                      type="button" 
+                      (click)="imageFileInput.click()"
+                      class="px-3 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary text-xs font-semibold border border-base-300 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors">
+                      <span class="material-symbols-outlined text-xs">sync</span>
+                      Replace File
+                    </button>
+                    <button 
+                      type="button" 
+                      (click)="clearUploadedImage()"
+                      class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold border border-rose-200 dark:border-rose-800/60 flex items-center gap-1 cursor-pointer transition-colors">
+                      <span class="material-symbols-outlined text-xs">delete</span>
+                      Remove
+                    </button>
                   </div>
                 </div>
-              } @else {
-                <!-- Empty Drag and drop zone -->
-                <div 
-                  (dragover)="onImageDragOver($event)"
-                  (dragleave)="onImageDragLeave($event)"
-                  (drop)="onImageDrop($event)"
-                  (click)="imageFileInput.click()"
-                  class="relative border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all cursor-pointer group flex flex-col items-center justify-center gap-3"
-                  [class]="isDraggingOver() 
-                    ? 'border-tenant-500 bg-tenant-500/10 ring-4 ring-tenant-500/20' 
-                    : 'border-base-300 bg-base-100 hover:bg-base-200/60 hover:border-tenant-400'">
-                  
-                  <div class="w-14 h-14 rounded-2xl bg-tenant-500/10 dark:bg-tenant-500/20 text-tenant-600 dark:text-tenant-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <span class="material-symbols-outlined text-2xl">cloud_upload</span>
-                  </div>
-
-                  <div class="space-y-1">
-                    <p class="text-xs sm:text-sm font-bold text-text-primary">
-                      Drag and drop your course banner image here, or 
-                      <span class="text-tenant-600 dark:text-tenant-400 underline underline-offset-2">browse files</span>
-                    </p>
-                    <p class="text-[11px] text-text-secondary">
-                      Recommended: 16:9 ratio (e.g., 1200 &times; 675 or 800 &times; 450) to match Course Cards
-                    </p>
-                  </div>
-
-                  <!-- Recommendation badge -->
-                  <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-[10px] font-mono font-semibold text-text-secondary flex items-center gap-1">
-                      <span class="material-symbols-outlined text-xs text-tenant-600">aspect_ratio</span>
-                      16:9 Aspect Ratio
-                    </span>
-                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-[10px] font-mono font-semibold text-text-secondary">
-                      PNG, JPG, WebP, SVG (Max 5MB)
-                    </span>
-                  </div>
-
-                  @if (imageUploadError()) {
-                    <div class="mt-2 text-xs text-rose-500 flex items-center gap-1 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20">
-                      <span class="material-symbols-outlined text-xs">error</span>
-                      <span>{{ imageUploadError() }}</span>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-
-          <!-- Feature 3: Custom Cover Image URL + Live Previewer -->
-          @if (coverSourceType() === 'url') {
-            <div class="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300 space-y-4 animate-fadeIn">
-              <div class="flex items-center justify-between">
-                <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-sm text-tenant-600">link</span>
-                  Custom Cover Image URL
-                </label>
-                <span class="text-[11px] text-text-secondary">Direct Web Image Link</span>
               </div>
-
-              <!-- URL Input Field with clear & quick actions -->
-              <div class="space-y-1.5">
-                <div class="relative flex items-center">
-                  <span class="material-symbols-outlined absolute left-3 text-text-secondary text-base pointer-events-none">
-                    link
-                  </span>
-                  <input 
-                    type="url" 
-                    formControlName="coverImage"
-                    #urlInput
-                    (input)="onUrlInputChanged(urlInput.value)"
-                    placeholder="https://images.unsplash.com/photo-... or https://example.com/banner.jpg"
-                    class="w-full pl-9 pr-24 py-2.5 rounded-xl bg-base-100 border border-base-300 text-xs font-mono focus:outline-none focus:border-tenant-500 focus:ring-1 focus:ring-tenant-500/20 transition-all text-text-primary" />
-                  
-                  <div class="absolute right-2 flex items-center gap-1">
-                    @if (detailsForm.get('coverImage')?.value) {
-                      <button
-                        type="button"
-                        (click)="clearCoverUrl()"
-                        class="px-2 py-1 rounded-lg hover:bg-base-200 text-text-secondary hover:text-rose-500 text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer transition-colors"
-                        title="Clear URL">
-                        <span class="material-symbols-outlined text-xs">close</span>
-                        Clear
-                      </button>
-                    }
-                  </div>
-                </div>
-                <p class="text-[11px] text-text-secondary">
-                  Enter any publicly accessible direct image URL (HTTPS recommended). The live previewer will render below.
-                </p>
-              </div>
-
-              <!-- Live Image Previewer (16:9 Canvas) -->
-              <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-sm text-tenant-600">preview</span>
-                    Live 16:9 Image Previewer
-                  </span>
-                  @if (detailsForm.get('coverImage')?.value && !urlImageLoadError()) {
-                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1">
-                      <span class="material-symbols-outlined text-xs">check_circle</span>
-                      Preview Ready
-                    </span>
-                  }
+            } @else {
+              <!-- Drag and drop upload area -->
+              <div 
+                (dragover)="onImageDragOver($event)"
+                (dragleave)="onImageDragLeave($event)"
+                (drop)="onImageDrop($event)"
+                (click)="imageFileInput.click()"
+                class="relative border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer group flex flex-col items-center justify-center gap-3"
+                [class]="isDraggingOver() 
+                  ? 'border-tenant-500 bg-tenant-500/10 ring-4 ring-tenant-500/20' 
+                  : 'border-base-300 bg-base-100 hover:bg-base-200/60 hover:border-tenant-400'">
+                
+                <div class="w-12 h-12 rounded-2xl bg-tenant-500/10 dark:bg-tenant-500/20 text-tenant-600 dark:text-tenant-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <span class="material-symbols-outlined text-2xl">cloud_upload</span>
                 </div>
 
-                @if (detailsForm.get('coverImage')?.value) {
-                  <!-- Valid or Testing Image Container (16:9 Aspect Ratio) -->
-                  <div class="relative w-full aspect-video max-h-64 sm:max-h-72 rounded-2xl overflow-hidden border border-base-300 shadow-sm bg-base-300 group">
-                    @if (urlImageLoadError()) {
-                      <!-- Error State -->
-                      <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-rose-50/50 dark:bg-rose-950/20 space-y-2">
-                        <div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                          <span class="material-symbols-outlined text-2xl">broken_image</span>
-                        </div>
-                        <div class="space-y-1 max-w-sm">
-                          <p class="text-xs font-bold text-rose-600 dark:text-rose-400">Unable to load image from URL</p>
-                          <p class="text-[11px] text-text-secondary">
-                            Please check the URL syntax and ensure the image is publicly accessible.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          (click)="onUrlInputChanged(urlInput.value)"
-                          class="mt-2 px-3 py-1.5 rounded-xl bg-base-100 border border-base-300 text-xs font-semibold text-text-primary hover:bg-base-200 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                          <span class="material-symbols-outlined text-xs">refresh</span>
-                          Retry Loading
-                        </button>
-                      </div>
-                    } @else {
-                      <!-- Rendered Image with 16:9 Cover Fit -->
-                      <img 
-                        [src]="detailsForm.get('coverImage')?.value" 
-                        alt="Custom Course Cover Preview"
-                        (load)="onUrlImageLoad()"
-                        (error)="onUrlImageError()"
-                        class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                        referrerpolicy="no-referrer" />
-                      
-                      <!-- Subtle gradient overlay -->
-                      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-60 group-hover:opacity-80 transition-opacity"></div>
-                      
-                      <!-- Top Left Badges -->
-                      <div class="absolute top-3 left-3 flex items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                          <span class="material-symbols-outlined text-xs text-emerald-400">verified</span>
-                          Live 16:9 Banner
-                        </span>
-                        <span class="px-2 py-0.5 rounded-md bg-white/20 backdrop-blur-xs text-white text-[10px] font-mono">
-                          16:9 Ratio
-                        </span>
-                      </div>
+                <div class="space-y-1">
+                  <p class="text-xs sm:text-sm font-bold text-text-primary">
+                    Drag and drop your course banner image here, or 
+                    <span class="text-tenant-600 dark:text-tenant-400 underline underline-offset-2">browse files</span>
+                  </p>
+                  <p class="text-[11px] text-text-secondary">
+                    Recommended: 16:9 ratio (1200 &times; 675 or 800 &times; 450)
+                  </p>
+                </div>
 
-                      <!-- Bottom Bar Info -->
-                      <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-                        <div class="flex items-center gap-1.5 truncate max-w-[80%]">
-                          <span class="material-symbols-outlined text-xs opacity-75">link</span>
-                          <span class="text-[11px] font-mono truncate opacity-90">{{ detailsForm.get('coverImage')?.value }}</span>
-                        </div>
-                        <a 
-                          [href]="detailsForm.get('coverImage')?.value" 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 backdrop-blur-xs text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0">
-                          <span class="material-symbols-outlined text-xs">open_in_new</span>
-                          Open
-                        </a>
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <!-- Empty State for Previewer -->
-                  <div class="w-full aspect-video max-h-52 rounded-2xl border-2 border-dashed border-base-300 bg-base-100 flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-                    <div class="w-12 h-12 rounded-2xl bg-base-200 text-text-secondary flex items-center justify-center">
-                      <span class="material-symbols-outlined text-2xl">image</span>
-                    </div>
-                    <div class="space-y-0.5 max-w-sm">
-                      <p class="text-xs font-bold text-text-primary">Previewer Ready</p>
-                      <p class="text-[11px] text-text-secondary">
-                        Enter or paste an image URL in the input field above to preview how your banner appears on course catalog cards in 16:9 aspect ratio.
-                      </p>
-                    </div>
-                    <div class="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        (click)="pasteSampleCoverUrl('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=80')"
-                        class="px-3 py-1.5 rounded-xl bg-base-200 hover:bg-base-300 text-text-primary text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs">
-                        <span class="material-symbols-outlined text-xs text-tenant-600">auto_fix_high</span>
-                        Try Sample Unsplash URL
-                      </button>
-                    </div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-[10px] font-mono font-semibold text-text-secondary">
+                    JPEG, JPG, PNG, WebP, SVG &bull; Max 5 MB
+                  </span>
+                </div>
+
+                @if (imageUploadError()) {
+                  <div class="mt-1 text-xs text-rose-500 flex items-center gap-1 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20">
+                    <span class="material-symbols-outlined text-xs">error</span>
+                    <span>{{ imageUploadError() }}</span>
                   </div>
                 }
               </div>
-            </div>
-          }
+            }
+          </div>
 
           <!-- Course Tags -->
           <div class="space-y-2 pt-1">
@@ -695,7 +519,7 @@
             </div>
             <div>
               <h2 class="text-sm font-bold text-text-primary">2. Layer Nomenclature &amp; Labels</h2>
-              <p class="text-[11px] text-text-secondary">Customize titles for each hierarchy tier or choose a preset</p>
+              <p class="text-[11px] text-text-secondary">Customize titles for each hierarchy tier</p>
             </div>
           </div>
 
@@ -717,95 +541,6 @@
         </div>
 
         <div class="space-y-5">
-          <!-- Presets Selection Bar with Custom Select Dropdown & Contextual Quick Chips -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- Custom Select Dropdown for All Presets -->
-            <div class="lg:col-span-6 space-y-1.5">
-              <app-custom-select
-                label="Choose Nomenclature Preset"
-                hint="(Auto-configures tier labels & structure)"
-                leadingIcon="auto_stories"
-                placeholder="Select a nomenclature preset..."
-                [options]="presetOptions()"
-                [ngModel]="selectedPresetValue()"
-                (valueChange)="onPresetDropdownChange($event)">
-              </app-custom-select>
-            </div>
-
-            <!-- Contextual Quick Preset Chips (Filtered for Current Tier Depth with Distinct Icons) -->
-            <div class="lg:col-span-6 space-y-1.5">
-              <label class="block text-xs font-semibold text-text-primary mb-1">
-                Quick Apply for {{ selectedLayerCount() }}-Tier Mode
-                <span class="text-[10px] text-text-secondary font-normal ml-1">(Click to apply instantly)</span>
-              </label>
-
-              <div class="flex flex-wrap items-center gap-2">
-                @for (preset of currentTierPresets(); track preset.name) {
-                  <button 
-                    type="button"
-                    (click)="applyLayerPreset(preset)"
-                    [title]="preset.description"
-                    class="px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-                    [class]="isPresetActive(preset) 
-                      ? 'border-tenant-500 bg-tenant-50 dark:bg-tenant-950/40 text-tenant-700 dark:text-tenant-300 ring-2 ring-tenant-500/20 shadow-xs font-bold' 
-                      : 'border-base-300 bg-base-200/50 hover:bg-base-200 text-text-primary hover:border-slate-400 dark:hover:border-slate-600'">
-                    <span class="material-symbols-outlined text-sm shrink-0"
-                          [class]="isPresetActive(preset) ? 'text-tenant-600 dark:text-tenant-400' : 'text-text-secondary'">
-                      {{ preset.icon }}
-                    </span>
-                    <span class="truncate max-w-[170px]">{{ preset.name.split(' (')[0] }}</span>
-                    @if (isPresetActive(preset)) {
-                      <span class="material-symbols-outlined text-xs text-tenant-600 dark:text-tenant-400 font-bold">check</span>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- All Available Presets Showcase Cards with Meaningful Distinct Icons & Hierarchy Previews -->
-          <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-xs text-tenant-600">tune</span>
-                Preset Catalog (Click any card to load its hierarchy)
-              </span>
-              <span class="text-[10px] text-text-secondary">7 Presets Available</span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-              @for (preset of layerLabelPresets; track preset.name) {
-                <button
-                  type="button"
-                  (click)="applyLayerPreset(preset)"
-                  class="p-3 rounded-xl border text-left space-y-2 transition-all cursor-pointer group hover:shadow-xs"
-                  [class]="isPresetActive(preset)
-                    ? 'border-tenant-500 bg-tenant-50/50 dark:bg-tenant-950/30 ring-1 ring-tenant-500/30'
-                    : 'border-base-300 bg-base-100 hover:bg-base-200/60 hover:border-slate-400 dark:hover:border-slate-600'">
-                  <div class="flex items-start justify-between gap-1.5">
-                    <div class="flex items-center gap-2">
-                      <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors"
-                           [class]="isPresetActive(preset) ? 'bg-tenant-500 text-white' : 'bg-base-200 text-text-secondary group-hover:text-tenant-600'">
-                        <span class="material-symbols-outlined text-[15px]">{{ preset.icon }}</span>
-                      </div>
-                      <span class="text-xs font-bold text-text-primary leading-tight truncate">
-                        {{ preset.name.split(' (')[0] }}
-                      </span>
-                    </div>
-                    <span class="text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold shrink-0"
-                          [class]="preset.count === 3 ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60' : preset.count === 2 ? 'bg-tenant-50 dark:bg-tenant-950/60 text-tenant-600 dark:text-tenant-400 border border-tenant-200/60' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60'">
-                      {{ preset.count }}T
-                    </span>
-                  </div>
-
-                  <div class="text-[10px] font-mono text-text-secondary truncate bg-base-200/60 dark:bg-base-300/40 px-2 py-1 rounded-md">
-                    {{ preset.labels.join(' → ') }}
-                  </div>
-                </button>
-              }
-            </div>
-          </div>
-
           <!-- Label Inputs with Specific Tier Icons and Badges -->
           <div class="space-y-2 pt-1">
             <div class="flex items-center justify-between">
@@ -813,7 +548,7 @@
                 <span class="material-symbols-outlined text-sm text-tenant-600">edit_note</span>
                 Tier Level Names (Editable)
               </label>
-              <span class="text-[11px] text-text-secondary">Type custom names or adjust presets</span>
+              <span class="text-[11px] text-text-secondary">Type custom names for each tier</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -888,569 +623,540 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 3: BUILD STRUCTURE & CONTENT -->
+  <!-- STEP 3: BUILD STRUCTURE, COURSE-LEVEL INSTRUCTORS & GRADING POLICY        -->
   <!-- ========================================================================= -->
   @if (currentStep() === 3) {
-    <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-6 animate-fade-in">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-base-300">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
-            <span class="material-symbols-outlined text-base">format_list_bulleted</span>
-          </div>
-          <div>
-            <h2 class="text-sm font-bold text-text-primary">Build Structure &amp; Content Items</h2>
-            <p class="text-[11px] text-text-secondary">Create curriculum nodes, set topic instructors, and assign content-wise instructors</p>
-          </div>
-        </div>
+    <div class="space-y-6 animate-fade-in">
 
-        <button 
-          type="button"
-          (click)="addLayer1Node()"
-          class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
-          <span class="material-symbols-outlined text-base">add</span>
-          <span>Add {{ layer1Label() }}</span>
-        </button>
-      </div>
-
-      <!-- Topic & Lesson Instructor Controls (Granular Assignment) -->
-      <div class="p-4 rounded-2xl bg-tenant-500/5 border border-tenant-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-start sm:items-center gap-2.5">
-          <span class="material-symbols-outlined text-tenant-600 text-xl mt-0.5 sm:mt-0">school</span>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-text-primary">Topic &amp; Lesson Instructor Assignment</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tenant-500/10 text-tenant-700 dark:text-tenant-300">
-                Independent Per Topic &amp; Lesson
-              </span>
-            </div>
-            <p class="text-[11px] text-text-secondary leading-relaxed">
-              Select instructors for each topic or section directly. Every lesson can inherit its topic instructor or have its own assigned instructor.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- Batch assign to all topics dropdown -->
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-medium text-text-secondary whitespace-nowrap">Batch Assign Topics:</span>
-            <app-custom-select
-              [inline]="true"
-              [value]="batchAssignInstructorId()"
-              [options]="batchInstructorOptions()"
-              [clearable]="false"
-              [searchable]="true"
-              [size]="'sm'"
-              (valueChange)="onBatchAssignChange($event)"
-              customTriggerClass="w-56 font-semibold bg-base-100 border border-base-300">
-            </app-custom-select>
-          </div>
-
-          <button 
-            type="button"
-            (click)="resetAllLessonsToInherited()"
-            class="px-2.5 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 border border-base-300 text-text-primary text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-            title="Reset all lessons to inherit their respective topic instructor">
-            <span class="material-symbols-outlined text-xs">restart_alt</span>
-            <span>Reset Lessons to Topic</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Alert Banner when Section / Chapter is Added -->
-      @if (recentlyAddedNodeId()) {
-        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between shadow-2xs">
+      <!-- 3A. Course-Level Instructor Tagging (C-10) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-base-300">
           <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-base text-emerald-600 dark:text-emerald-400">check_circle</span>
+            <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
+              <span class="material-symbols-outlined text-base">school</span>
+            </div>
             <div>
-              <span class="font-bold">Structure Updated:</span>
-              <span class="ml-1 text-emerald-700 dark:text-emerald-300">New section was successfully added to your course outline.</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm font-bold text-text-primary">Course-Level Instructors</h2>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-tenant-500/10 text-tenant-700 dark:text-tenant-300 uppercase tracking-wide">
+                  Applies to Entire Course
+                </span>
+              </div>
+              <p class="text-[11px] text-text-secondary">
+                Tag one or more instructors for the whole course. Required when any assessment uses manual grading.
+              </p>
             </div>
           </div>
-          <button 
-            type="button" 
-            (click)="recentlyAddedNodeId.set(null)" 
-            class="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 p-1 rounded-md cursor-pointer transition-colors"
-            title="Dismiss notification">
-            <span class="material-symbols-outlined text-sm">close</span>
+
+          <button
+            type="button"
+            (click)="openQuickAuthorModal('instructor')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-700 dark:text-tenant-300 border border-tenant-200/80 dark:border-tenant-800 text-xs font-semibold hover:bg-tenant-100 transition-colors cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-sm">person_add</span>
+            <span>+ Quick Add Instructor</span>
           </button>
         </div>
-      }
 
-      <!-- Recursive Tree Structure -->
-      <div class="space-y-4">
-        @for (node1 of structureNodes(); track node1.nodeId; let idx1 = $index) {
-          <div 
-            class="p-5 rounded-2xl bg-base-200/40 border border-base-300 space-y-3.5 shadow-2xs transition-all duration-300"
-            [class.ring-2]="recentlyAddedNodeId() === node1.nodeId"
-            [class.ring-emerald-500/50]="recentlyAddedNodeId() === node1.nodeId">
-            <!-- Layer 1 Header -->
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 flex-1">
-                <div class="w-7 h-7 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono shrink-0">
-                  {{ idx1 + 1 }}
-                </div>
-                <input 
-                  type="text" 
-                  [(ngModel)]="node1.title"
-                  placeholder="Section title..."
-                  class="px-3 py-1.5 rounded-xl bg-base-100 border border-base-300 text-xs font-bold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
-                
-                @if (recentlyAddedNodeId() === node1.nodeId) {
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
-                    Just Added
-                  </span>
-                }
-              </div>
+        <div class="space-y-3">
+          <app-custom-select
+            label="Select Course Instructors"
+            hint="Multi-select from active faculty instructors"
+            [searchable]="true"
+            [multiple]="true"
+            [clearable]="true"
+            [options]="courseInstructorOptions()"
+            [value]="selectedCourseInstructorIds()"
+            (valueChange)="onCourseInstructorsChange($event)"
+            placeholder="Search and select course instructors...">
+          </app-custom-select>
 
-              <div class="flex items-center gap-2">
-                @if (selectedLayerCount() > 1) {
-                  <button 
+          @if (selectedCourseInstructors().length > 0) {
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              @for (inst of selectedCourseInstructors(); track inst.id) {
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-base-200/70 border border-base-300 text-xs">
+                  @if (inst.avatar) {
+                    <img [src]="inst.avatar" [alt]="inst.name" class="w-5 h-5 rounded-full object-cover shrink-0" referrerpolicy="no-referrer" />
+                  } @else {
+                    <span class="w-5 h-5 rounded-full bg-tenant-500/20 text-tenant-700 flex items-center justify-center text-[10px] font-bold">{{ inst.name.charAt(0) }}</span>
+                  }
+                  <div class="leading-tight">
+                    <span class="font-bold text-text-primary">{{ inst.name }}</span>
+                    <span class="text-[10px] text-text-secondary ml-1.5 hidden sm:inline">{{ inst.title }}</span>
+                  </div>
+                  <button
                     type="button"
-                    (click)="addChildNode(node1)"
-                    class="px-3 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary text-xs font-semibold border border-base-300 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                    <span class="material-symbols-outlined text-xs">add</span>
-                    <span>Add {{ layer2Label() }}</span>
-                  </button>
-                } @else {
-                  <button 
-                    type="button"
-                    (click)="openAddContentModal(node1.nodeId)"
-                    class="px-3 py-1.5 rounded-xl bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                    <span class="material-symbols-outlined text-xs">add</span>
-                    <span>Add Content</span>
-                  </button>
-                }
-
-                <button 
-                  type="button"
-                  (click)="removeLayer1Node(node1.nodeId)"
-                  class="p-1.5 rounded-xl text-text-secondary hover:text-rose-500 hover:bg-base-200 cursor-pointer transition-colors"
-                  title="Remove Section">
-                  <span class="material-symbols-outlined text-base">delete</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Layer 1 Instructor Bar (Cohesive Inline Toolbar) -->
-            <div class="flex items-center gap-3 flex-wrap px-3.5 py-2 rounded-xl bg-base-100 dark:bg-base-200/50 border border-base-300/70 shadow-2xs">
-              <div class="flex items-center gap-1.5 shrink-0 text-text-secondary">
-                <span class="material-symbols-outlined text-sm text-tenant-600">badge</span>
-                <span class="text-xs font-bold text-text-primary">{{ layer1Label() }} Instructor:</span>
-              </div>
-
-              <app-custom-select
-                [inline]="true"
-                [value]="getNodeInstructorId(node1)"
-                [options]="getTopicInstructorOptions(node1)"
-                [clearable]="false"
-                [searchable]="true"
-                [size]="'sm'"
-                (valueChange)="assignTopicInstructor(node1, $event)"
-                customTriggerClass="w-72 font-semibold bg-base-200/60 dark:bg-base-300/40 border border-base-300">
-              </app-custom-select>
-
-              @if (getNodeInstructor(node1); as tInst) {
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
-                  <span class="material-symbols-outlined text-[13px]">sync</span>
-                  <span>Applies to child topics &amp; lessons</span>
-                  <button 
-                    type="button" 
-                    (click)="assignTopicInstructor(node1, '')"
-                    class="text-text-secondary hover:text-rose-500 p-0.5 rounded cursor-pointer transition-colors"
-                    title="Clear Instructor">
-                    <span class="material-symbols-outlined text-xs">close</span>
+                    (click)="removeCourseInstructor(inst.id)"
+                    class="text-text-secondary hover:text-rose-500 p-0.5 rounded transition-colors cursor-pointer"
+                    title="Remove instructor">
+                    <span class="material-symbols-outlined text-sm">close</span>
                   </button>
                 </div>
               }
             </div>
+          } @else {
+            <div class="p-3 rounded-xl border border-dashed text-xs flex items-center gap-2"
+                 [class]="courseMetrics().manualGradingCount > 0
+                   ? 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300'
+                   : 'border-base-300 bg-base-200/40 text-text-secondary'">
+              <span class="material-symbols-outlined text-base shrink-0">
+                {{ courseMetrics().manualGradingCount > 0 ? 'error' : 'info' }}
+              </span>
+              @if (courseMetrics().manualGradingCount > 0) {
+                <span>This course includes {{ courseMetrics().manualGradingCount }} manually-graded assessment(s). Tag at least one instructor before publishing.</span>
+              } @else {
+                <span>No instructors tagged yet. You can add course-level instructors anytime.</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
 
-            <!-- Layer 1 Content (If 1-Tier) -->
-            @if (selectedLayerCount() === 1) {
-              <div class="pl-4 border-l-2 border-tenant-500/20 space-y-2">
-                @for (item of node1.content || []; track item.contentId) {
-                  <div class="p-3 rounded-2xl bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div class="flex items-center gap-2">
-                      <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                        {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
+      <!-- 3B. Grading Policy & Course Passing Rule (C-09 & C-11) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
+          <div class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">rule</span>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-text-primary">Grading Policy &amp; Course Passing Rule</h2>
+            <p class="text-[11px] text-text-secondary">Configure section-to-section progression and completion criteria for trainees</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <!-- C-09: Section Progression -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-indigo-600 dark:text-indigo-400">account_tree</span>
+                Section Progression <span class="text-rose-500">*</span>
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                All Layers
+              </span>
+            </div>
+
+            <app-custom-select
+              label="Progression Rule"
+              [required]="true"
+              [options]="sectionProgressionOptions"
+              [value]="sectionProgression()"
+              (valueChange)="sectionProgression.set($any($event) || '')"
+              placeholder="Select section progression rule...">
+            </app-custom-select>
+
+            <div class="p-3 rounded-xl bg-base-100 border border-base-300/80 text-[11px] text-text-secondary space-y-1">
+              <p class="flex items-start gap-1.5">
+                <span class="material-symbols-outlined text-sm text-indigo-500 shrink-0 mt-0.5">layers</span>
+                <span>Applies <strong>module to module and sub-module to sub-module</strong> across every structural layer.</span>
+              </p>
+              <p class="flex items-start gap-1.5">
+                <span class="material-symbols-outlined text-sm text-text-secondary shrink-0 mt-0.5">info</span>
+                <span>Assessment passing marks are configured inside the assessment creation flow, not here.</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- C-11: Course Passing Rule -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-emerald-600 dark:text-emerald-400">workspace_premium</span>
+                Course Passing Rule <span class="text-rose-500">*</span>
+              </span>
+              @if (passCompleteAllContent() && passAssessmentRule()) {
+                <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+                  AND Combinator
+                </span>
+              }
+            </div>
+
+            <p class="text-[11px] text-text-secondary">
+              Define what makes a trainee pass this course. Select one or both requirements.
+            </p>
+
+            <div class="space-y-2.5">
+              <!-- Option 1: Complete all content -->
+              <label
+                class="flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer"
+                [class]="passCompleteAllContent()
+                  ? 'bg-tenant-50/50 dark:bg-tenant-950/30 border-tenant-500 ring-1 ring-tenant-500/20'
+                  : 'bg-base-100 border-base-300 hover:border-tenant-400'">
+                <input
+                  type="checkbox"
+                  [checked]="passCompleteAllContent()"
+                  (change)="togglePassCompleteAllContent()"
+                  class="mt-0.5 w-4 h-4 accent-tenant-600 cursor-pointer shrink-0" />
+                <div class="space-y-0.5">
+                  <span class="text-xs font-bold text-text-primary block">Complete all content</span>
+                  <span class="text-[11px] text-text-secondary block">Every learning content item in the course must be watched or read.</span>
+                </div>
+              </label>
+
+              <!-- Option 2: Pass the assessment (disabled/greyed out when course has 0 assessments) -->
+              <label
+                class="flex items-start gap-3 p-3.5 rounded-xl border transition-all"
+                [class]="!hasAnyAssessment() && !passAssessmentRule()
+                  ? 'bg-base-200/70 border-base-300 opacity-55 cursor-not-allowed'
+                  : passAssessmentRule()
+                    ? (!hasAnyAssessment()
+                        ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-400 cursor-pointer'
+                        : 'bg-tenant-50/50 dark:bg-tenant-950/30 border-tenant-500 ring-1 ring-tenant-500/20 cursor-pointer')
+                    : 'bg-base-100 border-base-300 hover:border-tenant-400 cursor-pointer'">
+                <input
+                  type="checkbox"
+                  [checked]="passAssessmentRule()"
+                  [disabled]="!hasAnyAssessment() && !passAssessmentRule()"
+                  (change)="togglePassAssessmentRule()"
+                  class="mt-0.5 w-4 h-4 accent-tenant-600 shrink-0"
+                  [class]="!hasAnyAssessment() && !passAssessmentRule() ? 'cursor-not-allowed' : 'cursor-pointer'" />
+                <div class="space-y-0.5 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-text-primary">Pass the assessment</span>
+                    @if (!hasAnyAssessment()) {
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-base-300 text-text-secondary">
+                        No assessments added
                       </span>
-                      <span class="font-bold text-text-primary">{{ item.title }}</span>
-                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                        {{ item.family | uppercase }}
+                    } @else {
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-mono">
+                        {{ courseMetrics().assessmentCount }} assessment{{ courseMetrics().assessmentCount === 1 ? '' : 's' }}
                       </span>
-                      @if (item.assessment?.gradingMode === 'manual') {
-                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
-                      }
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                      <!-- Content-wise Instructor Selector -->
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-[10px] text-text-secondary font-medium whitespace-nowrap">Instructor:</span>
-                        <app-custom-select
-                          [inline]="true"
-                          [value]="getContentInstructorId(node1, item)"
-                          [options]="getContentInstructorOptions(node1)"
-                          [clearable]="false"
-                          [searchable]="true"
-                          [size]="'sm'"
-                          (valueChange)="onContentInstructorSelectChange(node1, item, $event)"
-                          customTriggerClass="w-56 font-semibold bg-base-100 border border-base-300">
-                        </app-custom-select>
-
-                        @if (getContentInstructor(node1, item); as cInst) {
-                          <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-base-200/50 border border-base-300/80">
-                            @if (isContentInstructorCustom(node1, item)) {
-                              <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1 rounded border border-amber-200 dark:border-amber-800" title="Custom override for this content">
-                                Custom
-                              </span>
-                              <button 
-                                type="button" 
-                                (click)="resetContentInstructorToTopic(node1, item)"
-                                class="text-text-secondary hover:text-tenant-600 cursor-pointer transition-colors"
-                                title="Reset to inherited instructor">
-                                <span class="material-symbols-outlined text-xs">restart_alt</span>
-                              </button>
-                            } @else {
-                              <span class="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1 rounded border border-emerald-200 dark:border-emerald-800" title="Inherited from structural layer">
-                                Inherited
-                              </span>
-                            }
-                          </div>
-                        }
-                      </div>
-
-                      <button (click)="openEditContentModal(node1.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                        <span class="material-symbols-outlined text-sm">edit</span>
-                      </button>
-                      <button (click)="deleteContentItem(node1.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
-                        <span class="material-symbols-outlined text-sm">delete</span>
-                      </button>
-                    </div>
+                    }
                   </div>
-                }
-              </div>
-            }
+                  <span class="text-[11px] text-text-secondary block">
+                    The course assessment must be passed using the pass mark configured on the assessment itself.
+                  </span>
+                </div>
+              </label>
+            </div>
 
-            <!-- Layer 2 Children -->
-            @if (selectedLayerCount() >= 2) {
-              <div class="pl-4 border-l-2 border-tenant-500/20 space-y-3">
-                @for (node2 of node1.children || []; track node2.nodeId; let idx2 = $index) {
-                  <div 
-                    class="p-4 rounded-2xl bg-base-100 border border-base-300 space-y-3 shadow-2xs transition-all duration-300"
-                    [class.ring-2]="recentlyAddedNodeId() === node2.nodeId"
-                    [class.ring-emerald-500/50]="recentlyAddedNodeId() === node2.nodeId">
-                    <div class="flex items-center justify-between gap-3">
-                      <div class="flex items-center gap-2 flex-1">
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-tenant-500/10 text-tenant-600 font-mono shrink-0">
-                          {{ idx1 + 1 }}.{{ idx2 + 1 }}
+            @if (passCompleteAllContent() && passAssessmentRule()) {
+              <p class="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">check_circle</span>
+                <span>Trainees must complete all content <strong>AND</strong> pass the assessment.</span>
+              </p>
+            } @else if (!passCompleteAllContent() && !passAssessmentRule()) {
+              <p class="text-[11px] text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">error</span>
+                <span>Select at least one passing rule before publishing.</span>
+              </p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- 3C. Curriculum Tree Structure (Per-layer/per-content instructor controls removed per C-10) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-base-300">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
+              <span class="material-symbols-outlined text-base">format_list_bulleted</span>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-text-primary">Build Structure &amp; Content Items</h2>
+              <p class="text-[11px] text-text-secondary">Organize curriculum sections and attach learning materials or assessments from the Content Repository</p>
+            </div>
+          </div>
+
+          <button 
+            type="button"
+            (click)="addLayer1Node()"
+            class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-base">add</span>
+            <span>Add {{ layer1Label() }}</span>
+          </button>
+        </div>
+
+        <!-- Alert Banner when Section / Chapter is Added -->
+        @if (recentlyAddedNodeId()) {
+          <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between shadow-2xs">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-base text-emerald-600 dark:text-emerald-400">check_circle</span>
+              <div>
+                <span class="font-bold">Structure Updated:</span>
+                <span class="ml-1 text-emerald-700 dark:text-emerald-300">New section was successfully added to your course outline.</span>
+              </div>
+            </div>
+            <button 
+              type="button" 
+              (click)="recentlyAddedNodeId.set(null)" 
+              class="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 p-1 rounded-md cursor-pointer transition-colors"
+              title="Dismiss notification">
+              <span class="material-symbols-outlined text-sm">close</span>
+            </button>
+          </div>
+        }
+
+        <!-- Recursive Tree Structure -->
+        <div class="space-y-4">
+          @for (node1 of structureNodes(); track node1.nodeId; let idx1 = $index) {
+            <div 
+              class="p-5 rounded-2xl bg-base-200/40 border border-base-300 space-y-3.5 shadow-2xs transition-all duration-300"
+              [class.ring-2]="recentlyAddedNodeId() === node1.nodeId"
+              [class.ring-emerald-500/50]="recentlyAddedNodeId() === node1.nodeId">
+              <!-- Layer 1 Header -->
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-1">
+                  <div class="w-7 h-7 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono shrink-0">
+                    {{ idx1 + 1 }}
+                  </div>
+                  <input 
+                    type="text" 
+                    [(ngModel)]="node1.title"
+                    placeholder="Section title..."
+                    class="px-3 py-1.5 rounded-xl bg-base-100 border border-base-300 text-xs font-bold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
+                  
+                  @if (recentlyAddedNodeId() === node1.nodeId) {
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+                      Just Added
+                    </span>
+                  }
+                </div>
+
+                <div class="flex items-center gap-2">
+                  @if (selectedLayerCount() > 1) {
+                    <button 
+                      type="button"
+                      (click)="addChildNode(node1)"
+                      class="px-3 py-1.5 rounded-xl bg-base-100 hover:bg-base-200 text-text-primary text-xs font-semibold border border-base-300 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+                      <span class="material-symbols-outlined text-xs">add</span>
+                      <span>Add {{ layer2Label() }}</span>
+                    </button>
+                  } @else {
+                    <button 
+                      type="button"
+                      (click)="openAddContentModal(node1.nodeId)"
+                      class="px-3 py-1.5 rounded-xl bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+                      <span class="material-symbols-outlined text-xs">add</span>
+                      <span>Add Content</span>
+                    </button>
+                  }
+
+                  <button 
+                    type="button"
+                    (click)="removeLayer1Node(node1.nodeId)"
+                    class="p-1.5 rounded-xl text-text-secondary hover:text-rose-500 hover:bg-base-200 cursor-pointer transition-colors"
+                    title="Remove Section">
+                    <span class="material-symbols-outlined text-base">delete</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Layer 1 Content (If 1-Tier) -->
+              @if (selectedLayerCount() === 1) {
+                <div class="pl-4 border-l-2 border-tenant-500/20 space-y-2">
+                  @for (item of node1.content || []; track item.contentId) {
+                    <div class="p-3 rounded-2xl bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
+                          {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
                         </span>
-                        <input 
-                          type="text" 
-                          [(ngModel)]="node2.title"
-                          placeholder="Sub-section title..."
-                          class="px-3 py-1 rounded-xl bg-base-200/50 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
-                        
-                        @if (recentlyAddedNodeId() === node2.nodeId) {
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
-                            Just Added
-                          </span>
+                        <span class="font-bold text-text-primary">{{ item.title }}</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
+                          {{ item.family | uppercase }}
+                        </span>
+                        @if (item.assessment?.gradingMode === 'manual') {
+                          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
                         }
                       </div>
 
-                      <div class="flex items-center gap-2">
-                        @if (selectedLayerCount() === 3) {
-                          <button 
-                            type="button"
-                            (click)="addChildNode(node2)"
-                            class="px-2.5 py-1 rounded-lg bg-base-200 hover:bg-base-300 text-text-primary text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                            <span class="material-symbols-outlined text-xs">add</span>
-                            <span>Add {{ layer3Label() }}</span>
-                          </button>
-                        } @else {
-                          <button 
-                            type="button"
-                            (click)="openAddContentModal(node2.nodeId)"
-                            class="px-2.5 py-1 rounded-lg bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                            <span class="material-symbols-outlined text-xs">add</span>
-                            <span>Add Content</span>
-                          </button>
-                        }
-
-                        <button 
-                          type="button"
-                          (click)="removeChildNode(node1, node2.nodeId)"
-                          class="p-1 rounded-lg text-text-secondary hover:text-rose-500 hover:bg-base-200 cursor-pointer transition-colors"
-                          title="Remove Section">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-mono text-text-secondary mr-1">
+                          {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
+                        </span>
+                        <button type="button" (click)="openEditContentModal(node1.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
+                          <span class="material-symbols-outlined text-sm">edit</span>
+                        </button>
+                        <button type="button" (click)="deleteContentItem(node1.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
                           <span class="material-symbols-outlined text-sm">delete</span>
                         </button>
                       </div>
                     </div>
+                  }
+                </div>
+              }
 
-                    <!-- Layer 2 Instructor Bar (Cohesive Inline Toolbar) -->
-                    <div class="flex items-center gap-2.5 flex-wrap px-3 py-1.5 rounded-xl bg-base-200/50 dark:bg-base-300/30 border border-base-300/60 shadow-2xs">
-                      <div class="flex items-center gap-1.5 shrink-0 text-text-secondary">
-                        <span class="material-symbols-outlined text-xs text-tenant-600">badge</span>
-                        <span class="text-xs font-bold text-text-primary">{{ layer2Label() }} Instructor:</span>
-                      </div>
+              <!-- Layer 2 Children -->
+              @if (selectedLayerCount() >= 2) {
+                <div class="pl-4 border-l-2 border-tenant-500/20 space-y-3">
+                  @for (node2 of node1.children || []; track node2.nodeId; let idx2 = $index) {
+                    <div 
+                      class="p-4 rounded-2xl bg-base-100 border border-base-300 space-y-3 shadow-2xs transition-all duration-300"
+                      [class.ring-2]="recentlyAddedNodeId() === node2.nodeId"
+                      [class.ring-emerald-500/50]="recentlyAddedNodeId() === node2.nodeId">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 flex-1">
+                          <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-tenant-500/10 text-tenant-600 font-mono shrink-0">
+                            {{ idx1 + 1 }}.{{ idx2 + 1 }}
+                          </span>
+                          <input 
+                            type="text" 
+                            [(ngModel)]="node2.title"
+                            placeholder="Sub-section title..."
+                            class="px-3 py-1 rounded-xl bg-base-200/50 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
+                          
+                          @if (recentlyAddedNodeId() === node2.nodeId) {
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+                              Just Added
+                            </span>
+                          }
+                        </div>
 
-                      <app-custom-select
-                        [inline]="true"
-                        [value]="getNodeInstructorId(node2)"
-                        [options]="getTopicInstructorOptions(node2)"
-                        [clearable]="false"
-                        [searchable]="true"
-                        [size]="'sm'"
-                        (valueChange)="assignTopicInstructor(node2, $event)"
-                        customTriggerClass="w-72 font-semibold bg-base-100 border border-base-300">
-                      </app-custom-select>
+                        <div class="flex items-center gap-2">
+                          @if (selectedLayerCount() === 3) {
+                            <button 
+                              type="button"
+                              (click)="addChildNode(node2)"
+                              class="px-2.5 py-1 rounded-lg bg-base-200 hover:bg-base-300 text-text-primary text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+                              <span class="material-symbols-outlined text-xs">add</span>
+                              <span>Add {{ layer3Label() }}</span>
+                            </button>
+                          } @else {
+                            <button 
+                              type="button"
+                              (click)="openAddContentModal(node2.nodeId)"
+                              class="px-2.5 py-1 rounded-lg bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+                              <span class="material-symbols-outlined text-xs">add</span>
+                              <span>Add Content</span>
+                            </button>
+                          }
 
-                      @if (isNodeInstructorExplicit(node2)) {
-                        <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 shrink-0">
-                          <span>Custom Topic Instructor</span>
                           <button 
-                            type="button" 
-                            (click)="assignTopicInstructor(node2, '__inherit__')"
-                            class="text-amber-700 dark:text-amber-300 hover:text-amber-900 p-0.5 rounded cursor-pointer transition-colors"
-                            title="Reset to Inherit from Parent">
-                            <span class="material-symbols-outlined text-xs">restart_alt</span>
+                            type="button"
+                            (click)="removeChildNode(node1, node2.nodeId)"
+                            class="p-1 rounded-lg text-text-secondary hover:text-rose-500 hover:bg-base-200 cursor-pointer transition-colors"
+                            title="Remove Section">
+                            <span class="material-symbols-outlined text-sm">delete</span>
                           </button>
                         </div>
-                      } @else if (getEffectiveNodeInstructor(node2); as effInst) {
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
-                          <span class="material-symbols-outlined text-[12px]">sync</span>
-                          <span>Inheriting from {{ layer1Label() }}</span>
-                        </span>
-                      }
-                    </div>
-
-                    <!-- Layer 2 Leaf Content (If 2-Tier) -->
-                    @if (selectedLayerCount() === 2) {
-                      <div class="space-y-1.5 pl-2">
-                        @for (item of node2.content || []; track item.contentId) {
-                          <div class="p-2.5 rounded-xl bg-base-200/50 border border-base-300/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                              <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                                {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
-                              </span>
-                              <span class="font-medium text-text-primary">{{ item.title }}</span>
-                              <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                                {{ item.family | uppercase }}
-                              </span>
-                              @if (item.assessment?.gradingMode === 'manual') {
-                                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
-                              }
-                            </div>
-
-                            <div class="flex items-center gap-2">
-                              <!-- Content-wise Instructor Selector -->
-                              <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] text-text-secondary font-medium whitespace-nowrap">Instructor:</span>
-                                <app-custom-select
-                                  [inline]="true"
-                                  [value]="getContentInstructorId(node2, item)"
-                                  [options]="getContentInstructorOptions(node2)"
-                                  [clearable]="false"
-                                  [searchable]="true"
-                                  [size]="'sm'"
-                                  (valueChange)="onContentInstructorSelectChange(node2, item, $event)"
-                                  customTriggerClass="w-56 font-semibold bg-base-100 border border-base-300">
-                                </app-custom-select>
-
-                                @if (getContentInstructor(node2, item); as cInst) {
-                                  <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-base-100 border border-base-300">
-                                    @if (isContentInstructorCustom(node2, item)) {
-                                      <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1 rounded border border-amber-200 dark:border-amber-800" title="Custom override for this content">
-                                        Custom
-                                      </span>
-                                      <button 
-                                        type="button" 
-                                        (click)="resetContentInstructorToTopic(node2, item)"
-                                        class="text-text-secondary hover:text-tenant-600 cursor-pointer transition-colors"
-                                        title="Reset to inherited instructor">
-                                        <span class="material-symbols-outlined text-xs">restart_alt</span>
-                                      </button>
-                                    } @else {
-                                      <span class="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1 rounded border border-emerald-200 dark:border-emerald-800" title="Inherited from structural layer">
-                                        Inherited
-                                      </span>
-                                    }
-                                  </div>
-                                }
-                              </div>
-
-                              <button (click)="openEditContentModal(node2.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                                <span class="material-symbols-outlined text-xs">edit</span>
-                              </button>
-                              <button (click)="deleteContentItem(node2.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
-                                <span class="material-symbols-outlined text-xs">delete</span>
-                              </button>
-                            </div>
-                          </div>
-                        }
                       </div>
-                    }
 
-                    <!-- Layer 3 Children (If 3-Tier) -->
-                    @if (selectedLayerCount() === 3) {
-                      <div class="pl-3 border-l-2 border-indigo-500/20 space-y-2">
-                        @for (node3 of node2.children || []; track node3.nodeId; let idx3 = $index) {
-                          <div 
-                            class="p-3.5 rounded-xl bg-base-200/40 border border-base-300 space-y-2.5 shadow-2xs transition-all duration-300"
-                            [class.ring-2]="recentlyAddedNodeId() === node3.nodeId"
-                            [class.ring-emerald-500/50]="recentlyAddedNodeId() === node3.nodeId">
-                            <div class="flex items-center justify-between gap-2">
-                              <div class="flex items-center gap-2 flex-1">
-                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-base-300 text-text-secondary font-mono shrink-0">
-                                  {{ idx1 + 1 }}.{{ idx2 + 1 }}.{{ idx3 + 1 }}
+                      <!-- Layer 2 Leaf Content (If 2-Tier) -->
+                      @if (selectedLayerCount() === 2) {
+                        <div class="space-y-1.5 pl-2">
+                          @for (item of node2.content || []; track item.contentId) {
+                            <div class="p-2.5 rounded-xl bg-base-200/50 border border-base-300/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
+                                  {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
                                 </span>
-                                <input 
-                                  type="text" 
-                                  [(ngModel)]="node3.title"
-                                  placeholder="Unit title..."
-                                  class="px-2 py-1 rounded-lg bg-base-100 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
-                                
-                                @if (recentlyAddedNodeId() === node3.nodeId) {
-                                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
-                                    Just Added
-                                  </span>
+                                <span class="font-medium text-text-primary">{{ item.title }}</span>
+                                <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
+                                  {{ item.family | uppercase }}
+                                </span>
+                                @if (item.assessment?.gradingMode === 'manual') {
+                                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
                                 }
                               </div>
 
                               <div class="flex items-center gap-1.5">
-                                <button 
-                                  type="button"
-                                  (click)="openAddContentModal(node3.nodeId)"
-                                  class="px-2 py-0.5 rounded-md bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-                                  <span class="material-symbols-outlined text-xs">add</span>
-                                  <span>Add Content</span>
+                                <span class="text-[10px] font-mono text-text-secondary mr-1">
+                                  {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
+                                </span>
+                                <button type="button" (click)="openEditContentModal(node2.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
+                                  <span class="material-symbols-outlined text-xs">edit</span>
                                 </button>
-                                <button 
-                                  type="button"
-                                  (click)="removeChildNode(node2, node3.nodeId)"
-                                  class="p-1 rounded text-text-secondary hover:text-rose-500 cursor-pointer transition-colors"
-                                  title="Remove Unit">
+                                <button type="button" (click)="deleteContentItem(node2.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
                                   <span class="material-symbols-outlined text-xs">delete</span>
                                 </button>
                               </div>
                             </div>
+                          }
+                        </div>
+                      }
 
-                            <!-- Layer 3 Instructor Bar (Cohesive Inline Toolbar) -->
-                            <div class="flex items-center gap-2 flex-wrap px-2.5 py-1.5 rounded-lg bg-base-100 dark:bg-base-200/50 border border-base-300/70 shadow-2xs">
-                              <div class="flex items-center gap-1 shrink-0 text-text-secondary">
-                                <span class="material-symbols-outlined text-xs text-tenant-600">badge</span>
-                                <span class="text-[11px] font-bold text-text-primary">{{ layer3Label() }} Instructor:</span>
-                              </div>
+                      <!-- Layer 3 Children (If 3-Tier) -->
+                      @if (selectedLayerCount() === 3) {
+                        <div class="pl-3 border-l-2 border-indigo-500/20 space-y-2">
+                          @for (node3 of node2.children || []; track node3.nodeId; let idx3 = $index) {
+                            <div 
+                              class="p-3.5 rounded-xl bg-base-200/40 border border-base-300 space-y-2.5 shadow-2xs transition-all duration-300"
+                              [class.ring-2]="recentlyAddedNodeId() === node3.nodeId"
+                              [class.ring-emerald-500/50]="recentlyAddedNodeId() === node3.nodeId">
+                              <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 flex-1">
+                                  <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-base-300 text-text-secondary font-mono shrink-0">
+                                    {{ idx1 + 1 }}.{{ idx2 + 1 }}.{{ idx3 + 1 }}
+                                  </span>
+                                  <input 
+                                    type="text" 
+                                    [(ngModel)]="node3.title"
+                                    placeholder="Unit title..."
+                                    class="px-2 py-1 rounded-lg bg-base-100 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
+                                  
+                                  @if (recentlyAddedNodeId() === node3.nodeId) {
+                                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+                                      Just Added
+                                    </span>
+                                  }
+                                </div>
 
-                              <app-custom-select
-                                [inline]="true"
-                                [value]="getNodeInstructorId(node3)"
-                                [options]="getTopicInstructorOptions(node3)"
-                                [clearable]="false"
-                                [searchable]="true"
-                                [size]="'sm'"
-                                (valueChange)="assignTopicInstructor(node3, $event)"
-                                customTriggerClass="w-72 font-semibold bg-base-200/60 dark:bg-base-300/40 border border-base-300">
-                              </app-custom-select>
-
-                              @if (isNodeInstructorExplicit(node3)) {
-                                <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 shrink-0">
-                                  <span>Custom {{ layer3Label() }} Instructor</span>
+                                <div class="flex items-center gap-1.5">
                                   <button 
-                                    type="button" 
-                                    (click)="assignTopicInstructor(node3, '__inherit__')"
-                                    class="text-amber-700 dark:text-amber-300 hover:text-amber-900 p-0.5 rounded cursor-pointer transition-colors"
-                                    title="Reset to Inherit from Parent">
-                                    <span class="material-symbols-outlined text-xs">restart_alt</span>
+                                    type="button"
+                                    (click)="openAddContentModal(node3.nodeId)"
+                                    class="px-2 py-0.5 rounded-md bg-tenant-500/10 hover:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+                                    <span class="material-symbols-outlined text-xs">add</span>
+                                    <span>Add Content</span>
+                                  </button>
+                                  <button 
+                                    type="button"
+                                    (click)="removeChildNode(node2, node3.nodeId)"
+                                    class="p-1 rounded text-text-secondary hover:text-rose-500 cursor-pointer transition-colors"
+                                    title="Remove Unit">
+                                    <span class="material-symbols-outlined text-xs">delete</span>
                                   </button>
                                 </div>
-                              } @else if (getEffectiveNodeInstructor(node3); as effInst) {
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0">
-                                  <span class="material-symbols-outlined text-[11px]">sync</span>
-                                  <span>Inheriting</span>
-                                </span>
-                              }
-                            </div>
+                              </div>
 
-                            <!-- Layer 3 Leaf Content -->
-                            <div class="space-y-1 pl-2">
-                              @for (item of node3.content || []; track item.contentId) {
-                                <div class="p-2 rounded-lg bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                  <div class="flex items-center gap-1.5">
-                                    <span class="material-symbols-outlined text-xs" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                                      {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
-                                    </span>
-                                    <span class="font-medium text-text-primary">{{ item.title }}</span>
-                                    <span class="text-[9px] font-semibold px-1 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                                      {{ item.family | uppercase }}
-                                    </span>
-                                    @if (item.assessment?.gradingMode === 'manual') {
-                                      <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual</span>
-                                    }
-                                  </div>
-
-                                  <div class="flex items-center gap-2">
-                                    <!-- Content-wise Instructor Selector -->
+                              <!-- Layer 3 Leaf Content -->
+                              <div class="space-y-1 pl-2">
+                                @for (item of node3.content || []; track item.contentId) {
+                                  <div class="p-2 rounded-lg bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div class="flex items-center gap-1.5">
-                                      <span class="text-[10px] text-text-secondary font-medium whitespace-nowrap">Instructor:</span>
-                                      <app-custom-select
-                                        [inline]="true"
-                                        [value]="getContentInstructorId(node3, item)"
-                                        [options]="getContentInstructorOptions(node3)"
-                                        [clearable]="false"
-                                        [searchable]="true"
-                                        [size]="'sm'"
-                                        (valueChange)="onContentInstructorSelectChange(node3, item, $event)"
-                                        customTriggerClass="w-56 font-semibold bg-base-100 border border-base-300">
-                                      </app-custom-select>
-
-                                      @if (getContentInstructor(node3, item); as cInst) {
-                                        <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-base-200/50 border border-base-300/80">
-                                          @if (isContentInstructorCustom(node3, item)) {
-                                            <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-1 rounded border border-amber-200 dark:border-amber-800" title="Custom override for this content">
-                                              Custom
-                                            </span>
-                                            <button 
-                                              type="button" 
-                                              (click)="resetContentInstructorToTopic(node3, item)"
-                                              class="text-text-secondary hover:text-tenant-600 cursor-pointer transition-colors"
-                                              title="Reset to inherited instructor">
-                                              <span class="material-symbols-outlined text-xs">restart_alt</span>
-                                            </button>
-                                          } @else {
-                                            <span class="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1 rounded border border-emerald-200 dark:border-emerald-800" title="Inherited from structural layer">
-                                              Inherited
-                                            </span>
-                                          }
-                                        </div>
+                                      <span class="material-symbols-outlined text-xs" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
+                                        {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
+                                      </span>
+                                      <span class="font-medium text-text-primary">{{ item.title }}</span>
+                                      <span class="text-[9px] font-semibold px-1 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
+                                        {{ item.family | uppercase }}
+                                      </span>
+                                      @if (item.assessment?.gradingMode === 'manual') {
+                                        <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual</span>
                                       }
                                     </div>
 
-                                    <button (click)="openEditContentModal(node3.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                                      <span class="material-symbols-outlined text-xs">edit</span>
-                                    </button>
-                                    <button (click)="deleteContentItem(node3.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
-                                      <span class="material-symbols-outlined text-xs">delete</span>
-                                    </button>
+                                    <div class="flex items-center gap-1.5">
+                                      <span class="text-[10px] font-mono text-text-secondary mr-1">
+                                        {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
+                                      </span>
+                                      <button type="button" (click)="openEditContentModal(node3.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
+                                        <span class="material-symbols-outlined text-xs">edit</span>
+                                      </button>
+                                      <button type="button" (click)="deleteContentItem(node3.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
+                                        <span class="material-symbols-outlined text-xs">delete</span>
+                                      </button>
+                                    </div>
                                   </div>
-                                </div>
-                              }
+                                }
+                              </div>
                             </div>
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 4: TAGGING (SKILLS, BADGES & CERTIFICATES) -->
+  <!-- STEP 4: TAGGING, USERS & PUBLISHING (C-12, C-13, C-14, C-15, C-16, C-17) -->
   <!-- ========================================================================= -->
   @if (currentStep() === 4) {
     <div class="space-y-6 animate-fade-in">
@@ -1463,31 +1169,40 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-sm font-bold text-text-primary">Step 4: Tagging (Skills, Badges &amp; Certificates)</h2>
+                <h2 class="text-sm font-bold text-text-primary">Step 4: Tagging, Users &amp; Publishing</h2>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 uppercase tracking-wide">
-                  Credentials
+                  Credentials &amp; Access
                 </span>
               </div>
               <p class="text-xs text-text-secondary mt-0.5">
-                Connect standardized competency skills from the repository and configure awardable digital badges and completion certificates.
+                Map competency skills, configure badges &amp; certificates, list course authors, set learner access &amp; batches, and schedule publication dates.
               </p>
             </div>
           </div>
 
           <!-- Summary metrics chips -->
-          <div class="flex items-center gap-2">
-            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-1.5 text-xs">
               <span class="material-symbols-outlined text-sm text-blue-500">psychology</span>
-              <span class="font-bold text-text-primary">{{ selectedSkillIds().length }}</span>
+              <span class="font-bold text-text-primary tabular-nums">{{ selectedSkillIds().length }}</span>
               <span class="text-text-secondary text-[11px]">Skills</span>
             </div>
-            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-2 text-xs">
-              <span class="material-symbols-outlined text-sm text-amber-500">military_tech</span>
-              <span class="font-bold text-text-primary">{{ selectedBadge() ? '1 Badge' : 'None' }}</span>
+            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-1.5 text-xs">
+              <span class="material-symbols-outlined text-sm text-tenant-500">edit_note</span>
+              <span class="font-bold text-text-primary tabular-nums">{{ resolvedCourseAuthors().length }}</span>
+              <span class="text-text-secondary text-[11px]">Authors</span>
             </div>
-            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-2 text-xs">
-              <span class="material-symbols-outlined text-sm text-emerald-500">workspace_premium</span>
-              <span class="font-bold text-text-primary">{{ selectedCertificate() ? '1 Certificate' : 'None' }}</span>
+            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-1.5 text-xs">
+              <span class="material-symbols-outlined text-sm" [class]="accessType() ? 'text-emerald-500' : 'text-amber-500'">
+                {{ accessType() === 'open_to_all' ? 'public' : accessType() === 'closed_batch' ? 'groups' : 'lock' }}
+              </span>
+              <span class="font-bold text-text-primary text-[11px]">
+                {{ accessType() === 'open_to_all' ? 'Open to all' : accessType() === 'closed_batch' ? 'Closed batch' : 'Access Not Set' }}
+              </span>
+            </div>
+            <div class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 flex items-center gap-1.5 text-xs">
+              <span class="material-symbols-outlined text-sm" [class]="publishFrom() ? 'text-indigo-500' : 'text-amber-500'">calendar_month</span>
+              <span class="font-bold text-text-primary text-[11px] font-mono">{{ publishFrom() || 'No Publish Date' }}</span>
             </div>
           </div>
         </div>
@@ -1513,17 +1228,17 @@
                 Select competency skills from the platform's standardized repository. Completing this course awards verified mastery for these competencies.
               </p>
 
-              <!-- Custom Select for Skills -->
+              <!-- Custom Select for Skills (C-16: Name + Skill Cluster only) -->
               <div>
                 <app-custom-select
                   label="Select Skills from Repository"
-                  hint="Search by name, skill code, cluster, or category"
+                  hint="Search by skill name or skill cluster"
                   [searchable]="true"
                   [multiple]="true"
                   [options]="skillOptions()"
                   [value]="selectedSkillIds()"
                   (valueChange)="onSkillSelectionChange($event)"
-                  placeholder="Search and select competency skills...">
+                  placeholder="Search by skill name or skill cluster...">
                 </app-custom-select>
               </div>
 
@@ -1872,7 +1587,7 @@
               <div class="space-y-1">
                 <span class="text-[10px] font-bold text-text-secondary uppercase tracking-wider">Certified Title</span>
                 <p class="font-bold text-text-primary truncate">{{ detailsForm.value.title || 'Untitled Course' }}</p>
-                <span class="text-[10px] font-mono text-text-secondary">{{ detailsForm.value.code }}</span>
+                <span class="text-[10px] text-text-secondary">{{ detailsForm.value.category }}</span>
               </div>
 
               <div class="space-y-1">
@@ -1924,8 +1639,8 @@
         }
       </div>
 
-      <!-- Section 4: Content Author Attribution & Media Creators -->
-      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-6">
+      <!-- Section 4: Course Authors — Row-by-Row List (C-15) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-base-300">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center shrink-0">
@@ -1933,141 +1648,355 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h3 class="text-sm font-bold text-text-primary">Content Author Attribution &amp; Media Crediting</h3>
+                <h3 class="text-sm font-bold text-text-primary">Course Authors</h3>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 uppercase tracking-wide">
-                  Organization Pool
+                  Course Level
                 </span>
               </div>
               <p class="text-xs text-text-secondary mt-0.5">
-                Tag authors and content creators from the organization pool to specific video lessons, documents, readings, or quizzes.
+                Add one or more authors for this course row by row. Duplicate selections are prevented automatically.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              (click)="addAuthorRow()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">add</span>
+              <span>Add Author</span>
+            </button>
+            <button
+              type="button"
+              (click)="openQuickAuthorModal('author')"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-700 dark:text-tenant-300 border border-tenant-200/80 dark:border-tenant-800 text-xs font-semibold hover:bg-tenant-100 transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">person_add</span>
+              <span>Quick Add Author</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Author Rows -->
+        @if (courseAuthorRows().length === 0) {
+          <div class="p-6 rounded-2xl border border-dashed border-base-300 bg-base-200/30 text-center space-y-2">
+            <span class="material-symbols-outlined text-2xl text-text-secondary/60">edit_note</span>
+            <p class="text-xs font-semibold text-text-primary">No course authors listed yet</p>
+            <p class="text-[11px] text-text-secondary">Click "Add Author" above to add an author row from your organization pool.</p>
+          </div>
+        } @else {
+          <div class="space-y-3">
+            @for (row of courseAuthorRows(); track row.rowId; let idx = $index) {
+              @let resolved = getResolvedAuthorForRow(row.personId);
+              <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 flex flex-col md:flex-row md:items-center gap-3">
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="w-6 h-6 rounded-lg bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 text-[11px] font-bold flex items-center justify-center tabular-nums">
+                    {{ idx + 1 }}
+                  </span>
+                  <span class="text-xs font-semibold text-text-secondary md:hidden">Author #{{ idx + 1 }}</span>
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  <app-custom-select
+                    [options]="getAuthorRowOptions(row.rowId)"
+                    [value]="row.personId"
+                    (valueChange)="updateAuthorRow(row.rowId, $event)"
+                    [searchable]="true"
+                    [clearable]="true"
+                    leadingIcon="person"
+                    placeholder="Select author from organization pool..."
+                    dropdownPosition="bottom">
+                  </app-custom-select>
+                </div>
+
+                @if (resolved) {
+                  <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-base-100 border border-base-300 min-w-0 md:max-w-[260px]">
+                    @if (resolved.avatar) {
+                      <img [src]="resolved.avatar" [alt]="resolved.name" class="w-6 h-6 rounded-full object-cover shrink-0" referrerpolicy="no-referrer" />
+                    } @else {
+                      <div class="w-6 h-6 rounded-full bg-tenant-500/15 text-tenant-600 flex items-center justify-center text-[10px] font-bold shrink-0">
+                        {{ resolved.name.charAt(0) }}
+                      </div>
+                    }
+                    <div class="min-w-0">
+                      <p class="text-[11px] font-semibold text-text-primary truncate">{{ resolved.email }}</p>
+                      @if (resolved.specialization) {
+                        <p class="text-[10px] text-text-secondary truncate">{{ resolved.specialization }}</p>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <button
+                  type="button"
+                  (click)="removeAuthorRow(row.rowId)"
+                  class="self-end md:self-center p-2 rounded-xl border border-base-300 bg-base-100 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-text-secondary hover:text-rose-600 hover:border-rose-300 transition-colors cursor-pointer shrink-0"
+                  title="Remove author row"
+                >
+                  <span class="material-symbols-outlined text-base">delete_outline</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Section 5: User Tagging & Access Control (C-12, C-13, C-17) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-base-300">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-xl">groups</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-text-primary">User Tagging &amp; Access Control</h3>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 uppercase tracking-wide">
+                  Required
+                </span>
+              </div>
+              <p class="text-xs text-text-secondary mt-0.5">
+                Choose whether this course is open to all learners or restricted to tagged individuals and batches.
+              </p>
+            </div>
+          </div>
+
+          @if (accessType() === 'closed_batch') {
+            <button
+              type="button"
+              (click)="openCreateBatchModal()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">group_add</span>
+              <span>Create Batch</span>
+            </button>
+          }
+        </div>
+
+        <!-- Access Type Selector -->
+        <div class="max-w-xl">
+          <app-custom-select
+            label="Access Type"
+            [required]="true"
+            hint="Mandatory before publishing"
+            [options]="accessTypeOptions"
+            [value]="accessType()"
+            (valueChange)="onAccessTypeChange($event)"
+            placeholder="Select course access type..."
+            leadingIcon="admin_panel_settings"
+            dropdownPosition="bottom">
+          </app-custom-select>
+        </div>
+
+        @if (!accessType()) {
+          <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-300">
+            <span class="material-symbols-outlined text-base text-amber-600 shrink-0 mt-0.5">warning</span>
+            <span>Select an <strong>Access Type</strong> (Open to all or Closed batch) to satisfy the publishing gate.</span>
+          </div>
+        } @else if (accessType() === 'open_to_all') {
+          <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-3 text-xs text-emerald-900 dark:text-emerald-300">
+            <span class="material-symbols-outlined text-lg text-emerald-600 shrink-0">public</span>
+            <div>
+              <p class="font-bold">Open to all learners</p>
+              <p class="text-[11px] opacity-90 mt-0.5">
+                All learners in the active LMS instance will be able to discover and enroll in this course once published. No manual user or batch tagging is required.
+              </p>
+            </div>
+          </div>
+        } @else if (accessType() === 'closed_batch') {
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-1">
+            <!-- Left: Individual Users Multi-Select -->
+            <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base text-indigo-500">person_search</span>
+                  <h4 class="text-xs font-bold text-text-primary uppercase tracking-wider">Individual Users</h4>
+                </div>
+                <span class="text-[11px] font-bold text-text-secondary tabular-nums">{{ selectedTaggedUsers().length }} tagged</span>
+              </div>
+
+              <app-custom-select
+                label="Search & Tag Users"
+                [searchable]="true"
+                [multiple]="true"
+                [options]="taggedUserOptions()"
+                [value]="selectedTaggedUserIds()"
+                (valueChange)="onTaggedUsersChange($event)"
+                placeholder="Search users by name, email, or department..."
+                dropdownPosition="bottom">
+              </app-custom-select>
+
+              @if (selectedTaggedUsers().length > 0) {
+                <div class="flex flex-wrap gap-2 pt-1">
+                  @for (u of selectedTaggedUsers(); track u.id) {
+                    <div class="inline-flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-xl bg-base-100 border border-base-300 text-xs shadow-2xs">
+                      @if (u.avatar) {
+                        <img [src]="u.avatar" [alt]="u.name" class="w-5 h-5 rounded-full object-cover shrink-0" referrerpolicy="no-referrer" />
+                      }
+                      <span class="font-semibold text-text-primary truncate max-w-[140px]">{{ u.name }}</span>
+                      <button
+                        type="button"
+                        (click)="removeTaggedUser(u.id)"
+                        class="p-0.5 rounded-md text-text-secondary hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                        title="Remove user">
+                        <span class="material-symbols-outlined text-xs">close</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="text-[11px] text-text-secondary italic">No individual users tagged yet.</p>
+              }
+            </div>
+
+            <!-- Right: Batches Multi-Select + Inline Create Batch (C-13) -->
+            <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base text-tenant-500">groups</span>
+                  <h4 class="text-xs font-bold text-text-primary uppercase tracking-wider">Batches</h4>
+                </div>
+                <button
+                  type="button"
+                  (click)="openCreateBatchModal()"
+                  class="text-[11px] font-bold text-tenant-600 dark:text-tenant-400 hover:underline flex items-center gap-1 cursor-pointer">
+                  <span class="material-symbols-outlined text-xs">add_circle</span>
+                  <span>+ Create Batch</span>
+                </button>
+              </div>
+
+              <app-custom-select
+                label="Select Existing Batches"
+                [searchable]="true"
+                [multiple]="true"
+                [options]="batchSelectOptions()"
+                [value]="selectedBatchIds()"
+                (valueChange)="onSelectedBatchesChange($event)"
+                placeholder="Search and select batches..."
+                dropdownPosition="bottom">
+              </app-custom-select>
+
+              @if (selectedCourseBatches().length > 0) {
+                <div class="space-y-2 pt-1">
+                  @for (batch of selectedCourseBatches(); track batch.id) {
+                    <div class="p-3 rounded-xl bg-base-100 border border-base-300 flex items-center justify-between gap-3 shadow-2xs">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-text-primary truncate">{{ batch.name }}</p>
+                        <p class="text-[11px] text-text-secondary tabular-nums">
+                          {{ batch.members.length }} member{{ batch.members.length === 1 ? '' : 's' }} &bull; Created {{ batch.createdAt }}
+                        </p>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          (click)="openEditBatchModal(batch)"
+                          class="p-1.5 rounded-lg text-text-secondary hover:text-tenant-600 hover:bg-base-200 transition-colors cursor-pointer"
+                          title="Edit batch members">
+                          <span class="material-symbols-outlined text-sm">edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="removeSelectedBatch(batch.id)"
+                          class="p-1.5 rounded-lg text-text-secondary hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                          title="Detach batch from course">
+                          <span class="material-symbols-outlined text-sm">close</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="text-[11px] text-text-secondary italic">
+                  No batches selected. Choose an existing batch above or click "+ Create Batch" to build one inline (directory or CSV upload).
+                </p>
+              }
+            </div>
+          </div>
+
+          @if (selectedTaggedUserIds().length === 0 && selectedBatchIds().length === 0) {
+            <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300">
+              <span class="material-symbols-outlined text-base shrink-0">error</span>
+              <span>Closed batch access requires at least <strong>1 tagged individual user</strong> or <strong>1 batch</strong> before publishing.</span>
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Section 6: Publish Schedule (C-14) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-base-300">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-xl">event_available</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-text-primary">Publish Schedule</h3>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 uppercase tracking-wide">
+                  Required
+                </span>
+              </div>
+              <p class="text-xs text-text-secondary mt-0.5">
+                Set when this course becomes available to learners. Future dates automatically place the published course in Scheduled state.
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            (click)="openQuickAuthorModal()"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-700 dark:text-tenant-300 border border-tenant-200/80 dark:border-tenant-800 text-xs font-semibold hover:bg-tenant-100 transition-colors cursor-pointer"
+            (click)="setPublishFromToday()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-200 hover:bg-base-300 border border-base-300 text-xs font-semibold text-text-primary transition-colors cursor-pointer"
           >
-            <span class="material-symbols-outlined text-sm">person_add</span>
-            <span>+ Quick Add Personnel</span>
+            <span class="material-symbols-outlined text-sm">today</span>
+            <span>Set Publish From to Today</span>
           </button>
         </div>
 
-        <!-- Filter bar for leaf items -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-text-secondary font-medium">Filter Units:</span>
-            <div class="inline-flex p-0.5 rounded-xl bg-base-200 border border-base-300">
-              <button
-                type="button"
-                (click)="step4ContentFilter.set('all')"
-                [class.bg-base-100]="step4ContentFilter() === 'all'"
-                [class.font-bold]="step4ContentFilter() === 'all'"
-                [class.shadow-2xs]="step4ContentFilter() === 'all'"
-                class="px-2.5 py-1 rounded-lg text-xs text-text-primary transition-all cursor-pointer">
-                All ({{ getAllLeafContentItems().length }})
-              </button>
-              <button
-                type="button"
-                (click)="step4ContentFilter.set('learning')"
-                [class.bg-base-100]="step4ContentFilter() === 'learning'"
-                [class.font-bold]="step4ContentFilter() === 'learning'"
-                [class.shadow-2xs]="step4ContentFilter() === 'learning'"
-                class="px-2.5 py-1 rounded-lg text-xs text-text-primary transition-all cursor-pointer">
-                Learning Units
-              </button>
-              <button
-                type="button"
-                (click)="step4ContentFilter.set('assessment')"
-                [class.bg-base-100]="step4ContentFilter() === 'assessment'"
-                [class.font-bold]="step4ContentFilter() === 'assessment'"
-                [class.shadow-2xs]="step4ContentFilter() === 'assessment'"
-                class="px-2.5 py-1 rounded-lg text-xs text-text-primary transition-all cursor-pointer">
-                Assessments
-              </button>
-            </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Publish From (Mandatory) -->
+          <div class="space-y-2">
+            <app-date-picker
+              label="Publish from"
+              [required]="true"
+              hint="DD/MM/YYYY"
+              placeholder="DD/MM/YYYY"
+              [ngModel]="publishFrom()"
+              (valueChange)="onPublishFromChange($event)"
+              [hasError]="!publishFrom().trim()"
+              [errorMessage]="!publishFrom().trim() ? 'Publish from date is required before publishing.' : ''">
+            </app-date-picker>
+
+            @if (isPublishFromInFuture()) {
+              <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2 text-[11px] text-blue-800 dark:text-blue-300">
+                <span class="material-symbols-outlined text-sm text-blue-600 shrink-0 mt-0.5">schedule</span>
+                <span>Future date selected — once published, this course will display as <strong>Scheduled</strong> until {{ publishFrom() }}.</span>
+              </div>
+            }
+
+            @if (isPublishFromInPast()) {
+              <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-300">
+                <span class="material-symbols-outlined text-sm text-amber-600 shrink-0 mt-0.5">warning</span>
+                <span>Advisory warning: Publish from date ({{ publishFrom() }}) is in the past. This will not block publishing.</span>
+              </div>
+            }
           </div>
-        </div>
 
-        <!-- Leaf Content Items Author Attribution List -->
-        <div class="space-y-3">
-          @for (entry of getFilteredLeafContentItems(); track entry.item.contentId) {
-            <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div class="space-y-0.5">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm text-tenant-600 dark:text-tenant-400">
-                      {{ entry.item.family === 'learning' ? 'smart_display' : 'quiz' }}
-                    </span>
-                    <span class="text-xs font-bold text-text-primary">{{ entry.item.title }}</span>
-                    <span class="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-base-300 text-text-secondary capitalize">
-                      {{ entry.item.family === 'learning' ? (entry.item.learning?.subtype || 'Lesson') : (entry.item.assessment?.subtype || 'Assessment') }}
-                    </span>
-                  </div>
-                  <p class="text-[11px] text-text-secondary font-mono">{{ entry.path }}</p>
-                </div>
-
-                <!-- Add Author Dropdown & Quick Add with app-custom-select -->
-                <div class="flex items-center gap-2">
-                  <div class="w-56 sm:w-64">
-                    <app-custom-select
-                      [options]="authorPoolOptions()"
-                      [value]="''"
-                      (valueChange)="onSelectAuthorForContent(entry.item, $event)"
-                      placeholder="+ Tag Author from Pool..."
-                      [searchable]="true"
-                      size="sm"
-                      leadingIcon="person_add"
-                      dropdownPosition="bottom" />
-                  </div>
-                  <button
-                    type="button"
-                    (click)="openQuickAuthorModal(entry.item)"
-                    class="p-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-text-secondary hover:text-tenant-600 transition-colors cursor-pointer shadow-2xs flex items-center justify-center shrink-0"
-                    title="Quick add new author or instructor inline"
-                  >
-                    <span class="material-symbols-outlined text-base">person_add</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Tagged Authors Pill List -->
-              <div class="pt-2.5 border-t border-base-300/60">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <span class="text-[11px] text-text-secondary font-medium shrink-0">Credited Personnel:</span>
-                  @if (entry.item.authors && entry.item.authors.length > 0) {
-                    @for (auth of entry.item.authors; track $index) {
-                      <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-base-100 border border-base-300 text-xs shadow-2xs">
-                        <img [src]="auth.avatar" [alt]="auth.name" class="w-5 h-5 rounded-full object-cover shrink-0" referrerpolicy="no-referrer" />
-                        <span class="font-semibold text-text-primary text-xs truncate max-w-[120px]">{{ auth.name }}</span>
-                        
-                        <div class="w-36 shrink-0">
-                          <app-custom-select
-                            [options]="authorKindOptions"
-                            [value]="auth.kind"
-                            (valueChange)="setAuthorKind(entry.item, $index, $any($event))"
-                            size="sm"
-                            dropdownPosition="bottom" />
-                        </div>
-
-                        <button
-                          type="button"
-                          (click)="removeAuthorFromContentItem(entry.item, $index)"
-                          class="text-text-secondary hover:text-rose-600 p-0.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                          title="Remove author credit"
-                        >
-                          <span class="material-symbols-outlined text-sm">close</span>
-                        </button>
-                      </div>
-                    }
-                  } @else {
-                    <span class="text-xs text-text-secondary/70 italic">Inherits course faculty lead</span>
-                  }
-                </div>
-              </div>
-            </div>
-          }
+          <!-- Publish Until (Optional) -->
+          <div class="space-y-2">
+            <app-date-picker
+              label="Publish until"
+              hint="Optional — leave blank for open-ended"
+              placeholder="DD/MM/YYYY (Optional)"
+              [minDate]="publishFrom()"
+              [ngModel]="publishUntil()"
+              (valueChange)="onPublishUntilChange($event)">
+            </app-date-picker>
+            <p class="text-[11px] text-text-secondary">
+              Leave blank to keep the course published indefinitely, or choose an end date on or after the Publish from date.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -2139,19 +2068,23 @@
           </div>
 
           <p class="text-xs text-text-secondary">
-            Manual-graded assessments (assignments/projects) must be backed by a tagged instructor in their ancestor node to ensure evaluation coverage.
+            A manually-graded assessment requires at least one instructor tagged on the course in <strong>Step 3</strong> to ensure evaluation coverage.
           </p>
 
           <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-2.5 text-xs">
             <div class="flex items-center justify-between">
               <span class="text-text-secondary">Total Assessments:</span>
-              <strong class="text-text-primary font-mono">{{ courseMetrics().assessmentCount }}</strong>
+              <strong class="text-text-primary font-mono tabular-nums">{{ courseMetrics().assessmentCount }}</strong>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-text-secondary">Manual Graded Assessments:</span>
-              <strong class="text-amber-600 font-mono">{{ courseMetrics().manualGradingCount }}</strong>
+              <strong class="text-amber-600 font-mono tabular-nums">{{ courseMetrics().manualGradingCount }}</strong>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-base-300">
+            <div class="flex items-center justify-between">
+              <span class="text-text-secondary">Tagged Course Instructors (Step 3):</span>
+              <strong class="text-text-primary font-mono tabular-nums">{{ selectedCourseInstructors().length }}</strong>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-base-300">
               <span class="text-text-secondary">Instructor Coverage Status:</span>
               @if (validationResult().manualGradingCovered) {
                 <strong class="text-emerald-600 font-semibold flex items-center gap-1">
@@ -2161,87 +2094,207 @@
               } @else {
                 <strong class="text-rose-600 font-semibold flex items-center gap-1">
                   <span class="material-symbols-outlined text-sm">error</span>
-                  <span>{{ validationResult().uncoveredManualAssessments.length }} Assessment(s) Uncovered</span>
+                  <span>Instructor Required in Step 3</span>
                 </strong>
               }
             </div>
           </div>
+
+          @if (!validationResult().manualGradingCovered) {
+            <button
+              type="button"
+              (click)="jumpToStep(3)"
+              class="w-full px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              <span class="material-symbols-outlined text-sm">school</span>
+              <span>Go to Step 3 to Tag Course Instructor</span>
+            </button>
+          }
         </div>
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 6: REVIEW & PUBLISH -->
+  <!-- STEP 6: REVIEW & PUBLISH (§6 Validation & Summary) -->
   <!-- ========================================================================= -->
   @if (currentStep() === 6) {
     <div class="space-y-6 animate-fade-in">
       <!-- Live Governance Checklist -->
-      <div class="p-6 rounded-3xl border shadow-xs space-y-4" [class]="validationResult().publishable ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-amber-500/5 border-amber-500/30'">
-        <div class="flex items-center justify-between">
+      <div class="p-6 rounded-3xl border shadow-xs space-y-4" [class]="validationResult().publishable ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-rose-500/5 border-rose-500/30'">
+        <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-xl" [class]="validationResult().publishable ? 'text-emerald-600' : 'text-amber-600'">
+            <span class="material-symbols-outlined text-xl" [class]="validationResult().publishable ? 'text-emerald-600' : 'text-rose-600'">
               {{ validationResult().publishable ? 'verified' : 'gavel' }}
             </span>
-            <strong class="text-sm font-bold" [class]="validationResult().publishable ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-900 dark:text-amber-300'">
-              {{ validationResult().publishable ? 'Ready for Live Publication' : 'Publication Gates Incomplete' }}
-            </strong>
+            <div>
+              <strong class="text-sm font-bold block" [class]="validationResult().publishable ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'">
+                {{ validationResult().publishable ? 'Ready for Live Publication' : 'Publication Gates Blocked' }}
+              </strong>
+              <span class="text-[11px] text-text-secondary">
+                {{ validationResult().publishable ? 'All mandatory publishing gates are satisfied.' : 'Resolve the blocking items below before publishing.' }}
+              </span>
+            </div>
           </div>
-          <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-md" [class]="validationResult().publishable ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200' : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'">
+          <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-md shrink-0" [class]="validationResult().publishable ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200' : 'bg-rose-500/20 text-rose-800 dark:text-rose-200'">
             {{ validationResult().publishable ? 'GATE PASSED' : 'GATE BLOCKED' }}
           </span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
+        <!-- Gate Matrix -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs pt-1">
           <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
-            <span>Min Structure Gate (&ge;1 layer &amp; &ge;1 content item)</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
-            <span>Instructor Exclusivity Gate (Single Layer Tagging)</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
-            <span>Manual Assessment Instructor Coverage Gate</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm" [class]="validationResult().missingMandatoryFields.length === 0 ? 'text-emerald-600' : 'text-amber-600'">
-              {{ validationResult().missingMandatoryFields.length === 0 ? 'check_circle' : 'warning' }}
+            <span class="material-symbols-outlined text-sm" [class]="detailsForm.valid ? 'text-emerald-600' : 'text-rose-600'">
+              {{ detailsForm.valid ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Mandatory Metadata Fields Gate</span>
+            <span>Course Details &amp; Description (&le;500 chars)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" [class]="validationResult().hasMinStructure ? 'text-emerald-600' : 'text-rose-600'">
+              {{ validationResult().hasMinStructure ? 'check_circle' : 'cancel' }}
+            </span>
+            <span>Min Structure (&ge;1 layer &amp; &ge;1 item)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" [class]="(sectionProgression() && (passCompleteAllContent() || passAssessmentRule())) ? 'text-emerald-600' : 'text-rose-600'">
+              {{ (sectionProgression() && (passCompleteAllContent() || passAssessmentRule())) ? 'check_circle' : 'cancel' }}
+            </span>
+            <span>Grading Policy &amp; Passing Rule</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" [class]="validationResult().manualGradingCovered ? 'text-emerald-600' : 'text-rose-600'">
+              {{ validationResult().manualGradingCovered ? 'check_circle' : 'cancel' }}
+            </span>
+            <span>Manual Grading Instructor Coverage</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" [class]="(accessType() === 'open_to_all' || (accessType() === 'closed_batch' && (selectedTaggedUserIds().length > 0 || selectedBatchIds().length > 0))) ? 'text-emerald-600' : 'text-rose-600'">
+              {{ (accessType() === 'open_to_all' || (accessType() === 'closed_batch' && (selectedTaggedUserIds().length > 0 || selectedBatchIds().length > 0))) ? 'check_circle' : 'cancel' }}
+            </span>
+            <span>User Tagging &amp; Access Type</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm" [class]="publishFrom().trim() ? 'text-emerald-600' : 'text-rose-600'">
+              {{ publishFrom().trim() ? 'check_circle' : 'cancel' }}
+            </span>
+            <span>Publish From Date</span>
           </div>
         </div>
 
-        @if (validationResult().warnings.length > 0 || validationResult().missingMandatoryFields.length > 0) {
-          <div class="pt-2 border-t border-amber-500/20 space-y-1 text-xs text-amber-900 dark:text-amber-300">
-            @for (w of validationResult().warnings; track w) {
-              <p class="flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-xs">warning</span>
-                <span>{{ w }}</span>
+        <!-- Blocking Errors Panel (§6) -->
+        @if (validationResult().blockingErrors.length > 0) {
+          <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-1.5 text-xs text-rose-800 dark:text-rose-300">
+            <p class="font-bold flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm">block</span>
+              <span>Blocking Errors ({{ validationResult().blockingErrors.length }})</span>
+            </p>
+            @for (err of validationResult().blockingErrors; track err) {
+              <p class="flex items-start gap-1.5 pl-1">
+                <span class="material-symbols-outlined text-xs mt-0.5 shrink-0">error</span>
+                <span>{{ err }}</span>
+              </p>
+            }
+          </div>
+        }
+
+        <!-- Advisory Warnings Panel (§6 — Non-Blocking) -->
+        @if (validationResult().advisoryWarnings.length > 0) {
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-xs text-amber-900 dark:text-amber-300">
+            <p class="font-bold flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm">info</span>
+              <span>Advisory Warnings — Non-Blocking ({{ validationResult().advisoryWarnings.length }})</span>
+            </p>
+            @for (warn of validationResult().advisoryWarnings; track warn) {
+              <p class="flex items-start gap-1.5 pl-1">
+                <span class="material-symbols-outlined text-xs mt-0.5 shrink-0">warning</span>
+                <span>{{ warn }}</span>
               </p>
             }
           </div>
         }
       </div>
 
-      <!-- Final Course Summary Card -->
-      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold px-2 py-0.5 rounded bg-tenant-500/10 text-tenant-600 font-mono">
-                {{ detailsForm.value.code }}
+      <!-- Final Course Summary Card (C-04, C-05, C-07, C-09–C-15) -->
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-tenant-500/10 text-tenant-600 dark:text-tenant-400">
+                {{ detailsForm.value.category }}
               </span>
-              <span class="text-xs text-text-secondary">{{ detailsForm.value.category }}</span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-base-200 text-text-secondary">
+                {{ detailsForm.value.difficulty }}
+              </span>
+              @if (isPublishFromInFuture()) {
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  Scheduled
+                </span>
+              }
             </div>
             <h3 class="text-base font-bold text-text-primary mt-1">{{ detailsForm.value.title || 'Untitled Course' }}</h3>
+            @if (detailsForm.value.description) {
+              <p class="text-xs text-text-secondary max-w-2xl">{{ detailsForm.value.description }}</p>
+            }
           </div>
 
-          <div class="flex items-center gap-4 text-xs text-text-secondary">
-            <span><strong>{{ courseMetrics().learningCount }}</strong> Learning Units</span>
-            <span><strong>{{ courseMetrics().assessmentCount }}</strong> Assessments</span>
-            <span><strong>{{ detailsForm.value.durationMinutes }}</strong> Minutes</span>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary shrink-0">
+            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
+              <strong class="text-text-primary tabular-nums">{{ courseMetrics().learningCount }}</strong> Learning Units
+            </span>
+            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
+              <strong class="text-text-primary tabular-nums">{{ courseMetrics().assessmentCount }}</strong> Assessments
+            </span>
+            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
+              <strong class="text-text-primary tabular-nums">{{ formattedDuration() }}</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Detailed Governance Summary Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-base-300 text-xs">
+          <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Grading &amp; Passing Rule</span>
+            <p class="font-semibold text-text-primary">
+              {{ sectionProgression() === 'sequential' ? 'Previous section must be completed' : sectionProgression() === 'free' ? 'No sequence required' : 'Not configured' }}
+            </p>
+            <p class="text-[11px] text-text-secondary">
+              @if (passCompleteAllContent() && passAssessmentRule()) {
+                Complete all content <strong>AND</strong> Pass the assessment
+              } @else if (passCompleteAllContent()) {
+                Complete all content
+              } @else if (passAssessmentRule()) {
+                Pass the assessment
+              } @else {
+                No passing rule selected
+              }
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Faculty &amp; Authors</span>
+            <p class="font-semibold text-text-primary tabular-nums">
+              {{ selectedCourseInstructors().length }} Instructor{{ selectedCourseInstructors().length === 1 ? '' : 's' }}
+              &bull;
+              {{ resolvedCourseAuthors().length }} Author{{ resolvedCourseAuthors().length === 1 ? '' : 's' }}
+            </p>
+            <p class="text-[11px] text-text-secondary truncate">
+              {{ selectedSkillIds().length }} Skills mapped &bull; {{ selectedCertificate() ? 'Certificate' : 'No Certificate' }}
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Access &amp; Publish Schedule</span>
+            <p class="font-semibold text-text-primary">
+              @if (accessType() === 'open_to_all') {
+                Open to all learners
+              } @else if (accessType() === 'closed_batch') {
+                Closed batch ({{ selectedTaggedUserIds().length }} users, {{ selectedBatchIds().length }} batches)
+              } @else {
+                Access type not set
+              }
+            </p>
+            <p class="text-[11px] text-text-secondary font-mono">
+              From: {{ publishFrom() || '—' }} &bull; Until: {{ publishUntil() || 'Open-ended' }}
+            </p>
           </div>
         </div>
 
@@ -2476,8 +2529,8 @@
   <!-- ========================================================================= -->
   @if (showSaveAsTemplateModal()) {
     <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-      <div class="w-full max-w-md bg-base-100 rounded-3xl shadow-2xl border border-base-300 overflow-hidden animate-scale-up">
-        <div class="p-6 border-b border-base-300 bg-base-200/50 flex items-center justify-between">
+      <div class="w-full max-w-md bg-base-100 rounded-3xl shadow-2xl border border-base-300 animate-scale-up">
+        <div class="p-6 border-b border-base-300 bg-base-200/50 rounded-t-3xl flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center">
               <span class="material-symbols-outlined text-xl">dashboard_customize</span>
@@ -2668,15 +2721,15 @@
   <!-- Quick Inline Author / Instructor Creation Modal -->
   @if (showQuickAuthorModal()) {
     <div class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-[999999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop">
-      <div class="w-full max-w-lg rounded-3xl bg-base-100 border border-base-300 shadow-2xl overflow-hidden animate-modal-card">
-        <div class="p-5 border-b border-base-300 flex items-center justify-between bg-base-200/40">
+      <div class="w-full max-w-lg rounded-3xl bg-base-100 border border-base-300 shadow-2xl animate-modal-card">
+        <div class="p-5 border-b border-base-300 rounded-t-3xl flex items-center justify-between bg-base-200/40">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">
               <span class="material-symbols-outlined text-lg">person_add</span>
             </div>
             <div>
               <h3 class="text-base font-bold text-text-primary">Quick Add Personnel</h3>
-              <p class="text-xs text-text-secondary">Adds Author or Faculty Instructor to central pool &amp; tags to unit</p>
+              <p class="text-xs text-text-secondary">Adds Author or Faculty Instructor to central pool &amp; tags at course level</p>
             </div>
           </div>
           <button
@@ -2767,10 +2820,21 @@
             class="px-4 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
           >
             <span class="material-symbols-outlined text-sm">person_add</span>
-            Save &amp; Tag Unit
+            Save &amp; Tag Personnel
           </button>
         </div>
       </div>
     </div>
+  }
+
+  <!-- Inline Batch Creation / Editing Modal (C-13) -->
+  @if (showBatchModal()) {
+    <app-batch-assignment-modal
+      [isOpen]="true"
+      [editingBatch]="editingBatch()"
+      [defaultBatchName]="nextBatchDefaultName()"
+      (closed)="closeBatchModal()"
+      (saved)="onBatchSaved($event)">
+    </app-batch-assignment-modal>
   }
 </div>

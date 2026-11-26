@@ -1,4 +1,39 @@
 <div class="space-y-4 pb-16 lg:pb-6">
+
+  @if (isInstructorPreview()) {
+    <div class="p-3.5 sm:p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center flex-shrink-0">
+          <span class="material-symbols-outlined text-lg">visibility</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-text-primary">Instructor Preview · View Only</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+              Online Course
+            </span>
+          </div>
+          <p class="text-[11px] text-text-secondary mt-0.5">
+            Viewing this online course as a trainee does. No uploads, editing, or attendance apply to online courses.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a
+          routerLink="/assessments/results"
+          class="px-3 py-2 rounded-xl bg-base-100 hover:bg-base-200 border border-base-300 text-xs font-semibold text-text-primary flex items-center gap-1.5 transition-colors">
+          <span class="material-symbols-outlined text-sm text-indigo-600 dark:text-indigo-400">rate_review</span>
+          <span>Manual Grading Queue</span>
+        </a>
+        <a
+          routerLink="/instructor/dashboard"
+          class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+          <span class="material-symbols-outlined text-sm">arrow_back</span>
+          <span>Instructor Dashboard</span>
+        </a>
+      </div>
+    </div>
+  }
   
   <!-- ========================================================================= -->
   <!-- 1. TOP NAVIGATION & PROGRESS HEADER (Mobile & Desktop Responsive) -->
@@ -6,10 +41,10 @@
   <div class="p-3 sm:p-4 rounded-2xl bg-base-100 border border-base-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3 min-w-0">
       <a 
-        routerLink="/courses" 
+        [routerLink]="isInstructorPreview() ? '/instructor/dashboard' : '/courses'" 
         class="w-10 h-10 rounded-xl bg-base-200 hover:bg-base-300 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors flex-shrink-0 active:scale-95" 
-        title="Back to Courses"
-        aria-label="Back to Courses">
+        [title]="isInstructorPreview() ? 'Back to Instructor Dashboard' : 'Back to Courses'"
+        [attr.aria-label]="isInstructorPreview() ? 'Back to Instructor Dashboard' : 'Back to Courses'">
         <span class="material-symbols-outlined text-lg">arrow_back</span>
       </a>
 
@@ -28,25 +63,32 @@
 
     <!-- Progress & Action Bar -->
     <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-base-300/60">
-      <!-- Progress pill -->
-      <div class="w-32 sm:w-44 flex flex-col gap-1">
-        <div class="flex justify-between text-[11px] font-semibold">
-          <span class="text-text-secondary">Progress</span>
-          <span class="text-tenant-600 dark:text-tenant-300 font-bold font-mono">{{ enrollment()?.progressPercent || 0 }}%</span>
+      @if (!isInstructorPreview()) {
+        <!-- Progress pill -->
+        <div class="w-32 sm:w-44 flex flex-col gap-1">
+          <div class="flex justify-between text-[11px] font-semibold">
+            <span class="text-text-secondary">Progress</span>
+            <span class="text-tenant-600 dark:text-tenant-300 font-bold font-mono">{{ enrollment()?.progressPercent || 0 }}%</span>
+          </div>
+          <div class="w-full bg-base-300 h-2 rounded-full overflow-hidden">
+            <div class="bg-tenant-500 h-full rounded-full transition-all duration-300" [style.width.%]="enrollment()?.progressPercent || 0"></div>
+          </div>
         </div>
-        <div class="w-full bg-base-300 h-2 rounded-full overflow-hidden">
-          <div class="bg-tenant-500 h-full rounded-full transition-all duration-300" [style.width.%]="enrollment()?.progressPercent || 0"></div>
-        </div>
-      </div>
 
-      <!-- Certificate Button -->
-      @if (enrollment()?.progressPercent === 100) {
-        <button 
-          (click)="viewCertificate()"
-          class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm animate-pulse min-h-[40px]">
-          <span class="material-symbols-outlined text-sm">military_tech</span>
-          <span class="hidden sm:inline">Certificate</span>
-        </button>
+        <!-- Certificate Button -->
+        @if (enrollment()?.progressPercent === 100) {
+          <button 
+            (click)="viewCertificate()"
+            class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm animate-pulse min-h-[40px]">
+            <span class="material-symbols-outlined text-sm">military_tech</span>
+            <span class="hidden sm:inline">Certificate</span>
+          </button>
+        }
+      } @else {
+        <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 text-[11px] font-semibold text-text-secondary flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm text-indigo-500">lock</span>
+          Read-Only Preview
+        </span>
       }
 
       <!-- Desktop Sidebar Toggle Button -->
@@ -91,7 +133,7 @@
             <div class="space-y-1.5">
               <div class="font-bold text-xs text-text-primary px-2 py-1 bg-base-200 rounded-lg flex items-center justify-between">
                 <span class="truncate">{{ mod.title }}</span>
-                <span class="text-[10px] text-text-secondary font-mono">{{ mod.durationMinutes }}m</span>
+                <span class="text-[10px] text-text-secondary font-mono">{{ formatDuration(mod.durationMinutes) }}</span>
               </div>
 
               <div class="space-y-1 pl-1">
@@ -115,7 +157,7 @@
                       <span class="truncate leading-tight">{{ les.title }}</span>
                     </div>
 
-                    <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ les.durationMinutes }}m</span>
+                    <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ formatDuration(les.durationMinutes) }}</span>
                   </button>
                 }
               </div>
@@ -144,7 +186,7 @@
                 {{ activeLesson().type }} Lesson
               </span>
               <span>&bull;</span>
-              <span>{{ activeLesson().durationMinutes }} mins</span>
+              <span>{{ formatDuration(activeLesson().durationMinutes) }}</span>
             </div>
             <h2 class="text-base sm:text-xl font-bold text-text-primary tracking-tight">{{ activeLesson().title }}</h2>
           </div>
@@ -338,7 +380,20 @@
             </div>
 
             <!-- Quiz Submit / Score Banner -->
-            @if (quizSubmitted()) {
+            @if (isInstructorPreview()) {
+              <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-text-primary">
+                  <span class="font-bold">Assessment Preview Only:</span>
+                  Trainees submit answers directly in this player. Manual responses are graded via the Assessment Grading Queue.
+                </div>
+                <a
+                  routerLink="/assessments/results"
+                  class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 flex-shrink-0">
+                  <span class="material-symbols-outlined text-sm">rate_review</span>
+                  Open Grading Queue
+                </a>
+              </div>
+            } @else if (quizSubmitted()) {
               <div class="p-4 sm:p-5 rounded-2xl border text-center space-y-2"
                    [class]="quizPassed() ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-800 dark:text-emerald-200' : 'bg-rose-500/10 border-rose-500/40 text-rose-800 dark:text-rose-200'">
                 <span class="material-symbols-outlined text-3xl">
@@ -451,7 +506,7 @@
                   <div class="rounded-2xl bg-base-200/60 border border-base-300 overflow-hidden">
                     <div class="p-3 font-bold text-xs text-text-primary flex items-center justify-between bg-base-200">
                       <span>{{ mod.title }}</span>
-                      <span class="text-[10px] text-text-secondary font-mono">{{ mod.durationMinutes }}m</span>
+                      <span class="text-[10px] text-text-secondary font-mono">{{ formatDuration(mod.durationMinutes) }}</span>
                     </div>
 
                     <div class="p-2 space-y-1">
@@ -475,7 +530,7 @@
                             <span class="truncate leading-tight">{{ les.title }}</span>
                           </div>
 
-                          <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ les.durationMinutes }}m</span>
+                          <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ formatDuration(les.durationMinutes) }}</span>
                         </button>
                       }
                     </div>
@@ -617,12 +672,19 @@
           <span class="hidden sm:inline">Previous Unit</span>
         </button>
 
-        <button 
-          (click)="markLessonComplete()"
-          class="flex-1 max-w-sm py-3 px-4 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md min-h-[44px]">
-          <span class="material-symbols-outlined text-base">check_circle</span>
-          <span>Mark Completed & Next</span>
-        </button>
+        @if (!isInstructorPreview()) {
+          <button 
+            (click)="markLessonComplete()"
+            class="flex-1 max-w-sm py-3 px-4 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md min-h-[44px]">
+            <span class="material-symbols-outlined text-base">check_circle</span>
+            <span>Mark Completed & Next</span>
+          </button>
+        } @else {
+          <div class="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm text-indigo-500">visibility</span>
+            <span>Previewing Unit {{ currentLessonIndex() + 1 }} of {{ allLessons().length }}</span>
+          </div>
+        }
 
         <button 
           (click)="goToNextLesson()" 
@@ -671,7 +733,7 @@
           <div class="rounded-2xl bg-base-200/60 border border-base-300 overflow-hidden">
             <div class="p-3 font-bold text-xs text-text-primary flex items-center justify-between bg-base-200">
               <span class="truncate">{{ mod.title }}</span>
-              <span class="text-[10px] text-text-secondary font-mono">{{ mod.durationMinutes }}m</span>
+              <span class="text-[10px] text-text-secondary font-mono">{{ formatDuration(mod.durationMinutes) }}</span>
             </div>
 
             <div class="p-2 space-y-1">
@@ -695,7 +757,7 @@
                     <span class="truncate leading-tight">{{ les.title }}</span>
                   </div>
 
-                  <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ les.durationMinutes }}m</span>
+                  <span class="text-[10px] text-text-secondary font-mono flex-shrink-0">{{ formatDuration(les.durationMinutes) }}</span>
                 </button>
               }
             </div>

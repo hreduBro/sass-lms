@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { LmsDataService } from '../../services/lms-data.service';
-import { CourseEntity, summarizeCourseMetrics, validateCourseEntity } from '../../models/course.model';
+import { CourseEntity, summarizeCourseMetrics, validateCourseEntity, formatCourseDuration, isCourseScheduled } from '../../models/course.model';
 import { CourseStructureDrawerComponent } from './course-structure-drawer/course-structure-drawer.component';
 import { CourseVersionModalComponent } from './course-version-modal/course-version-modal.component';
 import { CustomSelectComponent, SelectOption } from '../../components/custom-select/custom-select.component';
@@ -37,7 +37,6 @@ export class CoursesComponent {
   selectedLayerCount = signal<string>('All'); // All, 1, 2, 3
   selectedFamily = signal<string>('All'); // All, learning, assessment
   selectedGradingMode = signal<string>('All'); // All, manual, auto
-  selectedOwnerId = signal<string>('All');
 
   // Draft filter state for drawer
   draftStatus = signal<string>('All');
@@ -46,7 +45,6 @@ export class CoursesComponent {
   draftFamily = signal<string>('All');
   draftGradingMode = signal<string>('All');
   draftSortBy = signal<string>('latest');
-  draftOwnerId = signal<string>('All');
 
   // Filter Drawer toggle
   showFilterDrawer = signal<boolean>(false);
@@ -111,9 +109,9 @@ export class CoursesComponent {
   statusOptions: SelectOption[] = [
     { value: 'All', label: 'All Statuses' },
     { value: 'published', label: 'Published (Live)', badge: 'Live', badgeClass: 'bg-emerald-500/10 text-emerald-600' },
-    { value: 'draft', label: 'Drafts (In-Progress)', badge: 'Draft', badgeClass: 'bg-sky-500/10 text-sky-600' },
-    { value: 'inactive', label: 'Inactive' },
-    { value: 'superseded', label: 'Superseded' }
+    { value: 'scheduled', label: 'Scheduled', badge: 'Scheduled', badgeClass: 'bg-indigo-500/10 text-indigo-600' },
+    { value: 'draft', label: 'Incomplete', badge: 'Incomplete', badgeClass: 'bg-sky-500/10 text-sky-600' },
+    { value: 'inactive', label: 'Inactive' }
   ];
 
   categoryOptions: SelectOption[] = this.categories.map(c => ({ value: c, label: c }));
@@ -140,21 +138,8 @@ export class CoursesComponent {
   sortOptions: SelectOption[] = [
     { value: 'latest', label: 'Recently Created' },
     { value: 'title', label: 'Title (A-Z)' },
-    { value: 'code', label: 'Course Code' },
     { value: 'duration', label: 'Duration (High-Low)' }
   ];
-
-  ownerOptions = computed<SelectOption[]>(() => {
-    const list: SelectOption[] = [{ value: 'All', label: 'All Owners' }];
-    for (const u of this.lms.tenantUsers()) {
-      list.push({ value: u.id, label: u.name, sublabel: u.role });
-    }
-    return list;
-  });
-
-  draftCourses = computed<CourseEntity[]>(() => {
-    return this.allCourses().filter(c => c.status === 'draft');
-  });
 
   courseLibraryStats = computed(() => {
     const list = this.allCourses();
@@ -185,21 +170,21 @@ export class CoursesComponent {
     const layers = this.selectedLayerCount();
     const fam = this.selectedFamily();
     const grading = this.selectedGradingMode();
-    const owner = this.selectedOwnerId();
 
     const filtered = list.filter(c => {
-      // Search
+      // Search (title, description, category, tags)
       const matchQuery = !q || (
         c.title.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
         c.description.toLowerCase().includes(q) ||
-        c.ownerName.toLowerCase().includes(q) ||
         c.category.toLowerCase().includes(q) ||
         c.tags.some(t => t.toLowerCase().includes(q))
       );
 
-      // Status
-      const matchStatus = status === 'all' || c.status.toLowerCase() === status;
+      // Status (supports scheduled state when published with future publishFrom)
+      const scheduled = isCourseScheduled(c);
+      const matchStatus =
+        status === 'all' ||
+        (status === 'scheduled' ? scheduled : (status === 'published' ? (c.status === 'published' && !scheduled) : c.status.toLowerCase() === status));
 
       // Category
       const matchCat = cat === 'All' || c.category === cat;
@@ -217,17 +202,13 @@ export class CoursesComponent {
         (grading === 'manual' && metrics.manualGradingCount > 0) || 
         (grading === 'auto' && metrics.manualGradingCount === 0 && metrics.assessmentCount > 0);
 
-      const matchOwner = owner === 'All' || c.ownerId === owner;
-
-      return matchQuery && matchStatus && matchCat && matchLayers && matchFamily && matchGrading && matchOwner;
+      return matchQuery && matchStatus && matchCat && matchLayers && matchFamily && matchGrading;
     });
 
     const sorted = [...filtered];
     const s = this.sortBy();
     if (s === 'title') {
       sorted.sort((a, b) => a.title.localeCompare(b.title));
-    } else if (s === 'code') {
-      sorted.sort((a, b) => a.code.localeCompare(b.code));
     } else if (s === 'duration') {
       sorted.sort((a, b) => b.durationMinutes - a.durationMinutes);
     } else {
@@ -244,7 +225,6 @@ export class CoursesComponent {
     if (this.selectedLayerCount() !== 'All') count++;
     if (this.selectedFamily() !== 'All') count++;
     if (this.selectedGradingMode() !== 'All') count++;
-    if (this.selectedOwnerId() !== 'All') count++;
     return count;
   });
 
@@ -284,7 +264,6 @@ export class CoursesComponent {
       this.draftFamily.set(this.selectedFamily());
       this.draftGradingMode.set(this.selectedGradingMode());
       this.draftSortBy.set(this.sortBy());
-      this.draftOwnerId.set(this.selectedOwnerId());
     }
   }
 
@@ -295,7 +274,6 @@ export class CoursesComponent {
     this.selectedFamily.set(this.draftFamily());
     this.selectedGradingMode.set(this.draftGradingMode());
     this.sortBy.set(this.draftSortBy());
-    this.selectedOwnerId.set(this.draftOwnerId());
     this.currentPage.set(1);
     this.showFilterDrawer.set(false);
   }
@@ -311,7 +289,6 @@ export class CoursesComponent {
     this.draftFamily.set('All');
     this.draftGradingMode.set('All');
     this.draftSortBy.set('latest');
-    this.draftOwnerId.set('All');
     this.resetAllFilters();
     this.showFilterDrawer.set(false);
   }
@@ -323,7 +300,6 @@ export class CoursesComponent {
     this.selectedLayerCount.set('All');
     this.selectedFamily.set('All');
     this.selectedGradingMode.set('All');
-    this.selectedOwnerId.set('All');
     this.sortBy.set('latest');
     this.draftStatus.set('All');
     this.draftCategory.set('All');
@@ -331,7 +307,6 @@ export class CoursesComponent {
     this.draftFamily.set('All');
     this.draftGradingMode.set('All');
     this.draftSortBy.set('latest');
-    this.draftOwnerId.set('All');
     this.currentPage.set(1);
   }
 
@@ -429,18 +404,36 @@ export class CoursesComponent {
     this.targetCourseForTemplate.set(null);
   }
 
-  copyCourseCode(code: string, event: Event) {
-    event.stopPropagation();
-    navigator.clipboard.writeText(code);
-    this.lms.showToast(`Copied code "${code}" to clipboard.`, 'info', 2000, 'Copied');
+  formatDuration(minutes: number): string {
+    return formatCourseDuration(minutes);
+  }
+
+  isScheduled(course: CourseEntity): boolean {
+    return isCourseScheduled(course);
+  }
+
+  getDisplayStatus(course: CourseEntity): string {
+    if (isCourseScheduled(course)) return 'Scheduled';
+    if (course.status === 'draft') return 'Incomplete';
+    if (course.status === 'published') return 'Published';
+    return course.status;
+  }
+
+  getAccessLabel(course: CourseEntity): string {
+    if (course.userTagging?.accessType === 'closed_batch') return 'Closed Batch';
+    if (course.userTagging?.accessType === 'open_to_all') return 'Open to All';
+    return 'Open to All';
   }
 
   getMetrics(course: CourseEntity) {
     return summarizeCourseMetrics(course);
   }
 
-  getStatusBadgeClass(status: string): string {
-    switch (status.toLowerCase()) {
+  getStatusBadgeClass(course: CourseEntity): string {
+    if (isCourseScheduled(course)) {
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800';
+    }
+    switch (course.status.toLowerCase()) {
       case 'published':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
       case 'draft':
