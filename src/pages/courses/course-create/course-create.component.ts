@@ -10,6 +10,9 @@ import {
   CourseStructureNode,
   CourseContentItem,
   CourseReviewsConfig,
+  CourseUploadContentType,
+  COURSE_UPLOAD_TYPE_CONFIG,
+  formatFileSizeLabel,
   InstructorRef,
   AuthorKind,
   LayerCount,
@@ -694,8 +697,7 @@ export class CourseCreateComponent implements OnInit {
       list.push({
         value: c.id,
         label: c.name,
-        sublabel: `${c.type} Credential • ${c.paperSize} (${c.orientation}) • ${c.sharing?.level || 'Organization'}`,
-        badge: c.type,
+        sublabel: `${c.paperSize} (${c.orientation}) • ${c.status}`,
         icon: 'workspace_premium'
       });
     });
@@ -778,7 +780,7 @@ export class CourseCreateComponent implements OnInit {
       const courseCode = this.detailsForm.get('code')?.value?.trim() || 'CRS-2026-01';
       const dateStr = '07/09/2026';
 
-      if (token === '{{course_name}}' || token === '{{course_title}}' || token === '{{phase_name}}' || token === '{{module_name}}') return courseTitle;
+      if (token === '{{curriculum_name}}' || token === '{{course_name}}' || token === '{{course_title}}' || token === '{{phase_name}}' || token === '{{module_name}}') return courseTitle;
       if (token === '{{course_code}}') return courseCode;
       if (token === '{{trainee_name}}') return 'Ayesha Rahman';
       if (token === '{{completion_date}}' || token === '{{date}}' || token === '{{issue_date}}') return dateStr;
@@ -1998,18 +2000,330 @@ export class CourseCreateComponent implements OnInit {
     });
   });
 
+  // C-18: Direct Learning Content Upload Modal State (Upload New vs Select from Repository)
+  contentModalRoute = signal<'upload' | 'repository'>('upload');
+  uploadContentTitle = signal<string>('');
+  uploadContentType = signal<CourseUploadContentType>('pdf');
+  uploadDescription = signal<string>('');
+  uploadDownloadable = signal<boolean>(true);
+  uploadFileName = signal<string>('');
+  uploadFileSizeBytes = signal<number>(0);
+  uploadFileSizeLabel = signal<string>('');
+  uploadFileDataUrl = signal<string>('');
+  uploadStatus = signal<'idle' | 'uploading' | 'ready' | 'failed'>('idle');
+  uploadProgress = signal<number>(0);
+  uploadError = signal<string | null>(null);
+  isReplacingUploadedFile = signal<boolean>(false);
+
+  readonly uploadContentTypeOptions: SelectOption[] = [
+    { value: 'audio', label: 'Audio', sublabel: 'MP3, WAV, M4A, OGG (Max 30 MB)', icon: 'headphones' },
+    { value: 'video', label: 'Video', sublabel: 'MP4, WebM, MOV (Max 100 MB)', icon: 'smart_display' },
+    { value: 'pdf', label: 'PDF', sublabel: 'PDF Document (Max 25 MB)', icon: 'picture_as_pdf' },
+    { value: 'document', label: 'Document', sublabel: 'DOC, DOCX, PPTX, XLSX, TXT (Max 25 MB)', icon: 'description' },
+    { value: 'other', label: 'Other file', sublabel: 'ZIP, CSV, EPUB, Images (Max 25 MB)', icon: 'attach_file' }
+  ];
+
+  activeUploadTypeRule = computed(() => COURSE_UPLOAD_TYPE_CONFIG[this.uploadContentType()]);
+
+  isUploadedFileLargeWarning = computed<boolean>(() => {
+    const rule = this.activeUploadTypeRule();
+    return this.uploadFileSizeBytes() > rule.mobileWarnMB * 1024 * 1024;
+  });
+
+  canSaveUploadedContent = computed<boolean>(() => {
+    return (
+      this.uploadContentTitle().trim().length > 0 &&
+      this.uploadStatus() === 'ready' &&
+      this.uploadFileName().trim().length > 0
+    );
+  });
+
   getItemGradingLabel(item: RepositoryItem): string {
     return this.lmsService.getRepositoryItemGradingLabel(item);
   }
 
-  // Content Modal Operations: Opens Repository Attachment Selector
-  openAddContentModal(nodeId: string) {
+  getCourseGradingModeDisplay(item: CourseContentItem): string {
+    return item.assessment?.gradingMode === 'manual' ? 'Manual grading' : 'System-based marking';
+  }
+
+  getContentSourceType(item: CourseContentItem): 'uploaded' | 'repository' {
+    if (item.contentSource) return item.contentSource;
+    return item.repositoryItemId ? 'repository' : 'repository';
+  }
+
+  getContentItemIcon(item: CourseContentItem): string {
+    if (item.family === 'assessment') return 'quiz';
+    const uType = item.learning?.uploadContentType;
+    if (uType && COURSE_UPLOAD_TYPE_CONFIG[uType]) {
+      return COURSE_UPLOAD_TYPE_CONFIG[uType].icon;
+    }
+    switch (item.learning?.subtype) {
+      case 'video': return 'smart_display';
+      case 'audio': return 'headphones';
+      case 'pdf': return 'picture_as_pdf';
+      case 'document':
+      case 'slides':
+      case 'reading': return 'description';
+      default: return 'play_lesson';
+    }
+  }
+
+  private resetUploadDraft() {
+    this.uploadContentTitle.set('');
+    this.uploadContentType.set('pdf');
+    this.uploadDescription.set('');
+    this.uploadDownloadable.set(true);
+    this.uploadFileName.set('');
+    this.uploadFileSizeBytes.set(0);
+    this.uploadFileSizeLabel.set('');
+    this.uploadFileDataUrl.set('');
+    this.uploadStatus.set('idle');
+    this.uploadProgress.set(0);
+    this.uploadError.set(null);
+    this.isReplacingUploadedFile.set(false);
+  }
+
+  // Content Modal Operations: Opens Dual-Route Modal (Upload New OR Select from Repository)
+  openAddContentModal(nodeId: string, defaultRoute: 'upload' | 'repository' = 'upload') {
     this.activeTargetNodeId.set(nodeId);
     this.activeEditContentId.set(null);
+    this.contentModalRoute.set(defaultRoute);
+    this.resetUploadDraft();
     this.repoSearchQuery.set('');
     this.repoFamilyFilter.set('all');
     this.repoTypeFilter.set('all');
     this.showContentModal.set(true);
+  }
+
+  onUploadContentTypeChange(val: string | string[]) {
+    const next = (Array.isArray(val) ? val[0] : val) as CourseUploadContentType;
+    if (!next || !COURSE_UPLOAD_TYPE_CONFIG[next]) return;
+    this.uploadContentType.set(next);
+    this.uploadError.set(null);
+  }
+
+  onLearningFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.processCourseLearningFile(file);
+    input.value = '';
+  }
+
+  private processCourseLearningFile(file: File) {
+    this.uploadError.set(null);
+    const rule = this.activeUploadTypeRule();
+    const maxBytes = rule.maxSizeMB * 1024 * 1024;
+    const ext = '.' + (file.name.split('.').pop() || '').toLowerCase();
+    const acceptedList = rule.accept.split(',').map(s => s.trim().toLowerCase());
+    const mimeOk = acceptedList.some(a =>
+      a.endsWith('/*') ? file.type.toLowerCase().startsWith(a.replace('/*', '/')) : a === file.type.toLowerCase()
+    );
+    const extOk = acceptedList.includes(ext);
+
+    if (!mimeOk && !extOk) {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      const msg = `Unsupported file format "${ext}" for ${rule.label}. Allowed formats: ${rule.extensionsLabel}.`;
+      this.uploadError.set(msg);
+      this.lmsService.showToast(msg, 'error', 4000, 'Upload Rejected');
+      return;
+    }
+
+    if (file.size > maxBytes) {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      const msg = `File "${file.name}" (${formatFileSizeLabel(file.size)}) exceeds the ${rule.maxSizeMB} MB cap for ${rule.label}.`;
+      this.uploadError.set(msg);
+      this.lmsService.showToast(msg, 'error', 4000, 'File Too Large');
+      return;
+    }
+
+    // Simulate tracked upload progress; failed upload leaves item uncreated
+    this.uploadStatus.set('uploading');
+    this.uploadProgress.set(20);
+
+    const finalizeReady = (dataUrl: string) => {
+      this.uploadProgress.set(70);
+      setTimeout(() => {
+        this.uploadFileName.set(file.name);
+        this.uploadFileSizeBytes.set(file.size);
+        this.uploadFileSizeLabel.set(formatFileSizeLabel(file.size));
+        this.uploadFileDataUrl.set(dataUrl);
+        this.uploadProgress.set(100);
+        this.uploadStatus.set('ready');
+        this.uploadError.set(null);
+        if (!this.uploadContentTitle().trim()) {
+          this.uploadContentTitle.set(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '));
+        }
+      }, 220);
+    };
+
+    // Avoid encoding huge multi-MB binaries into base64 strings in browser memory; use lightweight object URL if > 4 MB
+    if (file.size <= 4 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.min(85, Math.max(25, Math.round((ev.loaded / ev.total) * 80)));
+          this.uploadProgress.set(pct);
+        }
+      };
+      reader.onerror = () => {
+        this.uploadStatus.set('failed');
+        this.uploadProgress.set(0);
+        this.uploadError.set('Upload failed while reading the file. No content item was created — please try again.');
+      };
+      reader.onload = () => {
+        finalizeReady(typeof reader.result === 'string' ? reader.result : '');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      try {
+        const objUrl = URL.createObjectURL(file);
+        finalizeReady(objUrl);
+      } catch {
+        this.uploadStatus.set('failed');
+        this.uploadProgress.set(0);
+        this.uploadError.set('Upload failed while preparing the file. No content item was created — please retry.');
+      }
+    }
+  }
+
+  saveUploadedContentItem() {
+    if (!this.canSaveUploadedContent()) {
+      this.uploadError.set('Enter a content title and complete a valid file upload before saving.');
+      return;
+    }
+    const targetNodeId = this.activeTargetNodeId();
+    if (!targetNodeId) return;
+
+    const user = this.lmsService.activeUser();
+    const targetNode = this.findNodeById(this.structureNodes(), targetNodeId);
+    const topicInst = targetNode ? this.getNodeInstructor(targetNode) : null;
+    const itemInstructors: InstructorRef[] = topicInst ? [topicInst] : [];
+    const uType = this.uploadContentType();
+    const editId = this.activeEditContentId();
+
+    const subtypeMap: Record<CourseUploadContentType, any> = {
+      audio: 'audio',
+      video: 'video',
+      pdf: 'pdf',
+      document: 'document',
+      other: 'other'
+    };
+
+    const existingItem = editId && targetNode?.content
+      ? targetNode.content.find(c => c.contentId === editId)
+      : undefined;
+
+    const contentItem: CourseContentItem = {
+      contentId: editId || `cnt-upl-${Date.now()}`,
+      title: this.uploadContentTitle().trim(),
+      family: 'learning',
+      contentSource: 'uploaded',
+      savedToRepository: existingItem?.savedToRepository ?? false,
+      savedRepositoryItemId: existingItem?.savedRepositoryItemId,
+      versionLocked: true,
+      order: existingItem?.order || 1,
+      instructorTags: existingItem?.instructorTags || itemInstructors,
+      learning: {
+        subtype: subtypeMap[uType],
+        uploadContentType: uType,
+        durationMinutes: existingItem?.learning?.durationMinutes || (uType === 'video' ? 12 : uType === 'audio' ? 10 : 5),
+        description: this.uploadDescription().trim() || undefined,
+        summary: this.uploadDescription().trim() || undefined,
+        fileName: this.uploadFileName(),
+        fileSizeBytes: this.uploadFileSizeBytes(),
+        fileSizeLabel: this.uploadFileSizeLabel(),
+        fileDataUrl: this.uploadFileDataUrl(),
+        mediaUrl: this.uploadFileDataUrl(),
+        attachmentName: this.uploadFileName(),
+        attachmentSize: this.uploadFileSizeLabel(),
+        downloadable: this.uploadDownloadable(),
+        uploadStatus: 'ready',
+        uploadProgress: 100
+      },
+      authors: existingItem?.authors || [
+        {
+          personId: user.id,
+          name: user.name,
+          email: user.email,
+          avatar: user.avatar,
+          kind: 'both',
+          source: 'instructor_mgmt'
+        }
+      ]
+    };
+
+    const upsert = (nodes: CourseStructureNode[]) => {
+      for (const n of nodes) {
+        if (n.nodeId === targetNodeId) {
+          if (!n.content) n.content = [];
+          const idx = n.content.findIndex(c => c.contentId === contentItem.contentId);
+          if (idx >= 0) {
+            // Keep existing order/position in the tree (C-18 Replace File rule)
+            contentItem.order = n.content[idx].order || idx + 1;
+            n.content[idx] = contentItem;
+          } else {
+            contentItem.order = n.content.length + 1;
+            n.content.push(contentItem);
+          }
+          return;
+        }
+        if (n.children) upsert(n.children);
+      }
+    };
+
+    upsert(this.structureNodes());
+    this.structureNodes.set([...this.structureNodes()]);
+    this.showContentModal.set(false);
+    this.activeEditContentId.set(null);
+
+    this.lmsService.showToast(
+      editId
+        ? `Updated uploaded learning content "${contentItem.title}" (tree position preserved).`
+        : `Uploaded "${contentItem.title}" (${COURSE_UPLOAD_TYPE_CONFIG[uType].label}) directly into this course.`,
+      'success',
+      3500,
+      editId ? 'Content Updated' : 'Learning Content Uploaded'
+    );
+  }
+
+  saveUploadedItemToRepository(item: CourseContentItem) {
+    if (item.contentSource !== 'uploaded' || item.family !== 'learning' || item.savedToRepository) return;
+
+    const uType = item.learning?.uploadContentType || 'document';
+    const repoTypeMap: Record<CourseUploadContentType, ContentType> = {
+      audio: 'Audio',
+      video: 'Video',
+      pdf: 'PDF / Document',
+      document: 'PDF / Document',
+      other: 'PDF / Document'
+    };
+
+    const created = this.lmsService.createRepositoryItem(
+      {
+        title: item.title,
+        family: 'Learning',
+        type: repoTypeMap[uType],
+        description: item.learning?.description || `Saved from course "${this.detailsForm.get('title')?.value || 'Draft Course'}".`,
+        authorNames: [this.lmsService.activeUser().name || 'Course Author'],
+        hasNoExpiry: true,
+        sharingMode: 'Private',
+        contentConfig: {
+          fileCategory: uType === 'pdf' ? 'PDF' : 'DOCX',
+          fileName: item.learning?.fileName || `${item.title}.pdf`,
+          fileSize: item.learning?.fileSizeLabel || '1.0 MB',
+          fileUrl: item.learning?.fileDataUrl || item.learning?.mediaUrl || '',
+          durationMinutes: item.learning?.durationMinutes || 10
+        } as any
+      },
+      false
+    );
+
+    item.savedToRepository = true;
+    item.savedRepositoryItemId = created.id;
+    this.structureNodes.set([...this.structureNodes()]);
   }
 
   attachRepositoryItem(repoItem: RepositoryItem) {
@@ -2029,6 +2343,7 @@ export class CourseCreateComponent implements OnInit {
       contentId: `cnt-${repoItem.id}-${Date.now()}`,
       title: repoItem.title,
       family: isLearning ? 'learning' : 'assessment',
+      contentSource: 'repository',
       repositoryItemId: repoItem.id,
       order: 1,
       instructorTags: itemInstructors,
@@ -2097,6 +2412,26 @@ export class CourseCreateComponent implements OnInit {
   openEditContentModal(nodeId: string, item: CourseContentItem) {
     this.activeTargetNodeId.set(nodeId);
     this.activeEditContentId.set(item.contentId);
+
+    // If it is a C-18 directly uploaded learning item, open the Upload / Replace File editor
+    if (item.family === 'learning' && item.contentSource === 'uploaded') {
+      this.contentModalRoute.set('upload');
+      this.isReplacingUploadedFile.set(true);
+      this.uploadContentTitle.set(item.title || '');
+      this.uploadContentType.set(item.learning?.uploadContentType || 'pdf');
+      this.uploadDescription.set(item.learning?.description || item.learning?.summary || '');
+      this.uploadDownloadable.set(item.learning?.downloadable ?? true);
+      this.uploadFileName.set(item.learning?.fileName || item.learning?.attachmentName || '');
+      this.uploadFileSizeBytes.set(item.learning?.fileSizeBytes || 0);
+      this.uploadFileSizeLabel.set(item.learning?.fileSizeLabel || item.learning?.attachmentSize || '');
+      this.uploadFileDataUrl.set(item.learning?.fileDataUrl || item.learning?.mediaUrl || '');
+      this.uploadStatus.set(item.learning?.fileName || item.learning?.mediaUrl ? 'ready' : 'idle');
+      this.uploadProgress.set(item.learning?.fileName || item.learning?.mediaUrl ? 100 : 0);
+      this.uploadError.set(null);
+      this.showContentModal.set(true);
+      return;
+    }
+
     const parentNode = this.findNodeById(this.structureNodes(), nodeId);
     const instId = item.instructorTags && item.instructorTags.length > 0
       ? item.instructorTags[0].id
@@ -2114,6 +2449,9 @@ export class CourseCreateComponent implements OnInit {
       mediaUrl: item.learning?.mediaUrl || '',
       instructorId: instId
     });
+    // For repository-linked items, let the user browse/swap from repository
+    this.contentModalRoute.set('repository');
+    this.showContentModal.set(true);
   }
 
   saveContentItem() {

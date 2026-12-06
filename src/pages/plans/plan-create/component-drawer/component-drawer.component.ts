@@ -1021,7 +1021,7 @@ export class ComponentDrawerComponent {
     ...this.certificateTemplates().map(c => ({
       value: c.id,
       label: c.name,
-      sublabel: `Template: ${c.type || 'Standard'}`
+      sublabel: `${c.paperSize} • ${c.orientation}`
     }))
   ]);
 

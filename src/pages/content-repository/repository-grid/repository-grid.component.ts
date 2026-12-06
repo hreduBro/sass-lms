@@ -9,7 +9,11 @@ import { KpiCardComponent } from '../../../components/kpi-card/kpi-card.componen
 import {
   RepositoryItem,
   ContentFamily,
+  ContentKind,
   ContentType,
+  CONTENT_KIND_DEFINITIONS,
+  QuestionBankConfig,
+  QuestionSetConfig,
   SharingMode,
   ContentStatus,
   formatDateToDDMMYYYY,
@@ -19,6 +23,7 @@ import {
 import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
 import { DatePickerComponent } from '../../../components/date-picker/date-picker.component';
 import { FilterSectionComponent } from '../../../components/data-grid/filter-section.component';
+import { AssessmentPrintModalComponent, PrintableQuestion } from '../../../components/assessment-print-modal/assessment-print-modal.component';
 
 @Component({
   selector: 'app-repository-grid',
@@ -28,10 +33,14 @@ import { FilterSectionComponent } from '../../../components/data-grid/filter-sec
     FormsModule,
     ReactiveFormsModule,
     DatePickerComponent,
-    FilterSectionComponent
+    FilterSectionComponent,
+    AssessmentPrintModalComponent
   ],
   templateUrl: './repository-grid.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:click)': 'closeCreateDropdown()'
+  }
 })
 export class RepositoryGridComponent implements OnInit {
   lmsData = inject(LmsDataService);
@@ -39,6 +48,75 @@ export class RepositoryGridComponent implements OnInit {
   router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
+
+  // CR-01: Create Content dropdown state
+  readonly createContentKinds = CONTENT_KIND_DEFINITIONS;
+  isCreateDropdownOpen = signal<boolean>(false);
+
+  // CR-06: Printable paper modal state
+  itemToPrint = signal<RepositoryItem | null>(null);
+
+  toggleCreateDropdown(event: Event) {
+    event.stopPropagation();
+    this.isCreateDropdownOpen.update(v => !v);
+  }
+
+  closeCreateDropdown() {
+    if (this.isCreateDropdownOpen()) {
+      this.isCreateDropdownOpen.set(false);
+    }
+  }
+
+  navigateToCreate(kind: ContentKind) {
+    this.isCreateDropdownOpen.set(false);
+    this.router.navigate(['/content-repository/create'], { queryParams: { kind } });
+  }
+
+  isOutsideSystemPaper(item: RepositoryItem): boolean {
+    if (item.family !== 'Assessment') return false;
+    const cfg = item.contentConfig as QuestionSetConfig;
+    return cfg?.markingMethod === 'manual' && cfg?.manualLocation === 'outside_system';
+  }
+
+  isQuestionBankItem(item: RepositoryItem): boolean {
+    return item.contentKind === 'question_bank' || item.type === 'Question Bank / Question Set';
+  }
+
+  getQuestionBankQuestions(item: RepositoryItem) {
+    const cfg = item.contentConfig as QuestionBankConfig;
+    return Array.isArray(cfg?.questions) ? cfg.questions : [];
+  }
+
+  openPrintModal(item: RepositoryItem) {
+    this.itemToPrint.set(item);
+  }
+
+  closePrintModal() {
+    this.itemToPrint.set(null);
+  }
+
+  getPrintableQuestions(item: RepositoryItem): PrintableQuestion[] {
+    const cfg = item.contentConfig as QuestionSetConfig;
+    if (cfg?.questionsSnapshot && cfg.questionsSnapshot.length > 0) {
+      return cfg.questionsSnapshot;
+    }
+    if (cfg?.assessmentId) {
+      const linked = this.lmsData.assessments().find(a => a.assessmentId === cfg.assessmentId);
+      const currentVer = linked?.versions?.find(v => v.versionId === linked.currentVersionId) || linked?.versions?.[0];
+      if (currentVer?.questions) {
+        return currentVer.questions.map(q => ({
+          questionId: q.questionId,
+          text: q.text,
+          type: q.type,
+          points: q.points,
+          difficulty: q.difficulty,
+          options: q.options,
+          acceptedBlankAnswers: q.acceptedBlankAnswers
+        }));
+      }
+    }
+    return [];
+  }
 
   // View mode: 'table' | 'grid'
   viewMode = signal<'table' | 'grid'>('table');

@@ -102,6 +102,92 @@ export interface OfflineBatch {
   members: OfflineBatchMember[];
 }
 
+export type OfflineUploadContentType = 'audio' | 'video' | 'pdf' | 'document' | 'other';
+
+export interface OfflineUploadTypeRule {
+  value: OfflineUploadContentType;
+  label: string;
+  accept: string;
+  extensionsLabel: string;
+  maxSizeMB: number;
+  fieldWarnMB: number;
+  icon: string;
+}
+
+export const OFFLINE_UPLOAD_TYPE_CONFIG: Record<OfflineUploadContentType, OfflineUploadTypeRule> = {
+  audio: {
+    value: 'audio',
+    label: 'Audio',
+    accept: '.mp3,.wav,.m4a,.ogg,.aac,audio/*',
+    extensionsLabel: 'MP3, WAV, M4A, OGG, AAC',
+    maxSizeMB: 30,
+    fieldWarnMB: 10,
+    icon: 'headphones'
+  },
+  video: {
+    value: 'video',
+    label: 'Video',
+    accept: '.mp4,.webm,.mov,.m4v,video/*',
+    extensionsLabel: 'MP4, WebM, MOV',
+    maxSizeMB: 100,
+    fieldWarnMB: 25,
+    icon: 'smart_display'
+  },
+  pdf: {
+    value: 'pdf',
+    label: 'PDF',
+    accept: '.pdf,application/pdf',
+    extensionsLabel: 'PDF',
+    maxSizeMB: 25,
+    fieldWarnMB: 10,
+    icon: 'picture_as_pdf'
+  },
+  document: {
+    value: 'document',
+    label: 'Document',
+    accept: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.rtf,.odt',
+    extensionsLabel: 'DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT',
+    maxSizeMB: 25,
+    fieldWarnMB: 10,
+    icon: 'description'
+  },
+  other: {
+    value: 'other',
+    label: 'Other file',
+    accept: '.zip,.csv,.json,.epub,.png,.jpg,.jpeg,.webp,.svg',
+    extensionsLabel: 'ZIP, CSV, EPUB, PNG, JPG, SVG',
+    maxSizeMB: 25,
+    fieldWarnMB: 10,
+    icon: 'attach_file'
+  }
+};
+
+export interface OfflineTrainingContentEntry {
+  id: string;
+  kind: 'learning' | 'assessment';
+  source: 'uploaded' | 'repository' | 'assessment_module';
+  title: string;
+  // Learning content fields (OT-15)
+  contentType?: OfflineUploadContentType;
+  fileName?: string;
+  fileSizeBytes?: number;
+  fileSizeLabel?: string;
+  fileDataUrl?: string;
+  mediaUrl?: string;
+  description?: string;
+  downloadable?: boolean;
+  uploadStatus?: 'ready' | 'uploading' | 'failed';
+  repositoryItemId?: string;
+  savedToRepository?: boolean;
+  savedRepositoryItemId?: string;
+  // Assessment content fields (OT-15 — selected, never authored here)
+  assessmentId?: string;
+  assessmentType?: string;
+  gradingMode?: 'auto' | 'manual';
+  gradingLabel?: string; // 'System-based marking' | 'Manual grading'
+  questionCount?: number;
+}
+
 export interface OfflineVenueRow {
   id: string;
   venueId: string;
@@ -118,6 +204,7 @@ export interface OfflineVenueRow {
   batchIds: string[];
   contentOverride: boolean;
   contentItemIds: string[];
+  contentEntries?: OfflineTrainingContentEntry[];
 }
 
 export interface OfflineDaySchedule {
@@ -378,6 +465,7 @@ export interface OfflineTraining {
   sessionDates?: string[]; // DD/MM/YYYY sorted
   batches?: OfflineBatch[];
   sharedContentIds?: string[];
+  sharedContentEntries?: OfflineTrainingContentEntry[];
   daySchedules?: OfflineDaySchedule[];
   passingRule?: OfflinePassingRule;
   publishing?: OfflinePublishingConfig;
@@ -574,6 +662,47 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
       }
     ],
     sharedContentIds: ['repo-item-01', 'repo-item-06'],
+    sharedContentEntries: [
+      {
+        id: 'otc-001-1',
+        kind: 'learning',
+        source: 'repository',
+        title: 'BRAC Microfinance Operations & Village Banking Field Handbook',
+        contentType: 'pdf',
+        fileName: 'BRAC_Field_Handbook.pdf',
+        fileSizeBytes: 5033164,
+        fileSizeLabel: '4.80 MB',
+        mediaUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+        downloadable: true,
+        uploadStatus: 'ready',
+        repositoryItemId: 'repo-item-01'
+      },
+      {
+        id: 'otc-001-2',
+        kind: 'learning',
+        source: 'uploaded',
+        title: 'Field Triage Quick Reference Pocket Card',
+        contentType: 'pdf',
+        fileName: 'BHP_Field_Triage_Pocket_Card.pdf',
+        fileSizeBytes: 1887436,
+        fileSizeLabel: '1.80 MB',
+        description: 'Laminated printable triage decision chart for field supervisors.',
+        downloadable: true,
+        uploadStatus: 'ready',
+        savedToRepository: false
+      },
+      {
+        id: 'otc-001-3',
+        kind: 'assessment',
+        source: 'assessment_module',
+        title: 'Smart Campaign Client Protection Core Ethics & Standards Exam',
+        assessmentId: 'repo-item-03',
+        assessmentType: 'Exam',
+        gradingMode: 'manual',
+        gradingLabel: 'Manual grading',
+        questionCount: 15
+      }
+    ],
     daySchedules: [
       {
         dayNumber: 1,
@@ -594,7 +723,8 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
             instructorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
             batchIds: ['batch-1'],
             contentOverride: false,
-            contentItemIds: []
+            contentItemIds: [],
+            contentEntries: []
           },
           {
             id: 'vrow-d1-2',
@@ -611,7 +741,36 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
             instructorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
             batchIds: ['batch-2'],
             contentOverride: true,
-            contentItemIds: ['repo-item-06', 'repo-item-02']
+            contentItemIds: ['repo-item-06', 'repo-item-02'],
+            contentEntries: [
+              {
+                id: 'otc-001-ctg-1',
+                kind: 'learning',
+                source: 'uploaded',
+                title: 'Chattogram Coastal Emergency Evacuation Brief',
+                contentType: 'pdf',
+                fileName: 'Chattogram_Coastal_Brief.pdf',
+                fileSizeBytes: 2411724,
+                fileSizeLabel: '2.30 MB',
+                description: 'Coastal flood & cyclone triage adjustments for Chattogram batch.',
+                downloadable: true,
+                uploadStatus: 'ready',
+                savedToRepository: false
+              },
+              {
+                id: 'otc-001-ctg-2',
+                kind: 'learning',
+                source: 'repository',
+                title: 'Coastal Cyclone Evacuation Protocol & Early Warning Reading Manual',
+                contentType: 'pdf',
+                fileName: 'cyclone-evacuation.pdf',
+                fileSizeBytes: 3355443,
+                fileSizeLabel: '3.20 MB',
+                downloadable: true,
+                uploadStatus: 'ready',
+                repositoryItemId: 'repo-item-06'
+              }
+            ]
           }
         ]
       },
@@ -781,6 +940,32 @@ export const INITIAL_OFFLINE_TRAININGS: OfflineTraining[] = [
       }
     ],
     sharedContentIds: ['repo-item-02', 'repo-item-05'],
+    sharedContentEntries: [
+      {
+        id: 'otc-002-1',
+        kind: 'learning',
+        source: 'repository',
+        title: 'Biometric Tablet POS KYC Troubleshooting Video Guide',
+        contentType: 'video',
+        fileName: 'Tablet_POS_KYC_Guide.mp4',
+        fileSizeBytes: 14680064,
+        fileSizeLabel: '14.00 MB',
+        downloadable: true,
+        uploadStatus: 'ready',
+        repositoryItemId: 'repo-item-02'
+      },
+      {
+        id: 'otc-002-2',
+        kind: 'assessment',
+        source: 'assessment_module',
+        title: 'Field Operations & Tablet POS Mastery Diagnostic Quiz',
+        assessmentId: 'repo-item-13',
+        assessmentType: 'Quiz',
+        gradingMode: 'auto',
+        gradingLabel: 'System-based marking',
+        questionCount: 12
+      }
+    ],
     daySchedules: [
       {
         dayNumber: 1,

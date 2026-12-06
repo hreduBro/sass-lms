@@ -256,28 +256,56 @@ import { UserRole } from '../../models/lms.model';
               <div class="grid grid-cols-2 gap-2.5">
                 @for (child of group.children; track (child.route + '-' + child.label)) {
                   @if (!child.roles || isAllowed(child.roles, child.label)) {
-                    <a 
-                      [routerLink]="child.route" 
-                      (click)="showMoreDrawer.set(false)"
-                      class="p-3 rounded-2xl transition-all flex items-center gap-2.5 cursor-pointer focus:outline-none focus:ring-0 outline-none border"
-                      [class]="isChildActive(child) 
-                        ? 'bg-tenant-500 border-transparent text-white font-semibold shadow-xs' 
-                        : 'bg-base-200/70 hover:bg-base-300/70 border-transparent text-slate-700 dark:text-slate-300'">
-                      
-                      <span class="material-symbols-outlined text-xl flex-shrink-0"
-                            [class]="isChildActive(child) ? 'text-white' : 'text-tenant-500'">{{ child.icon }}</span>
-                      <div class="text-left min-w-0 flex-1">
-                        <div class="flex items-center gap-1">
-                          <span class="font-bold text-xs truncate block" [class.text-white]="isChildActive(child)">{{ child.label }}</span>
+                    @if (child.children && child.children.length > 0) {
+                      <div class="col-span-2 pt-1 space-y-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                          <span class="material-symbols-outlined text-xs">{{ child.icon }}</span>
+                          {{ child.label }}
+                        </span>
+                        <div class="grid grid-cols-2 gap-2">
+                          @for (sub of child.children; track (sub.route + '-' + sub.label)) {
+                            @if (!sub.roles || isAllowed(sub.roles, sub.label)) {
+                              <a
+                                [routerLink]="sub.route"
+                                [queryParams]="sub.queryParams || null"
+                                (click)="showMoreDrawer.set(false)"
+                                class="p-2.5 rounded-2xl transition-all flex items-center gap-2 cursor-pointer focus:outline-none focus:ring-0 outline-none border"
+                                [class]="isChildActive(sub)
+                                  ? 'bg-tenant-500 border-transparent text-white font-semibold shadow-xs'
+                                  : 'bg-base-200/70 hover:bg-base-300/70 border-transparent text-slate-700 dark:text-slate-300'">
+                                <span class="material-symbols-outlined text-lg flex-shrink-0"
+                                      [class]="isChildActive(sub) ? 'text-white' : 'text-tenant-500'">{{ sub.icon }}</span>
+                                <span class="font-bold text-xs truncate block" [class.text-white]="isChildActive(sub)">{{ sub.label }}</span>
+                              </a>
+                            }
+                          }
                         </div>
-                        @if (child.description) {
-                          <span class="text-[10px] block truncate" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">{{ child.description }}</span>
-                        }
                       </div>
-                      @if (isChildActive(child)) {
-                        <span class="material-symbols-outlined text-xs text-white flex-shrink-0 font-bold">check</span>
-                      }
-                    </a>
+                    } @else {
+                      <a 
+                        [routerLink]="child.route"
+                        [queryParams]="child.queryParams || null"
+                        (click)="showMoreDrawer.set(false)"
+                        class="p-3 rounded-2xl transition-all flex items-center gap-2.5 cursor-pointer focus:outline-none focus:ring-0 outline-none border"
+                        [class]="isChildActive(child) 
+                          ? 'bg-tenant-500 border-transparent text-white font-semibold shadow-xs' 
+                          : 'bg-base-200/70 hover:bg-base-300/70 border-transparent text-slate-700 dark:text-slate-300'">
+                        
+                        <span class="material-symbols-outlined text-xl flex-shrink-0"
+                              [class]="isChildActive(child) ? 'text-white' : 'text-tenant-500'">{{ child.icon }}</span>
+                        <div class="text-left min-w-0 flex-1">
+                          <div class="flex items-center gap-1">
+                            <span class="font-bold text-xs truncate block" [class.text-white]="isChildActive(child)">{{ child.label }}</span>
+                          </div>
+                          @if (child.description) {
+                            <span class="text-[10px] block truncate" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">{{ child.description }}</span>
+                          }
+                        </div>
+                        @if (isChildActive(child)) {
+                          <span class="material-symbols-outlined text-xs text-white flex-shrink-0 font-bold">check</span>
+                        }
+                      </a>
+                    }
                   }
                 }
               </div>

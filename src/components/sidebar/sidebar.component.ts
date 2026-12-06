@@ -25,6 +25,7 @@ export class SidebarComponent {
 
   // Expanded menus state map
   expandedMenus = signal<Record<string, boolean>>({});
+  expandedSubMenus = signal<Record<string, boolean>>({});
 
   navItems: NavItem[] = APP_NAV_ITEMS;
 
@@ -45,8 +46,15 @@ export class SidebarComponent {
     const activeParent = this.navItems.find(item => item.children && item.children.length > 0 && isNavigationItemActive(currentUrl, item));
     if (activeParent) {
       this.expandedMenus.set({ [activeParent.label]: true });
+      const activeSub = activeParent.children?.find(
+        c => c.children && c.children.length > 0 && isNavChildActive(currentUrl, c)
+      );
+      if (activeSub) {
+        this.expandedSubMenus.set({ [activeSub.label]: true });
+      }
     } else {
       this.expandedMenus.set({});
+      this.expandedSubMenus.set({});
     }
   }
 
@@ -64,6 +72,21 @@ export class SidebarComponent {
 
   isMenuExpanded(menuLabel: string): boolean {
     return !!this.expandedMenus()[menuLabel];
+  }
+
+  toggleSubMenu(subMenuLabel: string, event?: Event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    this.expandedSubMenus.update(current => ({
+      ...current,
+      [subMenuLabel]: !current[subMenuLabel]
+    }));
+  }
+
+  isSubMenuExpanded(subMenuLabel: string): boolean {
+    return !!this.expandedSubMenus()[subMenuLabel];
   }
 
   isRouteActive(item: NavItem): boolean {

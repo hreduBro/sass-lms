@@ -1,8 +1,6 @@
 <div class="space-y-6">
-  
-  <!-- ========================================================================= -->
-  <!-- 1. HEADER SECTION & PRIMARY ACTIONS                                       -->
-  <!-- ========================================================================= -->
+
+  <!-- 1. HEADER SECTION & PRIMARY ACTIONS -->
   <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5">
     <div>
       <div class="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -16,21 +14,20 @@
       </div>
       <h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">Certificate Templates Overview</h1>
       <p class="text-xs sm:text-sm text-text-secondary mt-1">
-        Live telemetry, distribution breakdown, and customizable widget dashboard.
+        Status distribution, active drafts, and quick access to certificate templates.
       </p>
     </div>
 
-    <!-- Action Buttons -->
     <div class="flex items-center gap-3 flex-wrap sm:flex-nowrap">
-      <a 
-        routerLink="/certificates/templates" 
+      <a
+        routerLink="/certificates/templates"
         class="px-4 py-2.5 rounded-2xl text-xs font-semibold bg-white dark:bg-base-200 hover:bg-slate-50 dark:hover:bg-base-300 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-base-300 flex items-center gap-2 transition-all shadow-2xs cursor-pointer">
         <span class="material-symbols-outlined text-base text-pink-600">grid_view</span>
         <span>Template Grid</span>
       </a>
 
       @if (permissions().canCreate) {
-        <button 
+        <button
           type="button"
           (click)="openCreateWizard()"
           class="px-5 py-2.5 rounded-2xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-sm shadow-tenant-500/20 cursor-pointer">
@@ -41,27 +38,22 @@
     </div>
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- 2. TELEMETRY & KPI METRIC CARDS                                           -->
-  <!-- ========================================================================= -->
+  <!-- 2. KPI METRIC CARDS -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-    
-    <!-- 1. Total Templates -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
         <p class="text-xs font-bold text-slate-600 dark:text-slate-400">Total Templates</p>
         <h3 class="text-2xl sm:text-3xl font-black font-mono text-slate-900 dark:text-white mt-1">{{ kpi().total }}</h3>
-        <span class="text-[11px] text-slate-400 dark:text-slate-500">Across current LMS & Org</span>
+        <span class="text-[11px] text-slate-400 dark:text-slate-500">Available in module</span>
       </div>
       <div class="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-sky-600 dark:text-sky-400">
         <span class="material-symbols-outlined text-2xl">workspace_premium</span>
       </div>
     </div>
 
-    <!-- 2. Published & Active -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
-        <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Published & Active</p>
+        <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Published &amp; Active</p>
         <h3 class="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">{{ kpi().published }}</h3>
         <span class="text-[11px] text-slate-400 dark:text-slate-500">{{ kpi().publishedPct }}% of library</span>
       </div>
@@ -70,7 +62,6 @@
       </div>
     </div>
 
-    <!-- 3. In Draft -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
         <p class="text-xs font-bold text-amber-600 dark:text-amber-400">In Draft</p>
@@ -82,7 +73,6 @@
       </div>
     </div>
 
-    <!-- 4. Archived -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
         <p class="text-xs font-bold text-slate-600 dark:text-slate-400">Archived</p>
@@ -93,15 +83,12 @@
         <span class="material-symbols-outlined text-2xl">inventory_2</span>
       </div>
     </div>
-
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- 3. DYNAMIC WIDGETS GRID CANVAS                                            -->
-  <!-- ========================================================================= -->
+  <!-- 3. DYNAMIC WIDGETS GRID CANVAS -->
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-    @for (widget of displayedWidgets(); track widget.id; let idx = $index) {
-      <div 
+    @for (widget of displayedWidgets(); track widget.id) {
+      <div
         [class]="'bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 sm:p-6 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between ' + getWidgetSpanClass(widget)"
         [class.min-h-[220px]]="widget.rowSpan === 1"
         [class.min-h-[340px]]="!widget.rowSpan || widget.rowSpan === 2"
@@ -109,41 +96,35 @@
         [class.min-h-[580px]]="widget.rowSpan === 4">
 
         <div>
-          <!-- WIDGET HEADER -->
           <div class="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100 dark:border-base-300">
             <div>
               <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                @if (widget.type === 'kpi_summary') { 
+                @if (widget.type === 'kpi_summary') {
                   <span class="w-7 h-7 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">speed</span>
                   </span>
                 }
-                @if (widget.type === 'status_breakdown') { 
+                @if (widget.type === 'status_breakdown') {
                   <span class="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">pie_chart</span>
                   </span>
                 }
-                @if (widget.type === 'sharing_breakdown') { 
-                  <span class="w-7 h-7 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-base">share</span>
-                  </span>
-                }
-                @if (widget.type === 'most_used_templates') { 
+                @if (widget.type === 'most_used_templates') {
                   <span class="w-7 h-7 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">leaderboard</span>
                   </span>
                 }
-                @if (widget.type === 'active_drafts') { 
+                @if (widget.type === 'active_drafts') {
                   <span class="w-7 h-7 rounded-xl bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">edit_document</span>
                   </span>
                 }
-                @if (widget.type === 'recent_activity') { 
+                @if (widget.type === 'recent_activity') {
                   <span class="w-7 h-7 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">history</span>
                   </span>
                 }
-                @if (widget.type === 'templates_snapshot') { 
+                @if (widget.type === 'templates_snapshot') {
                   <span class="w-7 h-7 rounded-xl bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-base">dashboard</span>
                   </span>
@@ -156,19 +137,15 @@
             </div>
           </div>
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 1: KPI SUMMARY                                         -->
-          <!-- ============================================================= -->
           @if (widget.type === 'kpi_summary') {
             <div class="grid gap-3.5 py-2"
                  [class.grid-cols-1]="widget.colSpan === 1"
-                 [class.grid-cols-2]="widget.colSpan === 2"
-                 [class.grid-cols-2]="widget.colSpan >= 3"
+                 [class.grid-cols-2]="widget.colSpan >= 2"
                  [class.md:grid-cols-4]="widget.colSpan >= 3">
               <div class="p-4 bg-slate-50 dark:bg-base-200/60 rounded-2xl border border-slate-200/80 dark:border-base-300">
-                <span class="text-xs font-semibold text-text-secondary">Total Scoped</span>
+                <span class="text-xs font-semibold text-text-secondary">Total Templates</span>
                 <p class="text-2xl sm:text-3xl font-black font-mono text-text-primary mt-1">{{ kpi().total }}</p>
-                <span class="text-[10px] text-text-secondary">Across LMS & Org</span>
+                <span class="text-[10px] text-text-secondary">Available in library</span>
               </div>
               <div class="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800/40">
                 <span class="text-xs text-emerald-700 dark:text-emerald-300 font-bold">Published Active</span>
@@ -192,36 +169,19 @@
             </div>
           }
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 2: STATUS BREAKDOWN                                    -->
-          <!-- ============================================================= -->
           @if (widget.type === 'status_breakdown') {
             <div class="space-y-4 py-2">
-              <!-- Multi-Segment Distribution Bar -->
               <div class="w-full h-3.5 bg-slate-100 dark:bg-base-300 rounded-full overflow-hidden flex shadow-inner">
-                <div 
-                  class="bg-emerald-500 h-full transition-all duration-500" 
-                  [style.width]="kpi().publishedPct + '%'" 
-                  [title]="'Published: ' + kpi().published + ' (' + kpi().publishedPct + '%)'">
-                </div>
-                <div 
-                  class="bg-amber-500 h-full transition-all duration-500" 
-                  [style.width]="kpi().draftPct + '%'" 
-                  [title]="'Draft: ' + kpi().draft + ' (' + kpi().draftPct + '%)'">
-                </div>
-                <div 
-                  class="bg-slate-400 h-full transition-all duration-500" 
-                  [style.width]="kpi().archivedPct + '%'" 
-                  [title]="'Archived: ' + kpi().archived + ' (' + kpi().archivedPct + '%)'">
-                </div>
+                <div class="bg-emerald-500 h-full transition-all duration-500" [style.width]="kpi().publishedPct + '%'"></div>
+                <div class="bg-amber-500 h-full transition-all duration-500" [style.width]="kpi().draftPct + '%'"></div>
+                <div class="bg-slate-400 h-full transition-all duration-500" [style.width]="kpi().archivedPct + '%'"></div>
               </div>
 
-              <!-- Detailed Status Rows -->
               <div class="space-y-2.5 text-xs pt-1">
                 <div class="flex items-center justify-between p-2.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-800/30">
                   <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    <span class="font-bold text-emerald-800 dark:text-emerald-300">Published & Verifiable</span>
+                    <span class="font-bold text-emerald-800 dark:text-emerald-300">Published &amp; Verifiable</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <span class="font-mono font-bold text-slate-800 dark:text-white">{{ kpi().published }}</span>
@@ -260,64 +220,30 @@
             </div>
           }
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 3: SHARING BREAKDOWN                                   -->
-          <!-- ============================================================= -->
-          @if (widget.type === 'sharing_breakdown') {
-            <div class="grid gap-3 py-2"
-                 [class.grid-cols-1]="widget.colSpan === 1"
-                 [class.grid-cols-3]="widget.colSpan >= 2">
-              <div class="p-4 bg-purple-50/70 dark:bg-purple-950/30 rounded-2xl border border-purple-200 dark:border-purple-800/40 text-center flex flex-col items-center justify-center">
-                <div class="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-600 dark:text-purple-300 flex items-center justify-center mb-1">
-                  <span class="material-symbols-outlined text-lg">corporate_fare</span>
-                </div>
-                <p class="text-xl sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-1">{{ kpi().orgCount }}</p>
-                <span class="text-[11px] text-purple-700 dark:text-purple-300 font-bold">Org-Shared</span>
-              </div>
-
-              <div class="p-4 bg-sky-50/70 dark:bg-sky-950/30 rounded-2xl border border-sky-200 dark:border-sky-800/40 text-center flex flex-col items-center justify-center">
-                <div class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-600 dark:text-sky-300 flex items-center justify-center mb-1">
-                  <span class="material-symbols-outlined text-lg">domain</span>
-                </div>
-                <p class="text-xl sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-1">{{ kpi().lmsCount }}</p>
-                <span class="text-[11px] text-sky-700 dark:text-sky-300 font-bold">LMS Scoped</span>
-              </div>
-
-              <div class="p-4 bg-slate-50 dark:bg-base-200/60 rounded-2xl border border-slate-200/80 dark:border-base-300 text-center flex flex-col items-center justify-center">
-                <div class="w-9 h-9 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-1">
-                  <span class="material-symbols-outlined text-lg">lock</span>
-                </div>
-                <p class="text-xl sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-1">{{ kpi().privateCount }}</p>
-                <span class="text-[11px] text-slate-600 dark:text-slate-400 font-bold">Private</span>
-              </div>
-            </div>
-          }
-
-          <!-- ============================================================= -->
-          <!-- WIDGET 4: MOST-USED TEMPLATES                                 -->
-          <!-- ============================================================= -->
           @if (widget.type === 'most_used_templates') {
             <div class="space-y-2.5 py-1 max-h-72 overflow-y-auto">
               @for (tmpl of mostUsedTemplates(); track tmpl.id; let rank = $index) {
                 <div class="p-3 bg-slate-50 dark:bg-base-200/60 hover:bg-slate-100 dark:hover:bg-base-200 border border-slate-200/80 dark:border-base-300 rounded-2xl flex items-center justify-between gap-3 transition-colors group">
                   <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-6 h-6 rounded-full font-mono text-xs font-black flex items-center justify-center shrink-0"
-                          [class]="rank === 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-200 text-slate-700 dark:bg-base-300 dark:text-slate-300'">
+                    <span
+                      class="w-6 h-6 rounded-full font-mono text-xs font-black flex items-center justify-center shrink-0"
+                      [class]="rank === 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-200 text-slate-700 dark:bg-base-300 dark:text-slate-300'">
                       #{{ rank + 1 }}
                     </span>
-                    <div class="w-10 h-8 rounded-lg overflow-hidden bg-slate-200 shrink-0">
-                      <img [src]="tmpl.previewThumbnail || tmpl.background.fileUrl" [alt]="tmpl.name" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+                    <div class="w-10 h-8 rounded-lg overflow-hidden bg-slate-200 dark:bg-base-300 shrink-0 flex items-center justify-center">
+                      @if (hasArtworkImage(tmpl)) {
+                        <img [src]="tmpl.background?.fileUrl" [alt]="tmpl.name" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+                      } @else {
+                        <span class="material-symbols-outlined text-sm text-amber-600">workspace_premium</span>
+                      }
                     </div>
                     <div class="min-w-0">
                       <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ tmpl.name }}</p>
-                      <p class="text-[10px] text-text-secondary font-mono">{{ tmpl.id }} &bull; <span class="text-pink-600 font-semibold">{{ tmpl.type }}</span></p>
+                      <p class="text-[10px] text-text-secondary font-mono">{{ tmpl.id }} &bull; {{ tmpl.paperSize }}</p>
                     </div>
                   </div>
 
                   <div class="flex items-center gap-2 shrink-0">
-                    <span class="px-2.5 py-0.5 rounded-full bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 text-xs font-bold border border-pink-200 dark:border-pink-800">
-                      {{ tmpl.usageCount }} phases
-                    </span>
                     <button
                       type="button"
                       (click)="openPreview(tmpl)"
@@ -325,8 +251,8 @@
                       title="Quick Preview">
                       <span class="material-symbols-outlined text-base">visibility</span>
                     </button>
-                    <a 
-                      [routerLink]="['/certificates/templates/edit', tmpl.id]" 
+                    <a
+                      [routerLink]="['/certificates/templates/edit', tmpl.id]"
                       class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
                       title="Edit Template">
                       <span class="material-symbols-outlined text-base">edit</span>
@@ -337,9 +263,6 @@
             </div>
           }
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 5: ACTIVE CREATION DRAFTS                              -->
-          <!-- ============================================================= -->
           @if (widget.type === 'active_drafts') {
             <div class="space-y-2.5 py-1 max-h-72 overflow-y-auto">
               @if (drafts().length > 0) {
@@ -354,7 +277,7 @@
                         <span class="text-[10px] text-text-secondary">{{ draft.updatedAt || draft.createdAt }}</span>
                       </div>
                     </div>
-                    <button 
+                    <button
                       type="button"
                       (click)="resumeDraft(draft)"
                       class="px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/60 hover:bg-amber-200 border border-amber-300 dark:border-amber-700 rounded-xl transition-colors flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs">
@@ -366,15 +289,12 @@
                 <div class="py-8 text-center text-text-secondary text-xs space-y-1">
                   <span class="material-symbols-outlined text-2xl text-slate-400">task_alt</span>
                   <p class="font-semibold text-slate-700 dark:text-slate-300">No active drafts in progress</p>
-                  <p class="text-[11px]">All certificate blueprints are published and in service.</p>
+                  <p class="text-[11px]">All certificate templates are published and ready for attachment.</p>
                 </div>
               }
             </div>
           }
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 6: RECENT ACTIVITY AUDIT FEED                          -->
-          <!-- ============================================================= -->
           @if (widget.type === 'recent_activity') {
             <div class="space-y-2.5 py-1 max-h-72 overflow-y-auto">
               @for (act of activities(); track act.id) {
@@ -399,29 +319,29 @@
             </div>
           }
 
-          <!-- ============================================================= -->
-          <!-- WIDGET 7: TEMPLATES SNAPSHOT                                  -->
-          <!-- ============================================================= -->
           @if (widget.type === 'templates_snapshot') {
             <div class="space-y-3 py-1">
               <div class="grid gap-3"
                    [class.grid-cols-1]="widget.colSpan === 1"
-                   [class.grid-cols-2]="widget.colSpan === 2"
-                   [class.grid-cols-2]="widget.colSpan >= 3"
+                   [class.grid-cols-2]="widget.colSpan >= 2"
                    [class.lg:grid-cols-3]="widget.colSpan >= 3">
                 @for (tmpl of (widget.colSpan >= 3 ? templates().slice(0, 3) : templates().slice(0, 2)); track tmpl.id) {
-                  <div 
+                  <div
                     (click)="openPreview(tmpl)"
                     class="bg-slate-50 dark:bg-base-200/60 hover:bg-slate-100 dark:hover:bg-base-200 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-base-300 p-2.5 space-y-2 cursor-pointer group transition-all">
-                    <div class="relative w-full h-24 rounded-xl overflow-hidden bg-slate-200">
-                      <img [src]="tmpl.previewThumbnail || tmpl.background.fileUrl" [alt]="tmpl.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" />
+                    <div class="relative w-full h-24 rounded-xl overflow-hidden bg-slate-200 dark:bg-base-300 flex items-center justify-center">
+                      @if (hasArtworkImage(tmpl)) {
+                        <img [src]="tmpl.background?.fileUrl" [alt]="tmpl.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerpolicy="no-referrer" />
+                      } @else {
+                        <span class="material-symbols-outlined text-2xl text-amber-600">workspace_premium</span>
+                      }
                       <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <span class="material-symbols-outlined text-white text-lg">visibility</span>
                       </div>
                     </div>
                     <div>
                       <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ tmpl.name }}</p>
-                      <span class="text-[10px] text-pink-600 dark:text-pink-400 font-mono block font-semibold">{{ tmpl.paperSize }} &bull; {{ tmpl.type }}</span>
+                      <span class="text-[10px] text-pink-600 dark:text-pink-400 font-mono block font-semibold">{{ tmpl.paperSize }} &bull; {{ tmpl.orientation | titlecase }}</span>
                     </div>
                   </div>
                 }
@@ -434,48 +354,43 @@
               </div>
             </div>
           }
-
         </div>
-
       </div>
     }
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- 4. FULL PREVIEW MODAL (RENDERED WITH Z-[99999] FULL-SCREEN BLUR)          -->
-  <!-- ========================================================================= -->
+  <!-- 4. FULL PREVIEW MODAL -->
   @if (previewModalTemplate(); as tmpl) {
-    <div 
+    <div
       class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen z-[99999] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
       (click)="closePreview()">
-      <div 
+      <div
         class="relative bg-base-100 border border-base-300 rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-modal-card m-auto"
         (click)="$event.stopPropagation()">
-        
-        <!-- Modal Header -->
+
         <div class="px-6 py-4 bg-base-200 border-b border-base-300 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3">
             <span class="material-symbols-outlined text-pink-600">workspace_premium</span>
             <div>
               <h3 class="text-base font-bold text-text-primary">{{ tmpl.name }}</h3>
               <p class="text-xs text-text-secondary font-mono">
-                {{ tmpl.id }} &bull; {{ tmpl.type }} &bull; {{ tmpl.paperSize }} ({{ tmpl.orientation }})
+                {{ tmpl.id }} &bull; {{ tmpl.paperSize }} ({{ tmpl.orientation | titlecase }})
               </p>
             </div>
           </div>
 
           <div class="flex items-center gap-3">
-            <!-- Sample Data Toggle -->
-            <label class="flex items-center gap-2 text-xs text-text-primary cursor-pointer bg-base-100 px-3 py-1.5 rounded-xl border border-base-300 shadow-xs">
-              <input 
-                type="checkbox" 
-                [checked]="previewSampleData()" 
-                (change)="previewSampleData.set(!previewSampleData())"
-                class="rounded accent-pink-600 focus:ring-0" />
-              <span>Realistic Sample Rendering</span>
-            </label>
+            <div class="flex items-center gap-2 text-xs text-text-primary bg-base-100 px-3 py-1.5 rounded-xl border border-base-300 shadow-xs">
+              <app-custom-switch
+                size="sm"
+                [showStatusLabel]="false"
+                [checked]="previewSampleData()"
+                (checkedChange)="previewSampleData.set($event)">
+              </app-custom-switch>
+              <span>Realistic Sample</span>
+            </div>
 
-            <button 
+            <button
               type="button"
               (click)="closePreview()"
               class="p-1.5 text-text-secondary hover:text-text-primary rounded-xl hover:bg-base-200 transition-colors cursor-pointer">
@@ -484,95 +399,55 @@
           </div>
         </div>
 
-        <!-- Modal Body: High Resolution Preview Canvas -->
         <div class="p-6 flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center">
-          <div 
-            class="relative w-full max-w-4xl shadow-2xl rounded-lg overflow-hidden select-none bg-base-100"
-            [style.aspect-ratio]="tmpl.orientation === 'portrait' ? '2480 / 3508' : '3508 / 2480'">
-            
-            <img 
-              [src]="tmpl.background.fileUrl" 
-              [alt]="tmpl.name" 
-              class="w-full h-full object-cover pointer-events-none" 
-              referrerpolicy="no-referrer" />
-
-            <!-- Rendered Elements -->
-            @for (el of tmpl.elements; track el.id) {
-              <div 
-                class="absolute pointer-events-none"
-                [style.left]="el.x + '%'"
-                [style.top]="el.y + '%'"
-                [style.width]="el.w + '%'"
-                [style.height]="el.h + '%'"
-                [style.z-index]="el.z">
-                
-                <div 
-                  class="w-full h-full flex flex-col justify-center overflow-hidden px-1"
-                  [style.font-family]="el.style.fontFamily"
-                  [style.font-size]="(el.style.fontSizePt * 0.9) + 'px'"
-                  [style.font-weight]="el.style.bold ? '700' : '400'"
-                  [style.font-style]="el.style.italic ? 'italic' : 'normal'"
-                  [style.text-decoration]="el.style.underline ? 'underline' : 'none'"
-                  [style.color]="el.style.color"
-                  [style.text-align]="el.style.align">
-                  
-                  @if (el.kind === 'placeholder' && el.token === '{{verification_qr}}') {
-                    <div class="w-full h-full flex items-center justify-center">
-                      <div class="aspect-square h-full bg-white p-1 rounded shadow flex items-center justify-center">
-                        <span class="material-symbols-outlined text-slate-900 text-2xl">qr_code_2</span>
-                      </div>
-                    </div>
-                  } @else {
-                    <span class="leading-tight select-none">
-                      {{ getSampleValue(el) }}
-                    </span>
-                  }
-                </div>
-              </div>
-            }
+          <div class="w-full max-w-4xl">
+            <app-certificate-renderer
+              class="w-full"
+              [slotLayout]="getSlotLayout(tmpl)"
+              [orientation]="tmpl.orientation"
+              [paperSize]="tmpl.paperSize"
+              [backgroundUrl]="tmpl.background?.fileUrl || ''"
+              [backgroundMime]="tmpl.background?.mime || ''"
+              [backgroundFileName]="tmpl.background?.fileName || ''"
+              [sampleMode]="previewSampleData()"
+              [previewLevel]="previewLevel()">
+            </app-certificate-renderer>
           </div>
         </div>
 
-        <!-- Modal Footer -->
         <div class="px-6 py-4 bg-base-200 border-t border-base-300 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <span class="text-xs text-text-secondary">
               Status: <strong class="uppercase" [class.text-emerald-600]="tmpl.status === 'published'" [class.text-amber-600]="tmpl.status === 'draft'">{{ tmpl.status }}</strong>
             </span>
-            <span class="text-text-secondary">&bull;</span>
-            <span class="text-xs text-text-secondary">
-              Referenced by <strong>{{ tmpl.usageCount }}</strong> curriculum phases
-            </span>
           </div>
 
           <div class="flex items-center gap-2">
             @if (tmpl.status === 'draft') {
-              <button 
-                type="button" 
+              <button
+                type="button"
                 (click)="publishTemplate(tmpl); closePreview()"
                 class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer">
                 Publish Template
               </button>
             }
             @if (tmpl.status === 'published') {
-              <button 
-                type="button" 
+              <button
+                type="button"
                 (click)="archiveTemplate(tmpl); closePreview()"
                 class="px-4 py-2 bg-slate-200 dark:bg-base-300 text-text-primary text-xs font-semibold rounded-xl hover:bg-slate-300 transition-colors cursor-pointer">
                 Archive Template
               </button>
             }
-            <a 
+            <a
               [routerLink]="['/certificates/templates/edit', tmpl.id]"
               (click)="closePreview()"
               class="px-4 py-2 bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer">
-              Open in Studio Editor
+              Open in Editor
             </a>
           </div>
         </div>
-
       </div>
     </div>
   }
-
 </div>

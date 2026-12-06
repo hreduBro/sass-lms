@@ -142,36 +142,72 @@ import { NavItem, NavChildItem, APP_NAV_ITEMS, isNavigationItemActive, isNavChil
               <span class="text-[9px] font-normal text-slate-400">Select view</span>
             </div>
 
-            <div class="space-y-1">
+            <div class="space-y-1 max-h-[75vh] overflow-y-auto">
               @for (child of item.children; track (child.route + '-' + child.label)) {
                 @if (!child.roles || isAllowed(child.roles, child.label)) {
-                  <a 
-                    [routerLink]="child.route"
-                    (click)="closeDropdown()"
-                    class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all group cursor-pointer focus:outline-none focus:ring-0 outline-none"
-                    [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
-                    
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="material-symbols-outlined text-base flex-shrink-0"
-                            [class]="isChildActive(child) ? 'text-white' : 'text-slate-500 group-hover:scale-105 transition-transform'">
-                        {{ child.icon }}
-                      </span>
-                      <div class="min-w-0">
-                        <span class="truncate block font-medium" [class.font-bold]="isChildActive(child)">{{ child.label }}</span>
-                        @if (child.description) {
-                          <span class="text-[10px] block truncate" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">
-                            {{ child.description }}
-                          </span>
-                        }
+                  @if (child.children && child.children.length > 0) {
+                    <div class="pt-1.5 mt-1.5 border-t border-base-300/80 space-y-1">
+                      <div class="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-xs">{{ child.icon }}</span>
+                        <span>{{ child.label }}</span>
                       </div>
-                    </div>
-
-                    <div class="flex items-center gap-1 flex-shrink-0 ml-2">
-                      @if (isChildActive(child)) {
-                        <span class="material-symbols-outlined text-sm text-white font-bold">check</span>
+                      @for (sub of child.children; track (sub.route + '-' + sub.label)) {
+                        @if (!sub.roles || isAllowed(sub.roles, sub.label)) {
+                          <a
+                            [routerLink]="sub.route"
+                            [queryParams]="sub.queryParams || null"
+                            (click)="closeDropdown()"
+                            class="flex items-center justify-between px-3 py-1.5 rounded-xl text-xs transition-all group cursor-pointer focus:outline-none focus:ring-0 outline-none"
+                            [class]="isChildActive(sub) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span class="material-symbols-outlined text-sm flex-shrink-0"
+                                    [class]="isChildActive(sub) ? 'text-white' : 'text-slate-500'">
+                                {{ sub.icon }}
+                              </span>
+                              <div class="min-w-0">
+                                <span class="truncate block font-medium" [class.font-bold]="isChildActive(sub)">{{ sub.label }}</span>
+                                @if (sub.description) {
+                                  <span class="text-[10px] block truncate" [class]="isChildActive(sub) ? 'text-white/80' : 'text-slate-400'">{{ sub.description }}</span>
+                                }
+                              </div>
+                            </div>
+                            @if (isChildActive(sub)) {
+                              <span class="material-symbols-outlined text-xs text-white font-bold flex-shrink-0">check</span>
+                            }
+                          </a>
+                        }
                       }
                     </div>
-                  </a>
+                  } @else {
+                    <a 
+                      [routerLink]="child.route"
+                      [queryParams]="child.queryParams || null"
+                      (click)="closeDropdown()"
+                      class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all group cursor-pointer focus:outline-none focus:ring-0 outline-none"
+                      [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                      
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="material-symbols-outlined text-base flex-shrink-0"
+                              [class]="isChildActive(child) ? 'text-white' : 'text-slate-500 group-hover:scale-105 transition-transform'">
+                          {{ child.icon }}
+                        </span>
+                        <div class="min-w-0">
+                          <span class="truncate block font-medium" [class.font-bold]="isChildActive(child)">{{ child.label }}</span>
+                          @if (child.description) {
+                            <span class="text-[10px] block truncate" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">
+                              {{ child.description }}
+                            </span>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-1 flex-shrink-0 ml-2">
+                        @if (isChildActive(child)) {
+                          <span class="material-symbols-outlined text-sm text-white font-bold">check</span>
+                        }
+                      </div>
+                    </a>
+                  }
                 }
               }
             </div>

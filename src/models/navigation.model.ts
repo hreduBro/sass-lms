@@ -9,6 +9,7 @@ export interface NavChildItem {
   roles?: UserRole[];
   matchPatterns?: (string | RegExp)[];
   queryParams?: Record<string, string>;
+  children?: NavChildItem[];
 }
 
 export interface NavItem {
@@ -252,12 +253,62 @@ export const APP_NAV_ITEMS: NavItem[] = [
         matchPatterns: ['/content-repository', '/content-repository/view/**']
       },
       {
-        label: 'Create Repository',
+        label: 'Create Content',
         route: '/content-repository/create',
         icon: 'add_circle',
-        description: '4-step repository creation & sharing wizard',
+        description: 'Choose a content kind to launch its guided creation flow',
         roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
-        matchPatterns: ['/content-repository/create', '/content-repository/edit/**']
+        matchPatterns: ['/content-repository/create', '/content-repository/edit/**'],
+        children: [
+          {
+            label: 'Audio',
+            route: '/content-repository/create',
+            queryParams: { kind: 'audio' },
+            icon: 'graphic_eq',
+            description: 'Upload audio lecture, podcast, or briefing',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          },
+          {
+            label: 'Video',
+            route: '/content-repository/create',
+            queryParams: { kind: 'video' },
+            icon: 'smart_display',
+            description: 'Upload video lesson or recorded session',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          },
+          {
+            label: 'Reading content',
+            route: '/content-repository/create',
+            queryParams: { kind: 'reading' },
+            icon: 'article',
+            description: 'Upload PDF, document, slides, or e-book',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          },
+          {
+            label: 'Embedded link',
+            route: '/content-repository/create',
+            queryParams: { kind: 'embedded_link' },
+            icon: 'link',
+            description: 'Attach a validated external resource URL',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          },
+          {
+            label: 'Assessment',
+            route: '/content-repository/create',
+            queryParams: { kind: 'assessment' },
+            icon: 'quiz',
+            description: 'System-marked or manual assessment (online or paper)',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          },
+          {
+            label: 'Question Bank',
+            route: '/content-repository/create',
+            queryParams: { kind: 'question_bank' },
+            icon: 'library_books',
+            description: 'Author reusable questions via single entry or bulk CSV',
+            roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
+          }
+        ]
       }
     ]
   },
@@ -443,23 +494,15 @@ export const APP_NAV_ITEMS: NavItem[] = [
     route: '/certificates/templates',
     icon: 'workspace_premium',
     roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'],
-    description: 'WYSIWYG designer, template grid, sharing & credentials',
+    description: 'Slot-based certificate designer, template grid & verifiable credentials',
     matchPatterns: ['/certificates/templates/**', '/certificates/templates', '/certificates/vault', '/certificates/signatories/**'],
     children: [
       {
         label: 'Template Grid',
         route: '/certificates/templates',
         icon: 'grid_view',
-        description: 'Browse, filter & manage certificate templates',
-        matchPatterns: ['/certificates/templates', '/certificates/templates/view/**']
-      },
-      {
-        label: 'Create Template',
-        route: '/certificates/templates/create',
-        icon: 'add_circle',
-        description: '3-step WYSIWYG canvas & placeholder authoring',
-        roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
-        matchPatterns: ['/certificates/templates/create', '/certificates/templates/edit/**']
+        description: 'Browse, filter, create & manage certificate templates',
+        matchPatterns: ['/certificates/templates', '/certificates/templates/create', '/certificates/templates/edit/**', '/certificates/templates/view/**']
       },
       {
         label: 'Certificates Vault',
@@ -582,6 +625,36 @@ export function isNavChildActive(currentUrl: string, child: NavChildItem | strin
   const childQueryParams = child.queryParams;
   const cleanUrl = currentUrl.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
   const cleanChildRoute = childRoute.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+
+  // Nested dropdown parent (e.g., Content Repository -> Create Content -> Audio / Video / ...)
+  if (child.children && child.children.length > 0) {
+    if (child.children.some(grandchild => isNavChildActive(currentUrl, grandchild))) {
+      return true;
+    }
+  }
+
+  // Handle items with specific kind query parameter (CR-01 Create Content dropdown)
+  if (childQueryParams && childQueryParams['kind']) {
+    const kindVal = childQueryParams['kind'];
+    if (cleanUrl === '/content-repository/create') {
+      const hasKindParam = currentUrl.includes('kind=');
+      if (currentUrl.includes(`kind=${kindVal}`)) {
+        return true;
+      }
+      if (!hasKindParam && kindVal === 'reading') {
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  // Disambiguation for Content Repository Grid vs Create / Edit
+  if (cleanChildRoute === '/content-repository') {
+    if (cleanUrl.startsWith('/content-repository/create') || cleanUrl.startsWith('/content-repository/edit')) {
+      return false;
+    }
+  }
 
   // Handle items with specific tab query parameters (e.g., Competency Clusters, Earned Badges)
   if (childQueryParams && childQueryParams['tab']) {

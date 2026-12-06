@@ -11,6 +11,9 @@ import {
   OfflineVenueRow,
   OfflinePassingRule,
   OfflinePublishingConfig,
+  OfflineTrainingContentEntry,
+  OfflineUploadContentType,
+  OFFLINE_UPLOAD_TYPE_CONFIG,
   RecurrenceFrequency,
   RecurrenceEndType,
   OFFLINE_CURRICULUM_CATEGORIES,
@@ -22,7 +25,7 @@ import {
   formatTimeRange,
   doTimeRangesOverlap
 } from '../../../models/offline-training.model';
-import { isScoredAssessmentType, RepositoryItem } from '../../../models/content-repository.model';
+import { isScoredAssessmentType, RepositoryItem, ContentType } from '../../../models/content-repository.model';
 import { StepperComponent, StepperStep } from '../../../components/stepper/stepper.component';
 import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
 import { MultiDatePickerComponent } from '../../../components/multi-date-picker/multi-date-picker.component';
@@ -93,13 +96,44 @@ export class OfflineTrainingCreateComponent implements OnInit {
   sessionDates = signal<string[]>(['28/03/2026', '30/03/2026']);
 
   // =========================================================================
-  // STEP 2 STATE · TRAINING STRUCTURE (OT-06, OT-07, OT-08, OT-09)
+  // STEP 2 STATE · TRAINING STRUCTURE (OT-06, OT-07, OT-08, OT-09, OT-15)
   // =========================================================================
   sharedContentIds = signal<string[]>([]);
+  sharedContentEntries = signal<OfflineTrainingContentEntry[]>([]);
   batches = signal<OfflineBatch[]>([]);
   daySchedules = signal<OfflineDaySchedule[]>([]);
   selectedSkillIds = signal<string[]>([]);
   skillSearchQuery = signal<string>('');
+
+  // OT-15: Add / Replace Content Modal State (Shared or Per-Row Own)
+  isContentModalOpen = signal<boolean>(false);
+  contentModalTarget = signal<{ scope: 'shared' } | { scope: 'row'; dayDate: string; rowId: string; label: string }>({ scope: 'shared' });
+  contentModalKind = signal<'learning' | 'assessment'>('learning');
+  contentModalLearningRoute = signal<'upload' | 'repository'>('upload');
+  replacingEntryId = signal<string | null>(null);
+
+  uploadTitle = signal<string>('');
+  uploadContentType = signal<OfflineUploadContentType>('pdf');
+  uploadDescription = signal<string>('');
+  uploadDownloadable = signal<boolean>(true);
+  uploadFileName = signal<string>('');
+  uploadFileSizeBytes = signal<number>(0);
+  uploadFileSizeLabel = signal<string>('');
+  uploadFileDataUrl = signal<string>('');
+  uploadStatus = signal<'idle' | 'uploading' | 'ready' | 'failed'>('idle');
+  uploadProgress = signal<number>(0);
+  uploadError = signal<string | null>(null);
+
+  repoSearchQuery = signal<string>('');
+  repoFamilyFilter = signal<'all' | 'learning' | 'assessment'>('all');
+  assessmentSearchQuery = signal<string>('');
+  readonly uploadTypeRules = Object.values(OFFLINE_UPLOAD_TYPE_CONFIG);
+  readonly uploadContentTypeOptions: SelectOption[] = Object.values(OFFLINE_UPLOAD_TYPE_CONFIG).map(r => ({
+    value: r.value,
+    label: r.label,
+    sublabel: `${r.extensionsLabel} • Max ${r.maxSizeMB} MB`,
+    icon: r.icon
+  }));
 
   // Batch Modal State
   isBatchModalOpen = signal<boolean>(false);
@@ -223,23 +257,152 @@ export class OfflineTrainingCreateComponent implements OnInit {
     );
   });
 
-  selectedAssessmentDetails = computed(() => {
-    const ids = this.selectedAssessmentIds();
-    return ids
-      .map(id => this.scoredAssessmentItems().find(item => item.id === id))
-      .filter((item): item is RepositoryItem => !!item)
-      .map(item => {
-        const gradingLabel = this.lmsData.getRepositoryItemGradingLabel(item) || 'Auto';
-        return {
-          item,
+  activeUploadRule = computed(() => OFFLINE_UPLOAD_TYPE_CONFIG[this.uploadContentType()]);
+
+  contentModalTargetLabel = computed<string>(() => {
+    const t = this.contentModalTarget();
+    return t.scope === 'row' ? t.label : '';
+  });
+
+  uploadExceedsFieldWarning = computed<boolean>(() => {
+    const bytes = this.uploadFileSizeBytes();
+    if (!bytes) return false;
+    return bytes > this.activeUploadRule().fieldWarnMB * 1024 * 1024;
+  });
+
+  canSaveUploadedContent = computed<boolean>(() => {
+    return this.uploadStatus() === 'ready' && !!this.uploadTitle().trim() && !!this.uploadFileName();
+  });
+
+  availableRepoItems = computed<RepositoryItem[]>(() => {
+    const q = this.repoSearchQuery().toLowerCase().trim();
+    const family = this.repoFamilyFilter();
+    const learning = this.learningRepositoryItems();
+    const assessments = this.scoredAssessmentItems();
+
+    let items: RepositoryItem[] = [];
+    if (family === 'learning') {
+      items = learning;
+    } else if (family === 'assessment') {
+      items = assessments;
+    } else {
+      items = [...learning, ...assessments];
+    }
+
+    if (!q) return items;
+    return items.filter(i =>
+      i.title.toLowerCase().includes(q) ||
+      (i.type || '').toLowerCase().includes(q) ||
+      (i.description || '').toLowerCase().includes(q) ||
+      (i.owningLmsName || '').toLowerCase().includes(q) ||
+      (i.authorNames || []).some(a => a.toLowerCase().includes(q))
+    );
+  });
+
+  filteredLearningRepoItems = computed<RepositoryItem[]>(() => {
+    const q = this.repoSearchQuery().toLowerCase().trim();
+    const list = this.learningRepositoryItems();
+    if (!q) return list;
+    return list.filter(
+      i => i.title.toLowerCase().includes(q) || (i.type || '').toLowerCase().includes(q)
+    );
+  });
+
+  filteredPublishedAssessments = computed<RepositoryItem[]>(() => {
+    const q = this.assessmentSearchQuery().toLowerCase().trim();
+    const list = this.scoredAssessmentItems();
+    if (!q) return list;
+    return list.filter(
+      i => i.title.toLowerCase().includes(q) || (i.type || '').toLowerCase().includes(q)
+    );
+  });
+
+  // OT-15 + OT-10: All unique assessments attached in Step 2 (Shared + Row-Own)
+  step2Assessments = computed<Array<{
+    assessmentId: string;
+    title: string;
+    assessmentType: string;
+    gradingMode: 'auto' | 'manual';
+    gradingLabel: string;
+    isManual: boolean;
+    questionCount: number;
+    scopes: string[];
+    isRetired: boolean;
+  }>>(() => {
+    const repoAll = this.lmsData.activeLmsRepositoryItems();
+    const byId = new Map<string, {
+      assessmentId: string;
+      title: string;
+      assessmentType: string;
+      gradingMode: 'auto' | 'manual';
+      gradingLabel: string;
+      isManual: boolean;
+      questionCount: number;
+      scopes: string[];
+      isRetired: boolean;
+    }>();
+
+    const register = (entry: OfflineTrainingContentEntry, scopeLabel: string) => {
+      if (entry.kind !== 'assessment') return;
+      const aId = entry.assessmentId || entry.repositoryItemId || entry.id;
+      const repoItem = repoAll.find(r => r.id === aId);
+      const isActivePublished = !!repoItem && repoItem.family === 'Assessment' && repoItem.status === 'Active' && isScoredAssessmentType(repoItem.type);
+      const rawGrading = repoItem ? (this.lmsData.getRepositoryItemGradingLabel(repoItem) || 'Auto') : '';
+      const isManual = repoItem ? rawGrading === 'Needs manual grading' : entry.gradingMode === 'manual';
+      const gradingMode: 'auto' | 'manual' = isManual ? 'manual' : 'auto';
+      const gradingLabel = isManual ? 'Manual grading' : 'System-based marking';
+      const qCount = repoItem ? this.getAssessmentQuestionCount(repoItem) : (entry.questionCount || 10);
+
+      const existing = byId.get(aId);
+      if (existing) {
+        if (!existing.scopes.includes(scopeLabel)) {
+          existing.scopes.push(scopeLabel);
+        }
+      } else {
+        byId.set(aId, {
+          assessmentId: aId,
+          title: repoItem?.title || entry.title,
+          assessmentType: repoItem?.type || entry.assessmentType || 'Assessment',
+          gradingMode,
           gradingLabel,
-          isManual: gradingLabel === 'Needs manual grading'
-        };
-      });
+          isManual,
+          questionCount: qCount,
+          scopes: [scopeLabel],
+          isRetired: !isActivePublished
+        });
+      }
+    };
+
+    for (const entry of this.sharedContentEntries()) {
+      register(entry, 'Shared');
+    }
+
+    for (const day of this.daySchedules()) {
+      for (let i = 0; i < day.venues.length; i++) {
+        const vRow = day.venues[i];
+        if (!vRow.contentOverride) continue;
+        const label = `Day ${day.dayNumber} · ${vRow.venueName || 'Session ' + (i + 1)} (Own)`;
+        for (const entry of (vRow.contentEntries || [])) {
+          register(entry, label);
+        }
+      }
+    }
+
+    return Array.from(byId.values());
+  });
+
+  // OT-10: Step 3 selected assessments MUST come strictly from Step 2 attached assessments
+  selectedAssessmentDetails = computed(() => {
+    const ids = new Set(this.selectedAssessmentIds());
+    return this.step2Assessments().filter(a => ids.has(a.assessmentId));
+  });
+
+  hasStep2ManualGrading = computed<boolean>(() => {
+    return this.step2Assessments().some(a => a.isManual);
   });
 
   hasManualGradingAssessment = computed<boolean>(() => {
-    return this.quizScoreEnabled() && this.selectedAssessmentDetails().some(d => d.isManual);
+    return this.hasStep2ManualGrading() || (this.quizScoreEnabled() && this.selectedAssessmentDetails().some(d => d.isManual));
   });
 
   // OT-09: Skill search showing ONLY skill name and skill cluster
@@ -388,16 +551,61 @@ export class OfflineTrainingCreateComponent implements OnInit {
             }
           }
         }
+        // OT-15: Validate row-own content entries
+        if (vRow.contentOverride && vRow.contentEntries) {
+          for (const entry of vRow.contentEntries) {
+            if (entry.kind === 'learning') {
+              if (!entry.title?.trim()) {
+                errors.push({ step: 2, message: `${sessionLabel}: Learning content item is missing a title (OT-15).` });
+              }
+              if (entry.source === 'uploaded' && !entry.fileName) {
+                errors.push({ step: 2, message: `${sessionLabel}: Uploaded item "${entry.title || 'Untitled'}" is missing its file (OT-15).` });
+              }
+              if (entry.uploadStatus === 'uploading' || entry.uploadStatus === 'failed') {
+                errors.push({ step: 2, message: `${sessionLabel}: Upload for "${entry.title || 'Untitled'}" is ${entry.uploadStatus}.` });
+              }
+            } else if (entry.kind === 'assessment') {
+              const aId = entry.assessmentId || entry.repositoryItemId;
+              const activeMatch = this.scoredAssessmentItems().find(r => r.id === aId);
+              if (!activeMatch) {
+                errors.push({ step: 2, message: `${sessionLabel}: Attached assessment "${entry.title}" is no longer published or active (OT-15).` });
+              }
+            }
+          }
+        }
       }
     }
 
-    // Step 3
+    // OT-15: Validate Shared Content entries
+    for (const entry of this.sharedContentEntries()) {
+      if (entry.kind === 'learning') {
+        if (!entry.title?.trim()) {
+          errors.push({ step: 2, message: 'Shared Content: A learning content item is missing a title (OT-15).' });
+        }
+        if (entry.source === 'uploaded' && !entry.fileName) {
+          errors.push({ step: 2, message: `Shared Content: Uploaded item "${entry.title || 'Untitled'}" is missing its file (OT-15).` });
+        }
+        if (entry.uploadStatus === 'uploading' || entry.uploadStatus === 'failed') {
+          errors.push({ step: 2, message: `Shared Content: Upload for "${entry.title || 'Untitled'}" is ${entry.uploadStatus}.` });
+        }
+      } else if (entry.kind === 'assessment') {
+        const aId = entry.assessmentId || entry.repositoryItemId;
+        const activeMatch = this.scoredAssessmentItems().find(r => r.id === aId);
+        if (!activeMatch) {
+          errors.push({ step: 2, message: `Shared Content: Attached assessment "${entry.title}" is no longer published or active (OT-15).` });
+        }
+      }
+    }
+
+    // Step 3 (OT-10 + OT-15)
     if (!this.attendanceEnabled() && !this.quizScoreEnabled()) {
       errors.push({ step: 3, message: 'Select at least one passing rule (Attendance or Minimum Quiz Score).' });
     }
     if (this.quizScoreEnabled()) {
-      if (this.selectedAssessmentIds().length === 0) {
-        errors.push({ step: 3, message: 'Minimum quiz score is enabled, but no assessment content is selected.' });
+      if (this.step2Assessments().length === 0) {
+        errors.push({ step: 3, message: 'Minimum quiz score is enabled, but no assessment content was added in Step 2 (OT-10, OT-15).' });
+      } else if (this.selectedAssessmentDetails().length === 0) {
+        errors.push({ step: 3, message: 'Minimum quiz score is enabled, but no Step 2 assessment is selected for scoring.' });
       }
       const pm = this.passMarkPercent();
       if (pm === null || pm === undefined || isNaN(pm) || pm < 1 || pm > 100) {
@@ -476,15 +684,36 @@ export class OfflineTrainingCreateComponent implements OnInit {
       });
     }
 
-    // Missing content warning & batch size vs room capacity warning
-    const hasShared = this.sharedContentIds().length > 0;
+    // Missing content warning, large file field-download warnings, & batch size vs room capacity warning
+    const hasShared = this.sharedContentEntries().length > 0;
     let hasMissingContentRow = false;
+
+    const checkLargeUpload = (entry: OfflineTrainingContentEntry, scopeLabel: string) => {
+      if (entry.kind !== 'learning' || entry.source !== 'uploaded' || !entry.fileSizeBytes) return;
+      const rule = OFFLINE_UPLOAD_TYPE_CONFIG[entry.contentType || 'other'];
+      if (entry.fileSizeBytes > rule.fieldWarnMB * 1024 * 1024) {
+        warnings.push({
+          step: 2,
+          message: `${scopeLabel}: "${entry.title}" (${entry.fileSizeLabel || this.formatFileSize(entry.fileSizeBytes)}) is large and may be slow to download in the field.`
+        });
+      }
+    };
+
+    for (const entry of this.sharedContentEntries()) {
+      checkLargeUpload(entry, 'Shared Content');
+    }
 
     for (const day of this.daySchedules()) {
       for (const vRow of day.venues) {
-        const effectiveCount = vRow.contentOverride ? vRow.contentItemIds.length : this.sharedContentIds().length;
+        const ownEntries = vRow.contentEntries || [];
+        const effectiveCount = vRow.contentOverride ? ownEntries.length : this.sharedContentEntries().length;
         if (!hasShared && effectiveCount === 0) {
           hasMissingContentRow = true;
+        }
+        if (vRow.contentOverride) {
+          for (const entry of ownEntries) {
+            checkLargeUpload(entry, `Day ${day.dayNumber} · ${vRow.venueName || 'Session'}`);
+          }
         }
         const totalTrainees = this.getRowTraineeCount(vRow);
         if (vRow.roomCapacity && vRow.roomCapacity > 0 && totalTrainees > vRow.roomCapacity) {
@@ -500,6 +729,14 @@ export class OfflineTrainingCreateComponent implements OnInit {
       warnings.push({
         step: 2,
         message: 'One or more day/venue rows have no content attached and no shared content set (optional).'
+      });
+    }
+
+    // OT-15: Non-blocking warning when a manually graded assessment is attached
+    if (this.hasManualGradingAssessment()) {
+      warnings.push({
+        step: 3,
+        message: 'Manually graded assessment attached — trainee results will wait for the instructor to enter marks or upload the mark sheet.'
       });
     }
 
@@ -579,6 +816,21 @@ export class OfflineTrainingCreateComponent implements OnInit {
     this.sessionDates.set(dates);
 
     this.sharedContentIds.set([...(t.sharedContentIds || [])]);
+    if (t.sharedContentEntries && t.sharedContentEntries.length > 0) {
+      this.sharedContentEntries.set(t.sharedContentEntries.map(e => ({ ...e })));
+    } else {
+      const migratedShared = (t.sharedContentIds || []).map(id => this.buildEntryFromRepoId(id));
+      // Also bring any legacy passingRule assessments into sharedContentEntries so Step 3 stays linked
+      if (t.passingRule?.quizScoreEnabled && t.passingRule.assessmentIds?.length) {
+        for (const aId of t.passingRule.assessmentIds) {
+          if (!migratedShared.some(e => e.assessmentId === aId || e.repositoryItemId === aId)) {
+            migratedShared.push(this.buildEntryFromRepoId(aId));
+          }
+        }
+      }
+      this.sharedContentEntries.set(migratedShared);
+    }
+
     this.batches.set(
       t.batches && t.batches.length > 0
         ? t.batches.map(b => ({ ...b, members: [...b.members] }))
@@ -592,7 +844,10 @@ export class OfflineTrainingCreateComponent implements OnInit {
           venues: d.venues.map(v => ({
             ...v,
             batchIds: [...v.batchIds],
-            contentItemIds: [...v.contentItemIds]
+            contentItemIds: [...v.contentItemIds],
+            contentEntries: v.contentEntries
+              ? v.contentEntries.map(e => ({ ...e }))
+              : (v.contentOverride ? (v.contentItemIds || []).map(id => this.buildEntryFromRepoId(id)) : [])
           }))
         }))
       );
@@ -899,7 +1154,8 @@ export class OfflineTrainingCreateComponent implements OnInit {
       instructorName: '',
       batchIds: [],
       contentOverride: false,
-      contentItemIds: []
+      contentItemIds: [],
+      contentEntries: []
     };
   }
 
@@ -1576,41 +1832,469 @@ export class OfflineTrainingCreateComponent implements OnInit {
     return row.batchIds.reduce((sum, bId) => sum + this.getBatchMemberCount(bId), 0);
   }
 
-  // Content Attachment & Overrides
-  onSharedContentChange(ids: string[]): void {
-    this.sharedContentIds.set(Array.isArray(ids) ? ids : []);
-  }
-
-  toggleRowContentOverride(dayDate: string, rowId: string): void {
-    this.daySchedules.update(days => days.map(d => {
-      if (d.date !== dayDate) return d;
+  // =========================================================================
+  // OT-15: STEP 2 CONTENT (SHARED + PER-ROW OWN · LEARNING + ASSESSMENT)
+  // =========================================================================
+  private buildEntryFromRepoId(repoId: string): OfflineTrainingContentEntry {
+    const repo = this.lmsData.activeLmsRepositoryItems().find(r => r.id === repoId);
+    const cfg = repo?.contentConfig as Record<string, any> | undefined;
+    if (repo && repo.family === 'Assessment') {
+      const rawGrading = this.lmsData.getRepositoryItemGradingLabel(repo) || 'Auto';
+      const isManual = rawGrading === 'Needs manual grading';
       return {
-        ...d,
-        venues: d.venues.map(v => {
-          if (v.id !== rowId) return v;
-          const nextOverride = !v.contentOverride;
-          return {
-            ...v,
-            contentOverride: nextOverride,
-            contentItemIds: nextOverride && v.contentItemIds.length === 0 ? [...this.sharedContentIds()] : v.contentItemIds
-          };
-        })
+        id: `ent-asm-${repo.id}-${Math.floor(Math.random() * 1000)}`,
+        kind: 'assessment',
+        source: 'assessment_module',
+        title: repo.title,
+        assessmentId: repo.id,
+        repositoryItemId: repo.id,
+        assessmentType: repo.type,
+        gradingMode: isManual ? 'manual' : 'auto',
+        gradingLabel: isManual ? 'Manual grading' : 'System-based marking',
+        questionCount: Number(cfg?.['questionCount']) || 10
       };
-    }));
+    }
+    return {
+      id: `ent-repo-${repoId}-${Math.floor(Math.random() * 1000)}`,
+      kind: 'learning',
+      source: 'repository',
+      title: repo?.title || repoId,
+      contentType: this.inferUploadTypeFromRepoType(repo?.type),
+      fileSizeLabel: cfg?.['fileSize'] || (cfg?.['durationMinutes'] ? `${cfg['durationMinutes']} mins` : 'Repository Asset'),
+      fileName: cfg?.['fileName'] || undefined,
+      downloadable: true,
+      uploadStatus: 'ready',
+      repositoryItemId: repoId
+    };
   }
 
-  onRowContentChange(dayDate: string, rowId: string, ids: string[]): void {
+  private inferUploadTypeFromRepoType(type?: string): OfflineUploadContentType {
+    const t = (type || '').toLowerCase();
+    if (t.includes('video') || t.includes('recorded')) return 'video';
+    if (t.includes('audio')) return 'audio';
+    if (t.includes('pdf')) return 'pdf';
+    if (t.includes('doc') || t.includes('slide') || t.includes('reading')) return 'document';
+    return 'other';
+  }
+
+  formatFileSize(bytes?: number): string {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  getEntryIcon(entry: OfflineTrainingContentEntry): string {
+    if (entry.kind === 'assessment') return 'quiz';
+    const type = entry.contentType || 'document';
+    return OFFLINE_UPLOAD_TYPE_CONFIG[type]?.icon || 'description';
+  }
+
+  getRowContentEntries(vRow: OfflineVenueRow): OfflineTrainingContentEntry[] {
+    return vRow.contentEntries || [];
+  }
+
+  openAddContentModal(
+    target: { scope: 'shared' } | { scope: 'row'; dayDate: string; rowId: string; label: string },
+    kind: 'learning' | 'assessment' = 'learning'
+  ): void {
+    this.contentModalTarget.set(target);
+    this.contentModalKind.set(kind);
+    if (kind === 'assessment') {
+      this.contentModalLearningRoute.set('repository');
+      this.repoFamilyFilter.set('assessment');
+    } else {
+      this.contentModalLearningRoute.set('upload');
+      this.repoFamilyFilter.set('all');
+    }
+    this.replacingEntryId.set(null);
+    this.resetUploadForm();
+    this.repoSearchQuery.set('');
+    this.assessmentSearchQuery.set('');
+    this.isContentModalOpen.set(true);
+  }
+
+  openReplaceFileModal(
+    target: { scope: 'shared' } | { scope: 'row'; dayDate: string; rowId: string; label: string },
+    entry: OfflineTrainingContentEntry
+  ): void {
+    this.contentModalTarget.set(target);
+    this.contentModalKind.set('learning');
+    this.contentModalLearningRoute.set('upload');
+    this.replacingEntryId.set(entry.id);
+    this.uploadTitle.set(entry.title || '');
+    this.uploadContentType.set(entry.contentType || 'pdf');
+    this.uploadDescription.set(entry.description || '');
+    this.uploadDownloadable.set(entry.downloadable !== false);
+    this.uploadFileName.set(entry.fileName || '');
+    this.uploadFileSizeBytes.set(entry.fileSizeBytes || 0);
+    this.uploadFileSizeLabel.set(entry.fileSizeLabel || '');
+    this.uploadFileDataUrl.set(entry.fileDataUrl || '');
+    this.uploadStatus.set(entry.fileName ? 'ready' : 'idle');
+    this.uploadProgress.set(entry.fileName ? 100 : 0);
+    this.uploadError.set(null);
+    this.isContentModalOpen.set(true);
+  }
+
+  closeContentModal(): void {
+    this.isContentModalOpen.set(false);
+    this.replacingEntryId.set(null);
+    this.resetUploadForm();
+  }
+
+  private resetUploadForm(): void {
+    this.uploadTitle.set('');
+    this.uploadContentType.set('pdf');
+    this.uploadDescription.set('');
+    this.uploadDownloadable.set(true);
+    this.uploadFileName.set('');
+    this.uploadFileSizeBytes.set(0);
+    this.uploadFileSizeLabel.set('');
+    this.uploadFileDataUrl.set('');
+    this.uploadStatus.set('idle');
+    this.uploadProgress.set(0);
+    this.uploadError.set(null);
+  }
+
+  onUploadContentTypeSelect(type: string): void {
+    if (type in OFFLINE_UPLOAD_TYPE_CONFIG) {
+      this.uploadContentType.set(type as OfflineUploadContentType);
+      this.uploadError.set(null);
+    }
+  }
+
+  onContentFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = '';
+
+    this.uploadError.set(null);
+    const rule = this.activeUploadRule();
+    const maxBytes = rule.maxSizeMB * 1024 * 1024;
+
+    if (file.size > maxBytes) {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      this.uploadError.set(`File exceeds the ${rule.maxSizeMB} MB limit for ${rule.label}. Upload aborted.`);
+      return;
+    }
+
+    const ext = file.name.includes('.') ? `.${file.name.split('.').pop()?.toLowerCase()}` : '';
+    const allowedTokens = rule.accept.split(',').map(s => s.trim().toLowerCase());
+    const matchesAccept = allowedTokens.some(token => {
+      if (token.endsWith('/*')) {
+        return file.type.toLowerCase().startsWith(token.replace('/*', '/'));
+      }
+      if (token.startsWith('.')) {
+        return ext === token;
+      }
+      return file.type.toLowerCase() === token;
+    });
+
+    if (!matchesAccept && rule.value !== 'other') {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      this.uploadError.set(`Unsupported format for ${rule.label}. Accepted: ${rule.extensionsLabel}.`);
+      return;
+    }
+
+    this.uploadStatus.set('uploading');
+    this.uploadProgress.set(18);
+    this.uploadFileName.set(file.name);
+    this.uploadFileSizeBytes.set(file.size);
+    this.uploadFileSizeLabel.set(this.formatFileSize(file.size));
+    if (!this.uploadTitle().trim()) {
+      this.uploadTitle.set(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '));
+    }
+
+    const reader = new FileReader();
+    reader.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        this.uploadProgress.set(Math.min(92, Math.max(25, Math.round((ev.loaded / ev.total) * 90))));
+      }
+    };
+    reader.onerror = () => {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      this.uploadFileName.set('');
+      this.uploadFileSizeBytes.set(0);
+      this.uploadFileSizeLabel.set('');
+      this.uploadFileDataUrl.set('');
+      this.uploadError.set('File upload failed. Please try again; no item was created.');
+    };
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      this.uploadProgress.set(100);
+      this.uploadFileDataUrl.set(result);
+      this.uploadStatus.set('ready');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  commitUploadedLearningContent(addAnother = false): void {
+    const title = this.uploadTitle().trim();
+    if (!title) {
+      this.uploadError.set('Content title is required.');
+      return;
+    }
+    if (this.uploadStatus() !== 'ready' || !this.uploadFileName()) {
+      this.uploadError.set('Please upload a valid file before adding this content.');
+      return;
+    }
+
+    const replacingId = this.replacingEntryId();
+    const target = this.contentModalTarget();
+
+    if (replacingId) {
+      // Preserve entry ID, order, and repo linkage while replacing file & metadata
+      const updater = (list: OfflineTrainingContentEntry[]) =>
+        list.map(e => e.id !== replacingId ? e : {
+          ...e,
+          title,
+          contentType: this.uploadContentType(),
+          description: this.uploadDescription().trim() || undefined,
+          downloadable: this.uploadDownloadable(),
+          fileName: this.uploadFileName(),
+          fileSizeBytes: this.uploadFileSizeBytes(),
+          fileSizeLabel: this.uploadFileSizeLabel(),
+          fileDataUrl: this.uploadFileDataUrl() || e.fileDataUrl,
+          uploadStatus: 'ready' as const
+        });
+
+      if (target.scope === 'shared') {
+        this.sharedContentEntries.update(updater);
+      } else {
+        this.updateRowEntries(target.dayDate, target.rowId, updater, true);
+      }
+      this.lmsData.showToast(`Updated "${title}" in place.`, 'success', 2400);
+      this.closeContentModal();
+      return;
+    }
+
+    const newEntry: OfflineTrainingContentEntry = {
+      id: `ot-upl-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      kind: 'learning',
+      source: 'uploaded',
+      title,
+      contentType: this.uploadContentType(),
+      fileName: this.uploadFileName(),
+      fileSizeBytes: this.uploadFileSizeBytes(),
+      fileSizeLabel: this.uploadFileSizeLabel(),
+      fileDataUrl: this.uploadFileDataUrl() || undefined,
+      description: this.uploadDescription().trim() || undefined,
+      downloadable: this.uploadDownloadable(),
+      uploadStatus: 'ready',
+      savedToRepository: false
+    };
+
+    if (target.scope === 'shared') {
+      this.sharedContentEntries.update(list => [...list, newEntry]);
+      this.syncSharedIds();
+    } else {
+      this.updateRowEntries(target.dayDate, target.rowId, list => [...list, newEntry], true);
+    }
+
+    this.lmsData.showToast(`Added "${title}" (${this.activeUploadRule().label}).`, 'success', 2200);
+
+    if (addAnother) {
+      this.resetUploadForm();
+    } else {
+      this.closeContentModal();
+    }
+  }
+
+  isRepoItemAlreadyAttachedInTarget(repoId: string): boolean {
+    const target = this.contentModalTarget();
+    const list = target.scope === 'shared'
+      ? this.sharedContentEntries()
+      : (this.daySchedules().find(d => d.date === target.dayDate)?.venues.find(v => v.id === target.rowId)?.contentEntries || []);
+    return list.some(e => e.repositoryItemId === repoId || e.assessmentId === repoId);
+  }
+
+  attachRepositoryItem(repoItem: RepositoryItem): void {
+    if (repoItem.family === 'Assessment') {
+      this.attachPublishedAssessment(repoItem);
+    } else {
+      this.attachRepositoryLearningItem(repoItem);
+    }
+  }
+
+  attachRepositoryLearningItem(repoItem: RepositoryItem): void {
+    if (this.isRepoItemAlreadyAttachedInTarget(repoItem.id)) {
+      this.lmsData.showToast(`"${repoItem.title}" is already attached here.`, 'info', 2000);
+      return;
+    }
+    const cfg = repoItem.contentConfig as Record<string, any> | undefined;
+    const entry: OfflineTrainingContentEntry = {
+      id: `ot-repo-${repoItem.id}-${Date.now()}`,
+      kind: 'learning',
+      source: 'repository',
+      title: repoItem.title,
+      contentType: this.inferUploadTypeFromRepoType(repoItem.type),
+      fileName: cfg?.['fileName'] || undefined,
+      fileSizeLabel: cfg?.['fileSize'] || (cfg?.['durationMinutes'] ? `${cfg['durationMinutes']} mins` : 'Repository Asset'),
+      description: repoItem.description || undefined,
+      downloadable: true,
+      uploadStatus: 'ready',
+      repositoryItemId: repoItem.id
+    };
+
+    const target = this.contentModalTarget();
+    if (target.scope === 'shared') {
+      this.sharedContentEntries.update(list => [...list, entry]);
+      this.syncSharedIds();
+    } else {
+      this.updateRowEntries(target.dayDate, target.rowId, list => [...list, entry], true);
+    }
+    this.lmsData.showToast(`Attached "${repoItem.title}" from Content Repository.`, 'success', 2000);
+  }
+
+  attachPublishedAssessment(repoItem: RepositoryItem): void {
+    if (this.isRepoItemAlreadyAttachedInTarget(repoItem.id)) {
+      this.lmsData.showToast(`"${repoItem.title}" is already attached here.`, 'info', 2000);
+      return;
+    }
+    const rawGrading = this.lmsData.getRepositoryItemGradingLabel(repoItem) || 'Auto';
+    const isManual = rawGrading === 'Needs manual grading';
+    const entry: OfflineTrainingContentEntry = {
+      id: `ot-asm-${repoItem.id}-${Date.now()}`,
+      kind: 'assessment',
+      source: 'assessment_module',
+      title: repoItem.title,
+      assessmentId: repoItem.id,
+      repositoryItemId: repoItem.id,
+      assessmentType: repoItem.type,
+      gradingMode: isManual ? 'manual' : 'auto',
+      gradingLabel: isManual ? 'Manual grading' : 'System-based marking',
+      questionCount: this.getAssessmentQuestionCount(repoItem)
+    };
+
+    const target = this.contentModalTarget();
+    if (target.scope === 'shared') {
+      this.sharedContentEntries.update(list => [...list, entry]);
+      this.syncSharedIds();
+    } else {
+      this.updateRowEntries(target.dayDate, target.rowId, list => [...list, entry], true);
+    }
+    this.lmsData.showToast(
+      `Attached assessment "${repoItem.title}" (${entry.gradingLabel}).`,
+      'success',
+      2400
+    );
+  }
+
+  removeContentEntry(
+    target: { scope: 'shared' } | { scope: 'row'; dayDate: string; rowId: string },
+    entryId: string
+  ): void {
+    if (target.scope === 'shared') {
+      this.sharedContentEntries.update(list => list.filter(e => e.id !== entryId));
+      this.syncSharedIds();
+    } else {
+      this.updateRowEntries(target.dayDate, target.rowId, list => list.filter(e => e.id !== entryId), true);
+    }
+    this.pruneOrphanedStep3Assessments();
+  }
+
+  clearRowOwnContent(dayDate: string, rowId: string): void {
     this.daySchedules.update(days => days.map(d => {
       if (d.date !== dayDate) return d;
       return {
         ...d,
         venues: d.venues.map(v => v.id !== rowId ? v : {
           ...v,
-          contentOverride: true,
-          contentItemIds: Array.isArray(ids) ? ids : []
+          contentOverride: false,
+          contentItemIds: [],
+          contentEntries: []
         })
       };
     }));
+    this.pruneOrphanedStep3Assessments();
+    this.lmsData.showToast('Cleared custom row content — session returned to Shared default.', 'info', 2400);
+  }
+
+  saveEntryToRepository(
+    target: { scope: 'shared' } | { scope: 'row'; dayDate: string; rowId: string },
+    entry: OfflineTrainingContentEntry
+  ): void {
+    if (entry.kind !== 'learning' || entry.source !== 'uploaded' || entry.savedToRepository) return;
+
+    const uType: OfflineUploadContentType = entry.contentType || 'document';
+    const repoTypeMap: Record<OfflineUploadContentType, ContentType> = {
+      video: 'Video',
+      audio: 'Audio',
+      pdf: 'PDF / Document',
+      document: 'PDF / Document',
+      other: 'PDF / Document'
+    };
+    const created = this.lmsData.createRepositoryItem({
+      title: entry.title,
+      family: 'Learning',
+      type: repoTypeMap[uType],
+      description: entry.description || `Uploaded from offline training "${this.title() || 'Draft'}".`,
+      authorNames: [this.lmsData.activeUser().name || 'Training Author'],
+      hasNoExpiry: true,
+      sharingMode: 'Private',
+      contentConfig: {
+        fileCategory: uType === 'pdf' ? 'PDF' : 'DOCX',
+        fileName: entry.fileName || `${entry.title}.pdf`,
+        fileSize: entry.fileSizeLabel || '1.0 MB',
+        fileUrl: entry.fileDataUrl || '#'
+      }
+    }, false);
+
+    const markSaved = (list: OfflineTrainingContentEntry[]) =>
+      list.map(e => e.id !== entry.id ? e : {
+        ...e,
+        savedToRepository: true,
+        savedRepositoryItemId: created.id
+      });
+
+    if (target.scope === 'shared') {
+      this.sharedContentEntries.update(markSaved);
+    } else {
+      this.updateRowEntries(target.dayDate, target.rowId, markSaved, true);
+    }
+    this.lmsData.showToast(`Saved "${entry.title}" to Content Repository for reuse.`, 'success', 2600);
+  }
+
+  private updateRowEntries(
+    dayDate: string,
+    rowId: string,
+    updater: (list: OfflineTrainingContentEntry[]) => OfflineTrainingContentEntry[],
+    forceOverride: boolean
+  ): void {
+    this.daySchedules.update(days => days.map(d => {
+      if (d.date !== dayDate) return d;
+      return {
+        ...d,
+        venues: d.venues.map(v => {
+          if (v.id !== rowId) return v;
+          const nextEntries = updater(v.contentEntries || []);
+          const nextRepoIds = nextEntries
+            .filter(e => e.kind === 'learning' && !!e.repositoryItemId)
+            .map(e => e.repositoryItemId!);
+          return {
+            ...v,
+            contentOverride: forceOverride ? true : v.contentOverride,
+            contentEntries: nextEntries,
+            contentItemIds: nextRepoIds
+          };
+        })
+      };
+    }));
+  }
+
+  private syncSharedIds(): void {
+    const repoIds = this.sharedContentEntries()
+      .filter(e => e.kind === 'learning' && !!e.repositoryItemId)
+      .map(e => e.repositoryItemId!);
+    this.sharedContentIds.set(repoIds);
+  }
+
+  private pruneOrphanedStep3Assessments(): void {
+    const validIds = new Set(this.step2Assessments().map(a => a.assessmentId));
+    this.selectedAssessmentIds.update(ids => ids.filter(id => validIds.has(id)));
   }
 
   getContentItemTitle(itemId: string): string {
@@ -1651,8 +2335,12 @@ export class OfflineTrainingCreateComponent implements OnInit {
   }
 
   getAssessmentGradingBadge(item: RepositoryItem): { label: string; isManual: boolean } {
-    const label = this.lmsData.getRepositoryItemGradingLabel(item) || 'Auto';
-    return { label, isManual: label === 'Needs manual grading' };
+    const raw = this.lmsData.getRepositoryItemGradingLabel(item) || 'Auto';
+    const isManual = raw === 'Needs manual grading';
+    return {
+      label: isManual ? 'Manual grading' : 'System-based marking',
+      isManual
+    };
   }
 
   getAssessmentQuestionCount(item: RepositoryItem): number {
@@ -1706,37 +2394,45 @@ export class OfflineTrainingCreateComponent implements OnInit {
     const certTpl = this.lmsData.certificateTemplates().find(c => c.id === this.certificateTemplateId());
     const badgeTpl = this.lmsData.badgeTemplates().find(b => b.templateId === this.badgeTemplateId());
 
-    // Build reusable content mirror from shared + overridden items
-    const allContentIds = new Set<string>(this.sharedContentIds());
+    // Build reusable content mirror from OT-15 shared + row-own learning entries
+    const learningEntriesMap = new Map<string, OfflineTrainingContentEntry>();
+    this.sharedContentEntries()
+      .filter(e => e.kind === 'learning')
+      .forEach(e => learningEntriesMap.set(e.id, e));
     this.daySchedules().forEach(d => d.venues.forEach(v => {
-      if (v.contentOverride) v.contentItemIds.forEach(id => allContentIds.add(id));
+      if (v.contentOverride) {
+        (v.contentEntries || []).filter(e => e.kind === 'learning').forEach(e => learningEntriesMap.set(e.id, e));
+      }
     }));
-    const contentItems = Array.from(allContentIds).map(id => {
-      const repo = this.lmsData.activeLmsRepositoryItems().find(r => r.id === id);
-      const cfg = repo?.contentConfig as Record<string, any> | undefined;
-      return {
-        contentId: id,
-        source: 'repository' as const,
-        family: 'learning' as const,
-        subtype: (repo?.type || 'document').toLowerCase(),
-        title: repo?.title || id,
-        urlOrRef: cfg?.['fileUrl'] || cfg?.['videoUrl'] || '#',
-        fileSizeOrDuration: cfg?.['fileSize'] || (cfg?.['durationMinutes'] ? `${cfg['durationMinutes']} mins` : 'Repository Asset'),
-        isRequired: true
-      };
-    });
+
+    const contentItems = Array.from(learningEntriesMap.values()).map(entry => ({
+      contentId: entry.repositoryItemId || entry.id,
+      source: entry.source === 'uploaded' ? ('new' as const) : ('repository' as const),
+      family: 'learning' as const,
+      subtype: entry.contentType || 'document',
+      title: entry.title,
+      description: entry.description,
+      urlOrRef: entry.fileDataUrl || entry.mediaUrl || '#',
+      fileSizeOrDuration: entry.fileSizeLabel || 'Attachment',
+      fileSizeBytes: entry.fileSizeBytes,
+      isRequired: true
+    }));
 
     const assessmentItems = passingRule.assessmentIds.map(id => {
-      const repo = this.scoredAssessmentItems().find(r => r.id === id);
+      const detail = this.step2Assessments().find(a => a.assessmentId === id);
       return {
         id: `asm-${id}`,
         mode: 'reference' as const,
         assessmentId: id,
-        assessmentTitle: repo?.title || id,
+        assessmentTitle: detail?.title || id,
         passMarkPercent: passingRule.passMarkPercent,
         weightagePercent: Math.round(100 / Math.max(1, passingRule.assessmentIds.length))
       };
     });
+
+    const syncedSharedIds = this.sharedContentEntries()
+      .filter(e => e.kind === 'learning' && !!e.repositoryItemId)
+      .map(e => e.repositoryItemId!);
 
     const payload: Partial<OfflineTraining> = {
       title: this.title().trim(),
@@ -1750,11 +2446,17 @@ export class OfflineTrainingCreateComponent implements OnInit {
       competencies: [...this.competencies()],
       estimatedDays: this.estimatedDays(),
       sessionDates: [...this.sessionDates()],
-      sharedContentIds: [...this.sharedContentIds()],
+      sharedContentIds: syncedSharedIds,
+      sharedContentEntries: this.sharedContentEntries().map(e => ({ ...e })),
       batches: this.batches().map(b => ({ ...b, members: [...b.members] })),
       daySchedules: this.daySchedules().map(d => ({
         ...d,
-        venues: d.venues.map(v => ({ ...v, batchIds: [...v.batchIds], contentItemIds: [...v.contentItemIds] }))
+        venues: d.venues.map(v => ({
+          ...v,
+          batchIds: [...v.batchIds],
+          contentItemIds: (v.contentEntries || []).filter(e => e.kind === 'learning' && !!e.repositoryItemId).map(e => e.repositoryItemId!),
+          contentEntries: (v.contentEntries || []).map(e => ({ ...e }))
+        }))
       })),
       skillIds: [...this.selectedSkillIds()],
       passingRule,

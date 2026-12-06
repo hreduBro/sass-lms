@@ -1,5 +1,5 @@
 <div class="space-y-6 pb-16">
-  
+
   <!-- ========================================================================= -->
   <!-- 1. HEADER SECTION                                                         -->
   <!-- ========================================================================= -->
@@ -10,18 +10,18 @@
           <span class="material-symbols-outlined text-[14px]">workspace_premium</span>
           Credential Design Studio
         </span>
-        <span class="text-xs text-text-secondary">{{ kpi().total }} Templates in Scope</span>
+        <span class="text-xs text-text-secondary">{{ kpi().total }} Templates Available</span>
       </div>
       <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Certificate Templates</h1>
       <p class="text-xs sm:text-sm text-text-secondary mt-0.5">
-        Design, configure, and manage dynamic certificate templates with institutional branding.
+        Create, configure, and review dynamic certificate templates with structured layouts and institutional branding.
       </p>
     </div>
 
-    <!-- Action Buttons -->
+    <!-- CT-01: Single primary Create Template entry point -->
     <div class="flex items-center gap-2.5">
       @if (permissions().canCreate) {
-        <button 
+        <button
           type="button"
           (click)="openCreateWizard()"
           class="px-4 py-2.5 rounded-2xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-tenant-500/20 active:scale-95 cursor-pointer">
@@ -36,7 +36,7 @@
   <!-- 2. KPI METRICS CARDS ROW                                                  -->
   <!-- ========================================================================= -->
   <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
-    
+
     <!-- 1. Total Templates -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
@@ -48,12 +48,12 @@
       </div>
     </div>
 
-    <!-- 2. Curriculum Mappings -->
+    <!-- 2. Individual Mappings -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
-        <p class="text-xs font-bold text-purple-600 dark:text-purple-400">Curriculum Mappings</p>
+        <p class="text-xs font-bold text-purple-600 dark:text-purple-400">Individual Mappings</p>
         <h3 class="text-2xl sm:text-3xl font-black font-mono text-purple-600 dark:text-purple-400 mt-1">{{ kpi().totalMappings || 0 }}</h3>
-        <span class="text-[11px] text-purple-700 dark:text-purple-300">Attached targets</span>
+        <span class="text-[11px] text-purple-700 dark:text-purple-300">Course, Phase &amp; Plan</span>
       </div>
       <div class="w-10 h-10 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/80 flex items-center justify-center text-purple-600 dark:text-purple-400">
         <span class="material-symbols-outlined text-xl">account_tree</span>
@@ -63,7 +63,7 @@
     <!-- 3. Published & Active -->
     <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 rounded-3xl p-5 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between">
       <div>
-        <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Published & Active</p>
+        <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Published &amp; Active</p>
         <h3 class="text-2xl sm:text-3xl font-black font-mono text-slate-900 dark:text-white mt-1">{{ kpi().published }}</h3>
         <span class="text-[11px] text-slate-400 dark:text-slate-500">{{ kpi().publishedPct }}% of library</span>
       </div>
@@ -98,12 +98,12 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 3. REUSABLE DATA GRID & FILTERING                                         -->
+  <!-- 3. REUSABLE DATA GRID & FILTERING (CT-03 & CT-05 cleaned)                 -->
   <!-- ========================================================================= -->
   <app-data-grid
     [searchQuery]="searchQuery()"
     (searchChange)="onSearchChange($event)"
-    searchPlaceholder="Search by Organization Name or template code..."
+    searchPlaceholder="Search by template name, code, or author..."
     [isFilterOpen]="isFilterPanelOpen()"
     (filterToggle)="isFilterPanelOpen.set($event)"
     [activeFilterCount]="activeFilterCount()"
@@ -115,7 +115,7 @@
     [showViewSwitcher]="true"
     [itemCountText]="'Showing ' + filteredTemplates().length + ' of ' + kpi().total + ' templates'"
     filterPanelTitle="FILTER CERTIFICATE TEMPLATES"
-    filterPanelSubtitle="Filter templates across status, sharing scope, certificate type, target mapping and sorting order"
+    filterPanelSubtitle="Filter templates by lifecycle status, attached curriculum level, mapping state, and sort order"
     [currentPage]="currentPage()"
     (pageChange)="currentPage.set($event)"
     [pageSize]="pageSize()"
@@ -124,76 +124,54 @@
     [emptyStateType]="emptyStateType()"
     emptyStateIcon="workspace_premium"
     emptyStateTitle="No certificate templates found"
-    emptyStateMessage="Try clearing your search or adjusting your status, scope, type, or mapping filters."
+    emptyStateMessage="Try clearing your search or adjusting your status, curriculum level, or mapping filters."
     emptyActionLabel="Reset Filters"
     (emptyActionClick)="clearAllFilters()"
   >
-    <!-- Filter Panel Projection -->
+    <!-- Filter Panel Projection (4 clean filters: Status, Level, Mapping Status, Sort Order) -->
     <div filter-panel class="space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- 1. Status Dropdown -->
         <app-filter-section title="1. Status">
           <app-custom-select
             [options]="statusOptions"
             [clearable]="false"
             [searchable]="false"
-            [ngModel]="selectedStatus()"
-            (ngModelChange)="selectedStatus.set($event)">
+            [value]="selectedStatus()"
+            (valueChange)="onStatusFilterChange($event)">
           </app-custom-select>
         </app-filter-section>
 
-        <!-- 2. Sharing Scope Dropdown -->
-        <app-filter-section title="2. Sharing Scope">
-          <app-custom-select
-            [options]="sharingOptions"
-            [clearable]="false"
-            [searchable]="false"
-            [ngModel]="selectedSharing()"
-            (ngModelChange)="selectedSharing.set($event)">
-          </app-custom-select>
-        </app-filter-section>
-
-        <!-- 3. Type / Category Dropdown -->
-        <app-filter-section title="3. Certificate Type">
-          <app-custom-select
-            [options]="typeOptions"
-            [clearable]="false"
-            [searchable]="false"
-            [ngModel]="selectedType()"
-            (ngModelChange)="selectedType.set($event)">
-          </app-custom-select>
-        </app-filter-section>
-
-        <!-- 4. Target Type Dropdown -->
-        <app-filter-section title="4. Target Hierarchy">
+        <!-- 2. Attached Curriculum Level -->
+        <app-filter-section title="2. Curriculum Level">
           <app-custom-select
             [options]="targetTypeFilterOptions"
             [clearable]="false"
             [searchable]="false"
-            [ngModel]="selectedTargetType()"
-            (ngModelChange)="selectedTargetType.set($event)">
+            [value]="selectedTargetType()"
+            (valueChange)="onTargetTypeFilterChange($event)">
           </app-custom-select>
         </app-filter-section>
 
-        <!-- 5. Mapping State Dropdown -->
-        <app-filter-section title="5. Mapping Status">
+        <!-- 3. Mapping State Dropdown -->
+        <app-filter-section title="3. Mapping Status">
           <app-custom-select
             [options]="mappingStateFilterOptions"
             [clearable]="false"
             [searchable]="false"
-            [ngModel]="selectedMappingState()"
-            (ngModelChange)="selectedMappingState.set($event)">
+            [value]="selectedMappingState()"
+            (valueChange)="onMappingStateFilterChange($event)">
           </app-custom-select>
         </app-filter-section>
 
-        <!-- 6. Sort By Dropdown -->
-        <app-filter-section title="6. Sort Order">
+        <!-- 4. Sort By Dropdown -->
+        <app-filter-section title="4. Sort Order">
           <app-custom-select
             [options]="sortOptions"
             [clearable]="false"
             [searchable]="false"
-            [ngModel]="sortBy()"
-            (ngModelChange)="sortBy.set($event)">
+            [value]="sortBy()"
+            (valueChange)="onSortByChange($event)">
           </app-custom-select>
         </app-filter-section>
       </div>
@@ -203,28 +181,36 @@
     <div grid-view class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       @for (tmpl of paginatedTemplates(); track tmpl.id) {
         <div class="bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 hover:border-tenant-300 dark:hover:border-tenant-700/60 rounded-3xl overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col group">
-          
-          <!-- Canvas Thumbnail Header with Image and Badges -->
-          <div 
+
+          <!-- Canvas Thumbnail Header (CT-04: renders uploaded artwork or plain bordered background via CertificateRenderer) -->
+          <div
             (click)="openPreview(tmpl)"
-            class="relative w-full aspect-[16/10] bg-slate-100 dark:bg-base-200 cursor-pointer overflow-hidden border-b border-slate-200/80 dark:border-base-300">
-            
-            <!-- Background Art -->
-            <img 
-              [src]="tmpl.previewThumbnail || tmpl.background.fileUrl" 
-              [alt]="tmpl.name" 
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-              referrerpolicy="no-referrer" />
+            class="relative w-full aspect-[16/10] bg-slate-100 dark:bg-base-200 cursor-pointer overflow-hidden border-b border-slate-200/80 dark:border-base-300 flex items-center justify-center p-2.5">
+
+            <div class="w-full h-full flex items-center justify-center transition-transform duration-500 group-hover:scale-[1.03]">
+              <app-certificate-renderer
+                class="w-full max-h-full flex items-center justify-center"
+                [slotLayout]="getSlotLayout(tmpl)"
+                [orientation]="tmpl.orientation"
+                [paperSize]="tmpl.paperSize"
+                [backgroundUrl]="tmpl.background?.fileUrl || ''"
+                [backgroundMime]="tmpl.background?.mime || ''"
+                [backgroundFileName]="tmpl.background?.fileName || ''"
+                [sampleMode]="true"
+                [previewLevel]="'course'"
+                [compact]="true">
+              </app-certificate-renderer>
+            </div>
 
             <!-- Overlay preview hint -->
-            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-20">
               <span class="px-3.5 py-2 rounded-2xl bg-white/95 text-xs font-bold text-slate-800 flex items-center gap-1.5 backdrop-blur-xs shadow-md">
                 <span class="material-symbols-outlined text-sm text-pink-600">zoom_in</span> Click to Preview
               </span>
             </div>
 
-            <!-- Top Left: Status Badge -->
-            <div class="absolute top-3 left-3">
+            <!-- Top Left: Status Badge (CT-03: Top-right Sharing Scope badge removed) -->
+            <div class="absolute top-3 left-3 z-10 flex items-center gap-1.5">
               @if (tmpl.status === 'draft') {
                 <span class="bg-[#B45309] text-white text-[10px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full shadow-sm">
                   DRAFT
@@ -240,53 +226,48 @@
               }
             </div>
 
-            <!-- Top Right: Sharing Scope Badge -->
-            <div class="absolute top-3 right-3">
-              @if (tmpl.sharing.level === 'private') {
-                <span class="bg-black/75 backdrop-blur-xs text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
-                  <span class="material-symbols-outlined text-xs">lock</span>
-                  <span>Private</span>
+            <!-- Top Right: Plain background / Legacy paper note if applicable -->
+            @if (!tmpl.background?.fileUrl) {
+              <div class="absolute top-3 right-3 z-10">
+                <span class="bg-slate-900/80 backdrop-blur-xs text-slate-100 text-[10px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
+                  <span class="material-symbols-outlined text-xs text-amber-300">crop_square</span>
+                  <span>Plain Background</span>
                 </span>
-              } @else if (tmpl.sharing.level === 'lms') {
-                <span class="bg-sky-600 text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
-                  <span class="material-symbols-outlined text-xs">domain</span>
-                  <span>LMS</span>
-                </span>
-              } @else {
-                <span class="bg-purple-600 text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
-                  <span class="material-symbols-outlined text-xs">corporate_fare</span>
-                  <span>Org-Wide</span>
-                </span>
-              }
-            </div>
+              </div>
+            }
 
             <!-- Bottom Left: Paper & Orientation -->
-            <div class="absolute bottom-2.5 left-3 bg-black/75 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[10px] font-mono text-white">
-              {{ tmpl.paperSize }} • {{ tmpl.orientation | titlecase }}
+            <div class="absolute bottom-2.5 left-3 z-10 bg-black/75 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[10px] font-mono text-white">
+              {{ tmpl.paperSize }} &bull; {{ tmpl.orientation | titlecase }}
             </div>
 
-            <!-- Bottom Right: Curriculum Mappings Badge -->
+            <!-- Bottom Right: Individual Mapping Badge (CT-10) -->
             <button
               type="button"
-              (click)="openManageMappingsModal(tmpl); $event.stopPropagation()"
-              class="absolute bottom-2.5 right-3 bg-purple-950/80 hover:bg-purple-900 backdrop-blur-xs text-purple-200 border border-purple-500/40 px-2.5 py-1 rounded-lg text-[10px] font-mono flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
-              title="Curriculum Mappings">
+              (click)="openIndividualMappingModal(tmpl); $event.stopPropagation()"
+              class="absolute bottom-2.5 right-3 z-10 bg-purple-950/85 hover:bg-purple-900 backdrop-blur-xs text-purple-200 border border-purple-500/40 px-2.5 py-1 rounded-lg text-[10px] font-mono flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
+              title="View Individual Mapping">
               <span class="material-symbols-outlined text-xs text-purple-400">account_tree</span>
-              <span>{{ getMappingsForTemplate(tmpl.id).length }} Targets</span>
+              <span>{{ getMappingsForTemplate(tmpl.id).length }} Mapped</span>
             </button>
           </div>
 
           <!-- Card Body below Image -->
           <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
             <div class="space-y-2">
-              <!-- ID & Type Row -->
+              <!-- ID Row (CT-05: Credential Type removed) -->
               <div class="flex items-center justify-between text-xs">
                 <span class="font-mono text-xs font-semibold text-slate-400 dark:text-slate-500">{{ tmpl.id }}</span>
-                <span class="text-xs font-bold text-pink-600 dark:text-pink-400">{{ tmpl.type }}</span>
+                @if (tmpl.paperSize === 'Custom') {
+                  <span class="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">warning</span>
+                    Legacy Custom Size
+                  </span>
+                }
               </div>
 
               <!-- Title -->
-              <h3 
+              <h3
                 (click)="openPreview(tmpl)"
                 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white hover:text-tenant-600 dark:hover:text-tenant-400 transition-colors cursor-pointer line-clamp-1 leading-snug"
                 [title]="tmpl.name">
@@ -295,7 +276,7 @@
 
               <!-- Description -->
               <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                {{ tmpl.description || 'Custom credential design template for automated certification issuance.' }}
+                {{ tmpl.description || 'Structured certificate template for automated credential issuance.' }}
               </p>
 
               <!-- Created & Updated Info -->
@@ -313,7 +294,7 @@
 
             <!-- Card Action Footer -->
             <div class="pt-3 border-t border-slate-100 dark:border-base-300 flex items-center justify-between gap-2">
-              <button 
+              <button
                 type="button"
                 (click)="openPreview(tmpl)"
                 class="p-2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-base-200 transition-colors cursor-pointer"
@@ -321,19 +302,19 @@
                 <span class="material-symbols-outlined text-lg">visibility</span>
               </button>
 
-              <div class="flex items-center gap-1.5">
-                <!-- Manage Mappings Button -->
-                <button 
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <!-- CT-10: Read-only Individual Mapping Button -->
+                <button
                   type="button"
-                  (click)="openManageMappingsModal(tmpl)"
+                  (click)="openIndividualMappingModal(tmpl)"
                   class="px-2.5 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 rounded-xl border border-purple-200 dark:border-purple-800/60 transition-colors flex items-center gap-1 cursor-pointer"
-                  title="Curriculum Mappings">
+                  title="View Individual Mapping (Read-Only)">
                   <span class="material-symbols-outlined text-sm text-purple-600">account_tree</span>
-                  <span>Mappings ({{ getMappingsForTemplate(tmpl.id).length }})</span>
+                  <span>Mapping ({{ getMappingsForTemplate(tmpl.id).length }})</span>
                 </button>
 
                 @if (tmpl.status === 'draft') {
-                  <button 
+                  <button
                     type="button"
                     (click)="publishTemplate(tmpl)"
                     class="px-2.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-xl border border-emerald-200 dark:border-emerald-800/60 transition-colors flex items-center gap-1 cursor-pointer"
@@ -344,7 +325,7 @@
                 }
 
                 @if (permissions().canEdit) {
-                  <button 
+                  <button
                     type="button"
                     (click)="openEditWizard(tmpl)"
                     class="px-2.5 py-1.5 text-xs font-bold text-tenant-600 dark:text-tenant-400 hover:bg-tenant-50 dark:hover:bg-tenant-500/10 rounded-xl border border-tenant-200 dark:border-tenant-500/30 transition-colors flex items-center gap-1 cursor-pointer"
@@ -355,8 +336,8 @@
                 }
 
                 <!-- Action Menu Button -->
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   [id]="'btn-card-tmpl-menu-' + tmpl.id"
                   (click)="toggleTemplateActionMenu(tmpl, $event)"
                   class="template-action-menu-btn w-8 h-8 rounded-xl bg-slate-100 dark:bg-base-200 hover:bg-slate-200 dark:hover:bg-base-300 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 focus:outline-none"
@@ -372,18 +353,16 @@
       }
     </div>
 
-    <!-- Table View Projection -->
+    <!-- Table View Projection (CT-03: Sharing Scope column removed; CT-05: Type removed) -->
     <div table-view class="bg-base-100 border border-base-300 rounded-3xl overflow-hidden shadow-2xs">
       <div class="overflow-x-auto min-h-[360px]">
         <table class="w-full text-left text-xs text-text-primary border-collapse">
           <thead class="bg-base-200/50 text-[11px] font-bold uppercase tracking-wider text-text-secondary border-b border-base-300 select-none">
             <tr>
-              <th class="py-3.5 px-4 min-w-[200px]">Template</th>
-              <th class="py-3.5 px-4 min-w-[140px]">ID & Type</th>
+              <th class="py-3.5 px-4 min-w-[220px]">Template</th>
+              <th class="py-3.5 px-4 min-w-[140px]">Template ID</th>
               <th class="py-3.5 px-4 min-w-[100px]">Status</th>
-              <th class="py-3.5 px-4 min-w-[140px]">Sharing Scope</th>
-              <th class="py-3.5 px-4 min-w-[130px]">Curriculum Mappings</th>
-              <th class="py-3.5 px-4 min-w-[100px]">Usage</th>
+              <th class="py-3.5 px-4 min-w-[150px]">Individual Mapping</th>
               <th class="py-3.5 px-4 min-w-[140px]">Created By</th>
               <th class="py-3.5 px-4 min-w-[120px]">Updated</th>
               <th class="py-3.5 px-4 text-center sticky right-0 bg-base-200 dark:bg-base-300 z-10 w-[70px] min-w-[70px] border-b border-l border-base-300 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">Actions</th>
@@ -395,66 +374,55 @@
                 <!-- Thumbnail & Name -->
                 <td class="py-3.5 px-4">
                   <div class="flex items-center gap-3">
-                    <img 
-                      [src]="tmpl.previewThumbnail || tmpl.background.fileUrl" 
-                      [alt]="tmpl.name" 
-                      class="w-12 h-8 rounded-lg object-cover border border-base-300 shrink-0" 
-                      referrerpolicy="no-referrer" />
+                    @if (hasArtworkImage(tmpl)) {
+                      <img
+                        [src]="tmpl.background?.fileUrl"
+                        [alt]="tmpl.name"
+                        class="w-12 h-8 rounded-lg object-cover border border-base-300 shrink-0"
+                        referrerpolicy="no-referrer" />
+                    } @else {
+                      <div class="w-12 h-8 rounded-lg bg-white dark:bg-base-200 border-2 border-slate-700/70 dark:border-slate-400/60 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-sm text-amber-600">workspace_premium</span>
+                      </div>
+                    }
                     <div>
-                      <a 
+                      <a
                         (click)="openPreview(tmpl)"
                         class="font-semibold text-text-primary hover:text-tenant-500 cursor-pointer block">
                         {{ tmpl.name }}
                       </a>
-                      <span class="text-[10px] text-text-secondary">{{ tmpl.paperSize }} • {{ tmpl.orientation | titlecase }}</span>
+                      <span class="text-[10px] text-text-secondary">
+                        {{ tmpl.paperSize }} &bull; {{ tmpl.orientation | titlecase }}
+                        @if (!tmpl.background?.fileUrl) {
+                          &bull; Plain Background
+                        }
+                      </span>
                     </div>
                   </div>
                 </td>
 
-                <!-- ID & Type -->
+                <!-- Template ID -->
                 <td class="py-3.5 px-4">
                   <span class="font-mono text-text-primary block">{{ tmpl.id }}</span>
-                  <span class="text-tenant-600 dark:text-tenant-400 text-[11px] font-semibold">{{ tmpl.type }}</span>
                 </td>
 
                 <!-- Status -->
                 <td class="py-3.5 px-4">
-                  <span 
-                    class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border"
-                    [ngClass]="getStatusBadgeClass(tmpl.status)">
+                  <span [class]="'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ' + getStatusBadgeClass(tmpl.status)">
                     {{ tmpl.status }}
                   </span>
                 </td>
 
-                <!-- Sharing -->
-                <td class="py-3.5 px-4">
-                  <span 
-                    class="px-2 py-0.5 rounded-full text-[10px] font-medium border flex items-center gap-1 w-max"
-                    [ngClass]="getSharingBadgeClass(tmpl.sharing.level)">
-                    <span class="material-symbols-outlined text-[11px]">
-                      {{ tmpl.sharing.level === 'organization' ? 'corporate_fare' : (tmpl.sharing.level === 'lms' ? 'domain' : 'lock') }}
-                    </span>
-                    {{ tmpl.sharing.level | titlecase }}
-                  </span>
-                </td>
-
-                <!-- Curriculum Mappings -->
+                <!-- Individual Mapping (CT-10) -->
                 <td class="py-3.5 px-4 font-semibold text-text-primary">
                   <button
                     type="button"
-                    (click)="openManageMappingsModal(tmpl); $event.stopPropagation()"
+                    (click)="openIndividualMappingModal(tmpl); $event.stopPropagation()"
                     class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-purple-50 dark:bg-base-200 dark:hover:bg-purple-950/40 text-slate-700 dark:text-slate-200 hover:text-purple-700 dark:hover:text-purple-300 border border-slate-200 dark:border-base-300 hover:border-purple-200 dark:hover:border-purple-800 transition-all cursor-pointer"
-                    title="View and manage curriculum targets">
+                    title="View attached courses, phases, and plans">
                     <span class="material-symbols-outlined text-sm text-purple-600 dark:text-purple-400">account_tree</span>
                     <span>{{ getMappingsForTemplate(tmpl.id).length }} Targets</span>
                   </button>
-                </td>
-
-                <!-- Usage -->
-                <td class="py-3.5 px-4">
-                  <span class="px-2 py-0.5 rounded-md bg-tenant-50 dark:bg-tenant-500/20 text-tenant-700 dark:text-tenant-300 text-[11px] border border-tenant-500/30">
-                    {{ tmpl.usageCount }} phases
-                  </span>
                 </td>
 
                 <!-- Created By -->
@@ -468,12 +436,12 @@
                 </td>
 
                 <!-- Actions Sticky Column -->
-                <td 
+                <td
                   class="py-3.5 px-4 text-center whitespace-nowrap sticky right-0 bg-base-100 dark:bg-base-100 group-hover:bg-slate-50 dark:group-hover:bg-base-200 transition-colors z-10 w-[70px] min-w-[70px] border-b border-l border-base-300/60 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]"
                   (click)="$event.stopPropagation()">
                   <div class="flex items-center justify-center">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       [id]="'btn-table-tmpl-menu-' + tmpl.id"
                       (click)="toggleTemplateActionMenu(tmpl, $event)"
                       class="template-action-menu-btn w-8 h-8 rounded-xl bg-slate-100 dark:bg-base-200 hover:bg-slate-200 dark:hover:bg-base-300 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 focus:outline-none"
@@ -493,103 +461,105 @@
   </app-data-grid>
 
   <!-- ================================================================= -->
-  <!-- FULL PREVIEW MODAL                                                -->
+  <!-- FULL PREVIEW MODAL (Fixed 5-Slot Renderer + Course/Phase/Plan)    -->
   <!-- ================================================================= -->
   @if (previewModalTemplate(); as tmpl) {
-    <div 
+    <div
       class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen z-[99999] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
       (click)="closePreview()">
-      <div 
-        class="relative bg-base-100 border border-base-300 rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-modal-card m-auto"
+      <div
+        class="relative bg-base-100 border border-base-300 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-modal-card m-auto"
         (click)="$event.stopPropagation()">
-        
-        <!-- Modal Header -->
-        <div class="px-6 py-4 bg-base-200 border-b border-base-300 flex items-center justify-between gap-4">
+
+        <!-- Modal Header (CT-05: no Credential Type in subtitle) -->
+        <div class="px-6 py-4 bg-base-200 border-b border-base-300 flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-3">
             <span class="material-symbols-outlined text-tenant-500">workspace_premium</span>
             <div>
               <h3 class="text-base font-bold text-text-primary">{{ tmpl.name }}</h3>
-              <p class="text-xs text-text-secondary">
-                {{ tmpl.id }} • {{ tmpl.type }} • {{ tmpl.paperSize }} ({{ tmpl.orientation }})
+              <p class="text-xs text-text-secondary font-mono">
+                {{ tmpl.id }} &bull; {{ tmpl.paperSize }} ({{ tmpl.orientation | titlecase }})
               </p>
             </div>
           </div>
 
-          <div class="flex items-center gap-3">
-            <!-- Sample Data Toggle -->
-            <label class="flex items-center gap-2 text-xs text-text-primary cursor-pointer bg-base-100 px-3 py-1.5 rounded-xl border border-base-300 shadow-xs">
-              <input 
-                type="checkbox" 
-                [checked]="previewSampleData()" 
-                (change)="previewSampleData.set(!previewSampleData())"
-                class="rounded accent-tenant-500 focus:ring-0" />
-              <span>Realistic Sample Rendering</span>
-            </label>
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- CT-08: Curriculum Level Preview Switcher -->
+            <div class="flex items-center bg-base-100 p-1 rounded-xl border border-base-300 text-[11px]">
+              <button
+                type="button"
+                (click)="previewLevel.set('course')"
+                [class]="previewLevel() === 'course'
+                  ? 'px-2.5 py-1 rounded-lg font-bold bg-tenant-500 text-white shadow-xs cursor-pointer'
+                  : 'px-2.5 py-1 rounded-lg font-semibold text-text-secondary hover:text-text-primary cursor-pointer'">
+                Course
+              </button>
+              <button
+                type="button"
+                (click)="previewLevel.set('phase')"
+                [class]="previewLevel() === 'phase'
+                  ? 'px-2.5 py-1 rounded-lg font-bold bg-tenant-500 text-white shadow-xs cursor-pointer'
+                  : 'px-2.5 py-1 rounded-lg font-semibold text-text-secondary hover:text-text-primary cursor-pointer'">
+                Phase
+              </button>
+              <button
+                type="button"
+                (click)="previewLevel.set('plan')"
+                [class]="previewLevel() === 'plan'
+                  ? 'px-2.5 py-1 rounded-lg font-bold bg-tenant-500 text-white shadow-xs cursor-pointer'
+                  : 'px-2.5 py-1 rounded-lg font-semibold text-text-secondary hover:text-text-primary cursor-pointer'">
+                Plan
+              </button>
+            </div>
 
-            <button 
+            <!-- Sample Data Toggle -->
+            <div class="flex items-center gap-2 text-xs text-text-primary bg-base-100 px-3 py-1.5 rounded-xl border border-base-300 shadow-xs">
+              <app-custom-switch
+                size="sm"
+                [showStatusLabel]="false"
+                [checked]="previewSampleData()"
+                (checkedChange)="previewSampleData.set($event)">
+              </app-custom-switch>
+              <span class="font-medium">Realistic Sample</span>
+            </div>
+
+            <button
               type="button"
               (click)="closePreview()"
-              class="p-1.5 text-text-secondary hover:text-text-primary rounded-xl hover:bg-base-200 transition-colors">
+              class="p-1.5 text-text-secondary hover:text-text-primary rounded-xl hover:bg-base-300 transition-colors cursor-pointer">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
         </div>
 
-        <!-- Modal Body: High Resolution Preview Canvas -->
-        <div class="p-6 flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center">
-          <div 
-            class="relative w-full max-w-4xl shadow-2xl rounded overflow-hidden select-none bg-base-100"
-            [style.aspect-ratio]="tmpl.orientation === 'portrait' ? '2480 / 3508' : '3508 / 2480'">
-            
-            <img 
-              [src]="tmpl.background.fileUrl" 
-              [alt]="tmpl.name" 
-              class="w-full h-full object-cover pointer-events-none" 
-              referrerpolicy="no-referrer" />
+        <!-- Modal Body: Structured 5-Slot Certificate Renderer -->
+        <div class="p-6 flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-3">
+          @if (!tmpl.background?.fileUrl) {
+            <div class="w-full max-w-4xl px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+              <span class="material-symbols-outlined text-base text-amber-600">info</span>
+              <span>No custom certificate artwork uploaded — rendering on plain bordered background.</span>
+            </div>
+          }
 
-            <!-- Rendered Elements -->
-            @for (el of tmpl.elements; track el.id) {
-              <div 
-                class="absolute pointer-events-none"
-                [style.left]="el.x + '%'"
-                [style.top]="el.y + '%'"
-                [style.width]="el.w + '%'"
-                [style.height]="el.h + '%'"
-                [style.z-index]="el.z">
-                
-                <div 
-                  class="w-full h-full flex flex-col justify-center overflow-hidden px-1"
-                  [style.font-family]="el.style.fontFamily"
-                  [style.font-size]="(el.style.fontSizePt * 0.9) + 'px'"
-                  [style.font-weight]="el.style.bold ? '700' : '400'"
-                  [style.font-style]="el.style.italic ? 'italic' : 'normal'"
-                  [style.text-decoration]="el.style.underline ? 'underline' : 'none'"
-                  [style.color]="el.style.color"
-                  [style.text-align]="el.style.align">
-                  
-                  @if (el.kind === 'placeholder' && el.token === '{{verification_qr}}') {
-                    <div class="w-full h-full flex items-center justify-center">
-                      <div class="aspect-square h-full bg-white p-1 rounded shadow flex items-center justify-center">
-                        <span class="material-symbols-outlined text-slate-900 text-2xl">qr_code_2</span>
-                      </div>
-                    </div>
-                  } @else {
-                    <span class="leading-tight select-none">
-                      {{ getSampleValue(el) }}
-                    </span>
-                  }
-                </div>
-              </div>
-            }
+          <div class="w-full max-w-4xl flex items-center justify-center">
+            <app-certificate-renderer
+              class="w-full"
+              [slotLayout]="getSlotLayout(tmpl)"
+              [orientation]="tmpl.orientation"
+              [paperSize]="tmpl.paperSize"
+              [backgroundUrl]="tmpl.background?.fileUrl || ''"
+              [backgroundMime]="tmpl.background?.mime || ''"
+              [backgroundFileName]="tmpl.background?.fileName || ''"
+              [sampleMode]="previewSampleData()"
+              [previewLevel]="previewLevel()">
+            </app-certificate-renderer>
           </div>
         </div>
 
         <!-- Modal Footer -->
-        <div class="px-6 py-4 bg-base-200 border-t border-base-300 flex items-center justify-between gap-3">
+        <div class="px-6 py-4 bg-base-200 border-t border-base-300 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <span 
-              class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border"
-              [ngClass]="getStatusBadgeClass(tmpl.status)">
+            <span [class]="'px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ' + getStatusBadgeClass(tmpl.status)">
               {{ tmpl.status }}
             </span>
             <span class="text-xs text-text-secondary">
@@ -599,19 +569,19 @@
 
           <div class="flex items-center gap-2">
             @if (permissions().canEdit) {
-              <button 
+              <button
                 type="button"
                 (click)="openEditWizard(tmpl); closePreview()"
-                class="px-4 py-2 text-xs font-semibold text-white bg-tenant-500 hover:bg-tenant-600 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm">
+                class="px-4 py-2 text-xs font-semibold text-white bg-tenant-500 hover:bg-tenant-600 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer">
                 <span class="material-symbols-outlined text-sm">edit</span>
-                Edit in Designer
+                Edit Template
               </button>
             }
 
-            <button 
+            <button
               type="button"
               (click)="closePreview()"
-              class="px-4 py-2 text-xs font-medium text-text-primary bg-base-100 hover:bg-base-200 border border-base-300 rounded-xl transition-colors">
+              class="px-4 py-2 text-xs font-medium text-text-primary bg-base-100 hover:bg-base-200 border border-base-300 rounded-xl transition-colors cursor-pointer">
               Close Preview
             </button>
           </div>
@@ -620,27 +590,24 @@
     </div>
   }
 
-  <!-- FLOATING POPUP ACTION MENU (Matching Skill Repository & Badge Grid) -->
+  <!-- FLOATING POPUP ACTION MENU -->
   @if (activeMenuTemplate(); as tmpl) {
-    <!-- Invisible backdrop to dismiss on click outside -->
     <div class="fixed inset-0 z-[9998] cursor-default bg-transparent" (click)="closeActionMenu()"></div>
 
     <div
-      class="template-action-menu-dropdown fixed z-[9999] w-52 bg-white dark:bg-base-100 rounded-2xl shadow-xl border border-slate-200/80 dark:border-base-300 py-1.5 text-xs text-text-primary animate-in fade-in zoom-in-95 duration-100 select-none"
+      class="template-action-menu-dropdown fixed z-[9999] w-56 bg-white dark:bg-base-100 rounded-2xl shadow-xl border border-slate-200/80 dark:border-base-300 py-1.5 text-xs text-text-primary animate-in fade-in zoom-in-95 duration-100 select-none"
       [style.top.px]="menuPosition().top"
       [style.left.px]="menuPosition().left"
       (click)="$event.stopPropagation()">
 
-      <!-- Header: ID & Status Badge -->
       <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-secondary border-b border-base-200 dark:border-base-300 flex items-center justify-between">
         <span class="font-mono">{{ tmpl.id }}</span>
-        <span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase border" [ngClass]="getStatusBadgeClass(tmpl.status)">
+        <span [class]="'text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase border ' + getStatusBadgeClass(tmpl.status)">
           {{ tmpl.status }}
         </span>
       </div>
 
-      <!-- Preview Template -->
-      <button 
+      <button
         type="button"
         (click)="previewTemplateFromMenu()"
         class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-base-200 flex items-center gap-2 font-medium cursor-pointer transition-colors">
@@ -648,7 +615,6 @@
         <span>Preview Template</span>
       </button>
 
-      <!-- Edit Template -->
       @if (permissions().canEdit) {
         <button
           type="button"
@@ -659,16 +625,15 @@
         </button>
       }
 
-      <!-- Manage Mappings -->
-      <button 
+      <!-- CT-10: Read-only Individual Mapping -->
+      <button
         type="button"
-        (click)="manageMappingsFromMenu()"
+        (click)="viewIndividualMappingFromMenu()"
         class="w-full text-left px-3.5 py-2 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 flex items-center gap-2 font-medium cursor-pointer transition-colors">
         <span class="material-symbols-outlined text-base text-purple-600">account_tree</span>
-        <span>Manage Mappings</span>
+        <span>Individual Mapping</span>
       </button>
 
-      <!-- Duplicate as Draft -->
       @if (permissions().canDuplicate) {
         <button
           type="button"
@@ -679,7 +644,6 @@
         </button>
       }
 
-      <!-- Publish Template (if draft) -->
       @if (tmpl.status === 'draft' && (permissions().canPublish || permissions().canEdit)) {
         <button
           type="button"
@@ -690,7 +654,6 @@
         </button>
       }
 
-      <!-- Archive Template (if published) -->
       @if (tmpl.status === 'published' && permissions().canArchive) {
         <button
           type="button"
@@ -701,7 +664,6 @@
         </button>
       }
 
-      <!-- Delete Draft Template (if draft) -->
       @if (tmpl.status === 'draft' && permissions().canDelete) {
         <div class="border-t border-base-200 dark:border-base-300 my-1"></div>
         <button
@@ -715,30 +677,37 @@
     </div>
   }
 
-  <!-- POLYMORPHIC CERTIFICATE MAPPING MODAL -->
+  <!-- ========================================================================= -->
+  <!-- CT-10: INDIVIDUAL MAPPING MODAL (READ-ONLY LIST ONLY)                     -->
+  <!-- ========================================================================= -->
   @if (isMappingModalOpen() && mappingTemplate(); as tmpl) {
-    <div 
+    <div
       class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-[999999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
       (click)="onMappingBackdropClick($event)">
-      
-      <div 
+
+      <div
         class="bg-base-100 rounded-3xl border border-base-300 shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh] my-auto"
         (click)="$event.stopPropagation()">
-        
+
         <!-- Modal Header -->
         <div class="flex items-center justify-between p-5 border-b border-base-300 bg-base-200 shrink-0">
-          <div class="flex items-center gap-3">
-            <!-- Certificate Thumbnail -->
-            <div class="w-12 h-8 bg-base-100 rounded-lg border border-base-300 overflow-hidden shrink-0 shadow-xs">
-              <img 
-                [src]="tmpl.previewThumbnail || tmpl.background.fileUrl" 
-                [alt]="tmpl.name" 
-                class="w-full h-full object-cover" 
-                referrerpolicy="no-referrer" />
-            </div>
+          <div class="flex items-center gap-3 min-w-0">
+            @if (hasArtworkImage(tmpl)) {
+              <div class="w-12 h-8 bg-base-100 rounded-lg border border-base-300 overflow-hidden shrink-0 shadow-xs">
+                <img
+                  [src]="tmpl.background?.fileUrl"
+                  [alt]="tmpl.name"
+                  class="w-full h-full object-cover"
+                  referrerpolicy="no-referrer" />
+              </div>
+            } @else {
+              <div class="w-12 h-8 rounded-lg bg-white dark:bg-base-100 border-2 border-slate-700/70 dark:border-slate-400/60 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-sm text-amber-600">workspace_premium</span>
+              </div>
+            }
 
-            <div>
-              <div class="flex items-center gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
                 <h3 class="text-sm font-bold text-text-primary truncate max-w-md">{{ tmpl.name }}</h3>
                 <span class="text-[10px] font-mono text-text-secondary bg-base-100 px-1.5 py-0.5 rounded border border-base-300">
                   {{ tmpl.id }}
@@ -746,167 +715,99 @@
               </div>
               <p class="text-xs text-text-secondary mt-0.5 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-xs text-purple-600">account_tree</span>
-                <span>Curriculum Mapping • Polymorphic Target Association</span>
+                <span>Individual Mapping &bull; Read-Only Attachment Overview</span>
               </p>
             </div>
           </div>
 
-          <button 
-            type="button" 
-            (click)="closeMappingModal()" 
-            class="w-8 h-8 rounded-full hover:bg-base-300 text-text-secondary hover:text-text-primary flex items-center justify-center transition-colors cursor-pointer"
+          <button
+            type="button"
+            (click)="closeMappingModal()"
+            class="w-8 h-8 rounded-full hover:bg-base-300 text-text-secondary hover:text-text-primary flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Close">
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
 
-        <!-- Modal Body (Scrollable) -->
-        <div class="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
-          <!-- 1. Attach to Learning Target Card -->
-          <div class="p-5 rounded-2xl bg-base-200/60 border border-base-300 space-y-4">
-            <div class="flex items-center justify-between">
-              <h4 class="font-bold text-text-primary flex items-center gap-2">
-                <span class="material-symbols-outlined text-purple-600 text-base">add_link</span>
-                <span>Attach to Curriculum Target</span>
-              </h4>
-              <span class="text-[11px] text-text-secondary">Auto-issuance configuration</span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <!-- Target Type -->
-              <div>
-                <label class="block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1">
-                  Target Type
-                </label>
-                <app-custom-select
-                  [options]="mappingTargetTypeOptions"
-                  [clearable]="false"
-                  placeholder="Select target type..."
-                  [ngModel]="mappingTargetType()"
-                  (ngModelChange)="onMappingTargetTypeChange($event)"
-                  leadingIcon="account_tree">
-                </app-custom-select>
-              </div>
-
-              <!-- Target Item -->
-              <div class="sm:col-span-2">
-                <label class="block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1">
-                  Select Target Item
-                </label>
-                <app-custom-select
-                  [options]="mappingTargetItemOptions()"
-                  [searchable]="true"
-                  [clearable]="true"
-                  placeholder="-- Choose Target Item --"
-                  [ngModel]="mappingTargetId()"
-                  (ngModelChange)="onMappingTargetItemChange($event)"
-                  leadingIcon="search">
-                </app-custom-select>
-              </div>
-            </div>
-
-            <!-- Attach button -->
-            <div class="flex justify-end pt-1">
-              <button
-                type="button"
-                (click)="addMapping()"
-                [disabled]="!mappingTargetId()"
-                class="px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-tenant-600 hover:bg-tenant-700 shadow-sm">
-                <span class="material-symbols-outlined text-base">link</span>
-                <span>Save Mapping</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 2. Currently Attached Targets -->
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <h4 class="font-bold text-text-primary flex items-center gap-2">
-                <span class="material-symbols-outlined text-purple-600 text-base">hub</span>
-                <span>Attached Learning Targets</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
-                  {{ getMappingsForTemplate(tmpl.id).length }}
-                </span>
-              </h4>
-              <span class="text-[11px] text-text-secondary">
-                {{ getMappingsForTemplate(tmpl.id).length > 0 ? 'Active in curriculum' : 'No active links' }}
+        <!-- Modal Body: Read-only Table Only (No Attach Form, No Unmap Actions) -->
+        <div class="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-text-primary flex items-center gap-2">
+              <span class="material-symbols-outlined text-purple-600 text-base">hub</span>
+              <span>Attached Curriculum Targets</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                {{ getMappingsForTemplate(tmpl.id).length }}
               </span>
-            </div>
-
-            @if (getMappingsForTemplate(tmpl.id).length === 0) {
-              <!-- Empty State -->
-              <div class="p-8 rounded-2xl border border-dashed border-base-300 bg-base-100 flex flex-col items-center justify-center text-center space-y-2">
-                <div class="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-2xl">account_tree</span>
-                </div>
-                <h5 class="text-sm font-bold text-text-primary">No Learning Targets Mapped Yet</h5>
-                <p class="text-xs text-text-secondary max-w-sm">
-                  This certificate template is not currently linked to any course, training plan, phase, or content asset. Use the form above to map it.
-                </p>
-              </div>
-            } @else {
-              <!-- Mappings Table/List -->
-              <div class="rounded-2xl border border-base-300 overflow-hidden bg-base-100 shadow-2xs">
-                <table class="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr class="bg-base-200/70 border-b border-base-300 text-[10px] font-bold text-text-secondary uppercase tracking-wider">
-                      <th class="py-2.5 px-3">Target Name & ID</th>
-                      <th class="py-2.5 px-3">Type</th>
-                      <th class="py-2.5 px-3">Mapped On</th>
-                      <th class="py-2.5 px-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-base-200 dark:divide-base-300">
-                    @for (mapping of getMappingsForTemplate(tmpl.id); track mapping.id) {
-                      <tr class="hover:bg-slate-50/80 dark:hover:bg-base-200/40 transition-colors">
-                        <td class="py-3 px-3">
-                          <div class="font-semibold text-text-primary">{{ mapping.targetName }}</div>
-                          <div class="text-[10px] font-mono text-text-secondary">{{ mapping.targetId }}</div>
-                        </td>
-                        <td class="py-3 px-3">
-                          <span 
-                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase tracking-wider"
-                            [class]="getTargetTypeColor(mapping.targetType)">
-                            <span class="material-symbols-outlined text-xs">
-                              {{ mapping.targetType === 'plan' ? 'assignment' : mapping.targetType === 'phase' ? 'step' : mapping.targetType === 'content' ? 'article' : 'school' }}
-                            </span>
-                            {{ mapping.targetType }}
-                          </span>
-                        </td>
-                        <td class="py-3 px-3 text-text-secondary text-[11px]">
-                          {{ mapping.createdAt | date:'mediumDate' }}
-                        </td>
-                        <td class="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            (click)="unmapCertificate(tmpl.id, mapping.targetType, mapping.targetId)"
-                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-semibold transition-colors cursor-pointer border border-transparent hover:border-rose-200 dark:hover:border-rose-900"
-                            title="Unmap this target">
-                            <span class="material-symbols-outlined text-sm">link_off</span>
-                            <span>Unmap</span>
-                          </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            </h4>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-base-200 text-text-secondary border border-base-300">
+              Read-Only
+            </span>
           </div>
+
+          @if (getMappingsForTemplate(tmpl.id).length === 0) {
+            <!-- Exact CT-10 Empty State -->
+            <div class="p-10 rounded-2xl border border-dashed border-base-300 bg-base-100 flex flex-col items-center justify-center text-center space-y-2.5">
+              <div class="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                <span class="material-symbols-outlined text-2xl">account_tree</span>
+              </div>
+              <p class="text-sm font-semibold text-text-primary max-w-md">
+                This template is not attached to any course, phase or plan.
+              </p>
+              <p class="text-xs text-text-secondary max-w-sm">
+                To attach this template, select it inside a Course, Phase, or Plan configuration.
+              </p>
+            </div>
+          } @else {
+            <!-- Exact CT-10 Read-Only Columns: Target Name | Level | LMS | Attached On -->
+            <div class="rounded-2xl border border-base-300 overflow-hidden bg-base-100 shadow-2xs">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-base-200/70 border-b border-base-300 text-[10px] font-bold text-text-secondary uppercase tracking-wider">
+                    <th class="py-3 px-4">Target Name</th>
+                    <th class="py-3 px-4">Level</th>
+                    <th class="py-3 px-4">LMS</th>
+                    <th class="py-3 px-4 text-right">Attached On</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-base-200 dark:divide-base-300">
+                  @for (mapping of getMappingsForTemplate(tmpl.id); track mapping.mappingId) {
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-base-200/40 transition-colors">
+                      <td class="py-3 px-4">
+                        <div class="font-semibold text-text-primary">{{ mapping.targetName }}</div>
+                        <div class="text-[10px] font-mono text-text-secondary">{{ mapping.targetId }}</div>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span [class]="'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase tracking-wider ' + getTargetTypeColor(mapping.targetType)">
+                          <span class="material-symbols-outlined text-xs">{{ getMappingLevelIcon(mapping.targetType) }}</span>
+                          {{ getMappingLevelLabel(mapping.targetType) }}
+                        </span>
+                      </td>
+                      <td class="py-3 px-4 text-text-secondary font-medium">
+                        {{ getMappingLmsLabel(mapping) }}
+                      </td>
+                      <td class="py-3 px-4 text-right font-mono text-text-secondary text-[11px]">
+                        {{ mapping.mappedAt }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         </div>
 
         <!-- Modal Footer -->
-        <div class="flex items-center justify-between p-4 border-t border-base-300 bg-base-200 shrink-0">
+        <div class="flex items-center justify-between gap-4 p-4 border-t border-base-300 bg-base-200 shrink-0">
           <div class="flex items-center gap-1.5 text-text-secondary text-[11px]">
             <span class="material-symbols-outlined text-sm text-purple-600">info</span>
-            <span>Templates with active mappings are protected from accidental deletion.</span>
+            <span>Read-only list. Manage attachments from Course, Phase, or Plan configuration.</span>
           </div>
 
-          <button 
-            type="button" 
-            (click)="closeMappingModal()" 
-            class="px-4 py-2 bg-base-100 hover:bg-base-300 text-text-primary text-xs font-bold rounded-xl border border-base-300 transition-colors cursor-pointer">
-            Done
+          <button
+            type="button"
+            (click)="closeMappingModal()"
+            class="px-4 py-2 bg-base-100 hover:bg-base-300 text-text-primary text-xs font-bold rounded-xl border border-base-300 transition-colors cursor-pointer shrink-0">
+            Close
           </button>
         </div>
       </div>

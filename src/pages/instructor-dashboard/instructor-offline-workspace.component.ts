@@ -4,6 +4,9 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { LmsDataService } from '../../services/lms-data.service';
 import {
   OfflineTraining,
+  OfflineVenueRow,
+  OfflineTrainingContentEntry,
+  OFFLINE_UPLOAD_TYPE_CONFIG,
   AttendanceStatus,
   OfflineBatchMember,
   formatRecurrenceSummary
@@ -44,21 +47,92 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
     return t.passingRule ? t.passingRule.quizScoreEnabled : (t.assessments?.length || 0) > 0;
   });
 
+  // OT-14: Active Venue / Session Scope Selector (Instructor only downloads Shared OR this row's Own content)
+  selectedSessionRowKey = signal<string>('');
+
+  sessionRowOptions = computed<Array<{
+    key: string;
+    dayNumber: number;
+    date: string;
+    venueId: string;
+    venueName: string;
+    roomName?: string;
+    instructorId: string;
+    instructorName: string;
+    contentOverride: boolean;
+    row: OfflineVenueRow;
+  }>>(() => {
+    const t = this.training();
+    if (!t?.daySchedules) return [];
+    const list: Array<{
+      key: string;
+      dayNumber: number;
+      date: string;
+      venueId: string;
+      venueName: string;
+      roomName?: string;
+      instructorId: string;
+      instructorName: string;
+      contentOverride: boolean;
+      row: OfflineVenueRow;
+    }> = [];
+    for (const d of t.daySchedules) {
+      for (const v of d.venues) {
+        list.push({
+          key: `${d.date}::${v.id}`,
+          dayNumber: d.dayNumber,
+          date: d.date,
+          venueId: v.venueId,
+          venueName: v.venueName || 'Venue',
+          roomName: v.roomName,
+          instructorId: v.instructorId,
+          instructorName: v.instructorName,
+          contentOverride: !!v.contentOverride,
+          row: v
+        });
+      }
+    }
+    return list;
+  });
+
+  activeSessionRow = computed(() => {
+    const opts = this.sessionRowOptions();
+    if (opts.length === 0) return null;
+    const key = this.selectedSessionRowKey();
+    return opts.find(o => o.key === key) || opts[0];
+  });
+
   linkedAssessments = computed(() => {
     const t = this.training();
-    if (!t?.passingRule?.quizScoreEnabled) return [];
+    if (!t) return [];
     const repo = this.lmsData.activeLmsRepositoryItems();
-    return (t.passingRule.assessmentIds || []).map(id => {
+    const step2Entries: OfflineTrainingContentEntry[] = [
+      ...(t.sharedContentEntries || []),
+      ...((this.activeSessionRow()?.row.contentOverride ? this.activeSessionRow()?.row.contentEntries : []) || [])
+    ].filter(e => e.kind === 'assessment');
+
+    const ids = t.passingRule?.quizScoreEnabled
+      ? (t.passingRule.assessmentIds || [])
+      : step2Entries.map(e => e.assessmentId || e.repositoryItemId || e.id);
+
+    const uniqueIds = Array.from(new Set(ids));
+    return uniqueIds.map(id => {
       const item = repo.find(r => r.id === id);
-      const gradingLabel = item ? (this.lmsData.getRepositoryItemGradingLabel(item) || 'Auto') : 'Auto';
+      const entry = step2Entries.find(e => e.assessmentId === id || e.repositoryItemId === id);
+      const rawGrading = item ? (this.lmsData.getRepositoryItemGradingLabel(item) || 'Auto') : '';
+      const isManual = item ? rawGrading === 'Needs manual grading' : entry?.gradingMode === 'manual';
       return {
         id,
-        title: item?.title || id,
-        type: item?.type || 'Assessment',
-        gradingLabel,
-        isManual: gradingLabel === 'Needs manual grading'
+        title: item?.title || entry?.title || id,
+        type: item?.type || entry?.assessmentType || 'Assessment',
+        gradingLabel: isManual ? 'Manual grading' : 'System-based marking',
+        isManual
       };
     });
+  });
+
+  hasManualGrading = computed<boolean>(() => {
+    return this.linkedAssessments().some(a => a.isManual);
   });
 
   // OT-14 Rule: Where an assessment is system-graded, marks post automatically and instructor sees results only.
@@ -74,48 +148,91 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
     return formatRecurrenceSummary(t.sessionDates || [], t.publishing);
   });
 
-  // Action 1: Downloadable Content List (Shared + Venue Overridden)
-  downloadableMaterials = computed(() => {
+  // OT-14 Action 1: Scoped Downloadable Content List (Active Session Row's Own override OR Shared Default — never leaks other venues)
+  downloadableMaterials = computed<Array<{
+    id: string;
+    title: string;
+    type: string;
+    source: 'uploaded' | 'repository';
+    scope: string;
+    isOwn: boolean;
+    size: string;
+    fileName: string;
+    downloadable: boolean;
+    fileDataUrl?: string;
+    icon: string;
+  }>>(() => {
     const t = this.training();
     if (!t) return [];
     const repo = this.lmsData.activeLmsRepositoryItems();
-    const list: Array<{ id: string; title: string; type: string; scope: string; size: string; fileName: string }> = [];
+    const session = this.activeSessionRow();
+    const useOwn = !!session?.contentOverride && (
+      (session.row.contentEntries && session.row.contentEntries.length > 0) ||
+      (session.row.contentItemIds && session.row.contentItemIds.length > 0)
+    );
 
-    (t.sharedContentIds || []).forEach(id => {
-      const item = repo.find(r => r.id === id);
-      if (item) {
-        const cfg = item.contentConfig as Record<string, any> | undefined;
-        list.push({
-          id: `shared-${id}`,
-          title: item.title,
-          type: item.type,
-          scope: 'Shared Default (All Venues)',
-          size: cfg?.['fileSize'] || (cfg?.['durationMinutes'] ? `${cfg['durationMinutes']} mins` : '4.2 MB'),
-          fileName: cfg?.['fileName'] || `${item.title.slice(0, 32).replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`
+    const scopeLabel = useOwn && session
+      ? `Own · Day ${session.dayNumber} (${session.date}) · ${session.venueName}`
+      : 'Shared Default';
+
+    const mapEntries = (entries: OfflineTrainingContentEntry[], isOwn: boolean) =>
+      entries
+        .filter(e => e.kind === 'learning')
+        .map(e => {
+          const repoItem = e.repositoryItemId ? repo.find(r => r.id === e.repositoryItemId) : undefined;
+          const cfg = repoItem?.contentConfig as Record<string, any> | undefined;
+          const uploadType = e.contentType || 'document';
+          const typeLabel = OFFLINE_UPLOAD_TYPE_CONFIG[uploadType]?.label || repoItem?.type || 'Document';
+          const icon = OFFLINE_UPLOAD_TYPE_CONFIG[uploadType]?.icon || 'description';
+          return {
+            id: `${isOwn ? 'own' : 'shared'}-${e.id}`,
+            title: e.title,
+            type: typeLabel,
+            source: (e.source === 'uploaded' ? 'uploaded' : 'repository') as 'uploaded' | 'repository',
+            scope: scopeLabel,
+            isOwn,
+            size: e.fileSizeLabel || cfg?.['fileSize'] || '2.4 MB',
+            fileName: e.fileName || cfg?.['fileName'] || `${e.title.slice(0, 32).replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`,
+            downloadable: e.downloadable !== false,
+            fileDataUrl: e.fileDataUrl,
+            icon
+          };
         });
-      }
-    });
 
-    (t.daySchedules || []).forEach(d => {
-      d.venues.forEach(v => {
-        if (v.contentOverride) {
-          v.contentItemIds.forEach(id => {
-            const item = repo.find(r => r.id === id);
-            const cfg = item?.contentConfig as Record<string, any> | undefined;
-            list.push({
-              id: `ovr-${d.date}-${v.id}-${id}`,
-              title: item?.title || id,
-              type: item?.type || 'Resource',
-              scope: `Day ${d.dayNumber} (${d.date}) · ${v.venueName} [Overridden]`,
-              size: cfg?.['fileSize'] || '2.8 MB',
-              fileName: cfg?.['fileName'] || `venue_override_${id}.pdf`
-            });
-          });
-        }
+    const mapLegacyRepoIds = (ids: string[], isOwn: boolean) =>
+      ids.map(id => {
+        const item = repo.find(r => r.id === id);
+        const cfg = item?.contentConfig as Record<string, any> | undefined;
+        return {
+          id: `${isOwn ? 'own' : 'shared'}-${id}`,
+          title: item?.title || id,
+          type: item?.type || 'Document',
+          source: 'repository' as const,
+          scope: scopeLabel,
+          isOwn,
+          size: cfg?.['fileSize'] || (cfg?.['durationMinutes'] ? `${cfg['durationMinutes']} mins` : '4.2 MB'),
+          fileName: cfg?.['fileName'] || `${(item?.title || id).slice(0, 32).replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`,
+          downloadable: true,
+          fileDataUrl: undefined,
+          icon: 'description'
+        };
       });
-    });
 
-    return list;
+    if (useOwn && session) {
+      if (session.row.contentEntries && session.row.contentEntries.length > 0) {
+        return mapEntries(session.row.contentEntries, true);
+      }
+      return mapLegacyRepoIds(session.row.contentItemIds || [], true);
+    }
+
+    if (t.sharedContentEntries && t.sharedContentEntries.length > 0) {
+      return mapEntries(t.sharedContentEntries, false);
+    }
+    return mapLegacyRepoIds(t.sharedContentIds || [], false);
+  });
+
+  downloadablePackCount = computed<number>(() => {
+    return this.downloadableMaterials().filter(m => m.downloadable).length;
   });
 
   // All trainees across all batches + existing results
@@ -246,6 +363,20 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
         this.uploadDayDate.set(firstDate);
         this.selectedTargetBatchId.set(t.batches?.[0]?.id || '');
 
+        // Auto-select session row assigned to active instructor, else first row
+        const opts = this.sessionRowOptions();
+        if (opts.length > 0) {
+          const activeUser = this.lmsData.activeUser();
+          const mine = opts.find(
+            o => o.instructorId === activeUser.id ||
+              (o.instructorName && activeUser.name && o.instructorName.toLowerCase() === activeUser.name.toLowerCase())
+          );
+          const picked = mine || opts[0];
+          this.selectedSessionRowKey.set(picked.key);
+          this.uploadDayDate.set(picked.date);
+          this.selectedAttendanceDate.set(picked.date);
+        }
+
         // Initialize draft attendance & marks maps
         const attMap: Record<string, AttendanceStatus> = {};
         const markMap: Record<string, number> = {};
@@ -259,8 +390,30 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
     });
   }
 
-  // Action 1: Download offline content
-  downloadMaterial(mat: { title: string; fileName: string; scope: string }): void {
+  onSessionRowChange(event: Event): void {
+    const key = (event.target as HTMLSelectElement).value;
+    this.selectedSessionRowKey.set(key);
+    const row = this.sessionRowOptions().find(o => o.key === key);
+    if (row) {
+      this.uploadDayDate.set(row.date);
+      this.selectedAttendanceDate.set(row.date);
+    }
+  }
+
+  // Action 1: Download offline content (respects downloadable toggle & serves real fileDataUrl when uploaded)
+  downloadMaterial(mat: { title: string; fileName: string; scope: string; downloadable?: boolean; fileDataUrl?: string }): void {
+    if (mat.downloadable === false) {
+      this.lmsData.showToast(`"${mat.title}" is marked view-only and cannot be downloaded offline.`, 'warning', 2500);
+      return;
+    }
+    if (mat.fileDataUrl && mat.fileDataUrl.startsWith('data:')) {
+      const a = document.createElement('a');
+      a.href = mat.fileDataUrl;
+      a.download = mat.fileName;
+      a.click();
+      this.lmsData.showToast(`Downloaded "${mat.title}" for offline venue use.`, 'success', 2500);
+      return;
+    }
     const content = `OneLMS Offline Venue Delivery Pack\nTraining: ${this.training()?.title}\nMaterial: ${mat.title}\nScope: ${mat.scope}\nDownloaded for offline classroom use.\n`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -273,11 +426,13 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
   }
 
   downloadAllMaterials(): void {
-    const items = this.downloadableMaterials();
+    const items = this.downloadableMaterials().filter(m => m.downloadable);
     if (items.length === 0) return;
+    const session = this.activeSessionRow();
     const manifest = [
       `OneLMS Offline Bundle Manifest — ${this.training()?.title}`,
       `Code: ${this.training()?.code}`,
+      session ? `Session Scope: Day ${session.dayNumber} (${session.date}) · ${session.venueName}${session.roomName ? ' (' + session.roomName + ')' : ''}` : 'Session Scope: Shared Default',
       '',
       ...items.map((m, i) => `${i + 1}. ${m.title} (${m.type}) — ${m.scope}`)
     ].join('\n');
@@ -288,7 +443,7 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
     a.download = `${this.training()?.code || 'offline'}-venue-bundle.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    this.lmsData.showToast(`Downloaded offline venue bundle (${items.length} items).`, 'success', 2500);
+    this.lmsData.showToast(`Downloaded offline venue bundle (${items.length} downloadable item${items.length === 1 ? '' : 's'}).`, 'success', 2500);
   }
 
   // Action 2: Upload on-the-day material
@@ -308,13 +463,16 @@ export class InstructorOfflineWorkspaceComponent implements OnInit {
   submitDayOfUpload(): void {
     const t = this.training();
     if (!t || !this.uploadTitle().trim()) return;
+    const session = this.activeSessionRow();
     this.lmsData.addInstructorOfflineUpload(t.id, {
       title: this.uploadTitle().trim(),
       fileName: this.uploadFileName() || `${this.uploadTitle().trim().replace(/\s+/g, '_')}.pdf`,
       fileType: this.uploadType(),
       fileSize: this.uploadFileSize() || '1.8 MB',
       uploadedBy: this.lmsData.activeUser().name || 'Instructor',
-      dayDate: this.uploadDayDate() || t.sessionDates?.[0],
+      dayDate: this.uploadDayDate() || session?.date || t.sessionDates?.[0],
+      venueId: session?.venueId,
+      venueName: session?.venueName,
       notes: this.uploadNotes().trim() || undefined
     });
     this.uploadTitle.set('');

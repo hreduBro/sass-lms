@@ -2,8 +2,11 @@ import { Component, Input, Output, EventEmitter, signal, computed, effect, Chang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CustomSelectComponent } from '../../../components/custom-select/custom-select.component';
+import { AssessmentPrintModalComponent } from '../../../components/assessment-print-modal/assessment-print-modal.component';
 import {
   AssessmentContentType,
+  AssessmentMarkingMethod,
+  ManualAssessmentLocation,
   V3AssessmentDifficulty,
   V3RandomizationMode,
   V3DifficultyRules,
@@ -33,8 +36,7 @@ export interface V3AssessmentBuilderState {
 
 @Component({
   selector: 'app-assessment-builder',
-  standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, AssessmentPrintModalComponent],
   templateUrl: './assessment-builder.component.html',
   styleUrls: ['./assessment-builder.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -44,9 +46,25 @@ export class AssessmentBuilderComponent {
   @Input({ required: true }) assessmentType!: AssessmentContentType;
   @Input() initialAssessmentId?: string;
   @Input() initialData?: Partial<V3AssessmentBuilderState>;
+  @Input() set markingMethod(val: AssessmentMarkingMethod) {
+    this.markingMethodSig.set(val || 'system');
+  }
+  @Input() set manualLocation(val: ManualAssessmentLocation) {
+    this.manualLocationSig.set(val || 'within_system');
+  }
+  @Input() assessmentTitle = '';
+  @Input() organizationName = 'Organization';
 
   // Two-way or output change event
   @Output() stateChange = new EventEmitter<V3AssessmentBuilderState>();
+
+  markingMethodSig = signal<AssessmentMarkingMethod>('system');
+  manualLocationSig = signal<ManualAssessmentLocation>('within_system');
+  showPrintModal = signal<boolean>(false);
+
+  isOutsideSystemPaper = computed(
+    () => this.markingMethodSig() === 'manual' && this.manualLocationSig() === 'outside_system'
+  );
 
   // 4 internal sub-steps
   currentPart = signal<1 | 2 | 3 | 4>(1);
@@ -85,7 +103,7 @@ export class AssessmentBuilderComponent {
   // Preview sample state (Part 4)
   previewSampleSeed = signal<number>(1);
 
-  // Supported V3 question types
+  // Supported V3 question types (CR-06: System marking limits to auto-gradable formats)
   readonly questionTypes: V3QuestionType[] = [
     'Single choice',
     'Multiple choice',
@@ -93,6 +111,16 @@ export class AssessmentBuilderComponent {
     'Q&A',
     'File upload'
   ];
+
+  availableQuestionTypes = computed<V3QuestionType[]>(() => {
+    if (this.markingMethodSig() === 'system') {
+      return ['Single choice', 'Multiple choice', 'Fill in the blank'];
+    }
+    if (this.isOutsideSystemPaper()) {
+      return ['Single choice', 'Multiple choice', 'Fill in the blank', 'Q&A'];
+    }
+    return this.questionTypes;
+  });
 
   readonly difficulties: V3AssessmentDifficulty[] = ['Beginner', 'Advanced', 'Expert'];
 
@@ -109,9 +137,11 @@ export class AssessmentBuilderComponent {
 
   isSurvey = computed(() => this.assessmentType === 'Survey');
 
-  // Derived grading label (§2.4)
+  // Derived grading label (§2.4 + CR-06)
   derivedGradingLabel = computed<AssessmentGradingLabel | ''>(() => {
     if (this.isSurvey()) return '';
+    if (this.markingMethodSig() === 'manual') return 'Needs manual grading';
+    if (this.markingMethodSig() === 'system') return 'Auto';
     const qs = this.questions();
     if (qs.length === 0) return 'Auto';
     const hasManual = qs.some(q => q.manualGraded || q.type === 'essay' || q.type === 'fileUpload' || (q.type as any) === 'Q&A' || (q.type as any) === 'File upload');

@@ -1,24 +1,25 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../../services/lms-data.service';
 import { ConfirmationModalService } from '../../../services/confirmation-modal.service';
 import {
   CertificateDashboardWidget,
-  CertificateDashboardLayout,
-  CertificateWidgetType,
   CertificateTemplate,
-  CanvasElement,
-  PLACEHOLDER_TOKENS
+  CertificateCurriculumLevel,
+  CertificateSlotLayout,
+  ensureSlotLayout
 } from '../../../models/certificate-template.model';
+import { CertificateRendererComponent } from '../../../components/certificate-renderer/certificate-renderer.component';
+import { CustomSwitchComponent } from '../../../components/custom-switch/custom-switch.component';
 
 @Component({
   selector: 'app-certificate-template-dashboard',
   imports: [
     CommonModule,
     RouterModule,
-    FormsModule
+    CertificateRendererComponent,
+    CustomSwitchComponent
   ],
   templateUrl: './template-dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -31,6 +32,7 @@ export class CertificateTemplateDashboardComponent {
   // Preview Modal State
   previewModalTemplate = signal<CertificateTemplate | null>(null);
   previewSampleData = signal<boolean>(true);
+  previewLevel = signal<CertificateCurriculumLevel>('course');
 
   // Published Layout & Computeds
   publishedLayout = this.lms.certificateDashboardLayout;
@@ -49,12 +51,22 @@ export class CertificateTemplateDashboardComponent {
     return this.publishedLayout().widgets;
   });
 
-  // Top ranked templates by Phase reference count
+  // Top ranked templates by usage count
   mostUsedTemplates = computed<CertificateTemplate[]>(() => {
     return [...this.templates()]
       .sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0))
       .slice(0, 5);
   });
+
+  getSlotLayout(tmpl: CertificateTemplate): CertificateSlotLayout {
+    return ensureSlotLayout(tmpl);
+  }
+
+  hasArtworkImage(tmpl: CertificateTemplate): boolean {
+    const url = tmpl.background?.fileUrl || '';
+    const mime = tmpl.background?.mime || '';
+    return Boolean(url) && !mime.includes('pdf');
+  }
 
   // Widget Helpers for Dynamic Layout Classes
   getWidgetSpanClass(widget: CertificateDashboardWidget): string {
@@ -84,30 +96,17 @@ export class CertificateTemplateDashboardComponent {
   openPreview(template: CertificateTemplate) {
     this.previewModalTemplate.set(template);
     this.previewSampleData.set(true);
+    this.previewLevel.set('course');
   }
 
   closePreview() {
     this.previewModalTemplate.set(null);
   }
 
-  getSampleValue(element: CanvasElement): string {
-    if (element.kind === 'static-text') {
-      return element.text || '';
-    }
-    if (element.kind === 'placeholder' && element.token) {
-      if (this.previewSampleData()) {
-        const def = PLACEHOLDER_TOKENS.find(t => t.key === element.token);
-        return def?.sampleValue || element.token;
-      }
-      return element.token;
-    }
-    return '';
-  }
-
   publishTemplate(template: CertificateTemplate) {
     this.confirmModal.confirm({
       title: 'Publish Certificate Template?',
-      message: `Publishing "${template.name}" will make it immediately selectable in Phase Outputs and active for student certifications.`,
+      message: `Publishing "${template.name}" will make it selectable from Course, Phase, and Plan configurations.`,
       iconType: 'success',
       confirmText: 'Publish Template'
     }).then(ok => {
@@ -120,7 +119,7 @@ export class CertificateTemplateDashboardComponent {
   archiveTemplate(template: CertificateTemplate) {
     this.confirmModal.confirm({
       title: 'Archive Certificate Template?',
-      message: `Are you sure you want to archive "${template.name}"? Archived templates remain verifiable for existing graduates but cannot be assigned to new curriculum phases.`,
+      message: `Are you sure you want to archive "${template.name}"? Archived templates remain verifiable for existing graduates but cannot be attached to new curriculum targets.`,
       iconType: 'warning',
       confirmText: 'Archive Template'
     }).then(ok => {

@@ -2,7 +2,9 @@ import { UserRole } from './lms.model';
 
 export type LayerCount = 1 | 2 | 3;
 export type ContentFamily = 'learning' | 'assessment';
-export type LearningSubtype = 'video' | 'audio' | 'document' | 'slides' | 'reading' | 'interactive';
+export type LearningSubtype = 'video' | 'audio' | 'document' | 'slides' | 'reading' | 'interactive' | 'pdf' | 'other';
+export type CourseUploadContentType = 'audio' | 'video' | 'pdf' | 'document' | 'other';
+export type CourseContentSource = 'uploaded' | 'repository';
 export type AssessmentSubtype = 'quiz' | 'assignment' | 'questionnaire';
 export type GradingMode = 'auto' | 'manual';
 export type AuthorKind = 'authorOnly' | 'instructor' | 'both';
@@ -11,6 +13,72 @@ export type VersionState = 'draft' | 'published-current' | 'published-superseded
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 export type SectionProgressionMode = 'sequential' | 'free' | '';
 export type CourseAccessType = 'open_to_all' | 'closed_batch' | '';
+
+export interface UploadTypeRule {
+  value: CourseUploadContentType;
+  label: string;
+  accept: string;
+  extensionsLabel: string;
+  maxSizeMB: number;
+  mobileWarnMB: number;
+  icon: string;
+}
+
+export const COURSE_UPLOAD_TYPE_CONFIG: Record<CourseUploadContentType, UploadTypeRule> = {
+  audio: {
+    value: 'audio',
+    label: 'Audio',
+    accept: '.mp3,.wav,.m4a,.ogg,.aac,audio/*',
+    extensionsLabel: 'MP3, WAV, M4A, OGG, AAC',
+    maxSizeMB: 30,
+    mobileWarnMB: 10,
+    icon: 'headphones'
+  },
+  video: {
+    value: 'video',
+    label: 'Video',
+    accept: '.mp4,.webm,.mov,.m4v,video/*',
+    extensionsLabel: 'MP4, WebM, MOV',
+    maxSizeMB: 100,
+    mobileWarnMB: 25,
+    icon: 'smart_display'
+  },
+  pdf: {
+    value: 'pdf',
+    label: 'PDF',
+    accept: '.pdf,application/pdf',
+    extensionsLabel: 'PDF',
+    maxSizeMB: 25,
+    mobileWarnMB: 10,
+    icon: 'picture_as_pdf'
+  },
+  document: {
+    value: 'document',
+    label: 'Document',
+    accept: '.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.rtf,.odt',
+    extensionsLabel: 'DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT',
+    maxSizeMB: 25,
+    mobileWarnMB: 10,
+    icon: 'description'
+  },
+  other: {
+    value: 'other',
+    label: 'Other file',
+    accept: '.zip,.csv,.json,.epub,.png,.jpg,.jpeg,.webp,.svg',
+    extensionsLabel: 'ZIP, CSV, EPUB, PNG, JPG, SVG',
+    maxSizeMB: 25,
+    mobileWarnMB: 10,
+    icon: 'attach_file'
+  }
+};
+
+export function formatFileSizeLabel(bytes: number | null | undefined): string {
+  const safe = Math.max(0, Number(bytes) || 0);
+  if (safe >= 1024 * 1024) {
+    return `${(safe / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  return `${Math.max(1, Math.round(safe / 1024))} KB`;
+}
 
 export interface CourseGradingPolicy {
   sectionProgression: SectionProgressionMode;
@@ -153,12 +221,21 @@ export interface ContentAuthor {
 
 export interface LearningPayload {
   subtype: LearningSubtype;
+  uploadContentType?: CourseUploadContentType;
   mediaUrl?: string;
   durationMinutes: number;
   summary?: string;
+  description?: string;
   contentHtml?: string;
   attachmentName?: string;
   attachmentSize?: string;
+  fileName?: string;
+  fileSizeBytes?: number;
+  fileSizeLabel?: string;
+  fileDataUrl?: string;
+  downloadable?: boolean;
+  uploadStatus?: 'ready' | 'uploading' | 'failed';
+  uploadProgress?: number;
 }
 
 export interface AssessmentQuestion {
@@ -184,7 +261,11 @@ export interface CourseContentItem {
   contentId: string;
   title: string;
   family: ContentFamily; // learning | assessment
+  contentSource?: CourseContentSource; // 'uploaded' (C-18) | 'repository'
   repositoryItemId?: string; // Stable reference to Content Repository item (§5.1)
+  savedToRepository?: boolean; // Deliberate "Save to repository" action (C-18 Recommendation C)
+  savedRepositoryItemId?: string;
+  versionLocked?: boolean;
   learning?: LearningPayload | null;
   assessment?: AssessmentPayload | null;
   authors: ContentAuthor[]; // Authors tagged at content level (BRD §4.4.2)
@@ -618,6 +699,36 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
       if (node.content && node.content.length > 0) {
         for (const item of node.content) {
           totalContentItems++;
+
+          // C-18: Validate uploaded learning content items
+          if (item.family === 'learning' && item.contentSource === 'uploaded') {
+            const label = item.title?.trim() || 'Untitled uploaded content';
+            if (!item.title?.trim()) {
+              blockingErrors.push(`Uploaded learning content in "${node.title}" is missing a title (C-18).`);
+            }
+            const hasFile = !!(
+              item.learning?.fileName?.trim() ||
+              item.learning?.fileDataUrl?.trim() ||
+              item.learning?.mediaUrl?.trim()
+            );
+            if (!hasFile) {
+              blockingErrors.push(`Uploaded content "${label}" in "${node.title}" has no file attached (C-18).`);
+            }
+            if (item.learning?.uploadStatus === 'uploading') {
+              blockingErrors.push(`Upload for "${label}" is still in progress — wait for completion before publishing (C-18).`);
+            } else if (item.learning?.uploadStatus === 'failed') {
+              blockingErrors.push(`Upload for "${label}" failed — replace the file or remove the item before publishing (C-18).`);
+            }
+            const sizeBytes = item.learning?.fileSizeBytes || 0;
+            const uType: CourseUploadContentType = item.learning?.uploadContentType || 'other';
+            const warnThresholdMB = COURSE_UPLOAD_TYPE_CONFIG[uType]?.mobileWarnMB ?? 10;
+            if (sizeBytes > warnThresholdMB * 1024 * 1024) {
+              advisoryWarnings.push(
+                `Uploaded file "${item.learning?.fileName || label}" (${formatFileSizeLabel(sizeBytes)}) is large and may be slow for trainees on mobile data (C-18).`
+              );
+            }
+          }
+
           if (item.family === 'assessment') {
             totalAssessments++;
             const isManualGraded =

@@ -111,34 +111,64 @@
                   </div>
 
                   <!-- Flyout Child Menu Items -->
-                  <div class="p-1.5 space-y-1">
-                    @for (child of item.children; track child.route) {
+                  <div class="p-1.5 space-y-1 max-h-[75vh] overflow-y-auto">
+                    @for (child of item.children; track (child.route + '-' + child.label)) {
                       @if (!child.roles || isAllowed(child.roles, child.label)) {
-                        <a 
-                          [routerLink]="child.route"
-                          [queryParams]="child.queryParams || null"
-                          (click)="onNavItemClick()"
-                          class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors group/child cursor-pointer focus:outline-none focus:ring-0"
-                          [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
-                          <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="material-symbols-outlined text-base flex-shrink-0"
-                                  [class]="isChildActive(child) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover/child:text-slate-900 dark:group-hover/child:text-slate-100'">
-                              {{ child.icon }}
-                            </span>
-                            <div class="truncate">
-                              <span class="truncate block">{{ child.label }}</span>
-                              @if (child.description) {
-                                <span class="text-[10px] truncate block font-normal" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">{{ child.description }}</span>
-                              }
+                        @if (child.children && child.children.length > 0) {
+                          <div class="pt-1 mt-1 border-t border-base-300/70 dark:border-white/10 space-y-0.5">
+                            <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                              <span class="material-symbols-outlined text-xs">{{ child.icon }}</span>
+                              <span>{{ child.label }}</span>
                             </div>
-                          </div>
-
-                          <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                            @if (isChildActive(child)) {
-                              <span class="material-symbols-outlined text-sm text-white font-bold">check</span>
+                            @for (sub of child.children; track (sub.route + '-' + sub.label)) {
+                              @if (!sub.roles || isAllowed(sub.roles, sub.label)) {
+                                <a
+                                  [routerLink]="sub.route"
+                                  [queryParams]="sub.queryParams || null"
+                                  (click)="onNavItemClick()"
+                                  class="flex items-center justify-between px-3 py-1.5 rounded-xl text-xs transition-colors group/sub cursor-pointer focus:outline-none focus:ring-0"
+                                  [class]="isChildActive(sub) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                                  <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="material-symbols-outlined text-sm flex-shrink-0"
+                                          [class]="isChildActive(sub) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover/sub:text-slate-900 dark:group-hover/sub:text-slate-100'">
+                                      {{ sub.icon }}
+                                    </span>
+                                    <span class="truncate">{{ sub.label }}</span>
+                                  </div>
+                                  @if (isChildActive(sub)) {
+                                    <span class="material-symbols-outlined text-xs text-white font-bold flex-shrink-0">check</span>
+                                  }
+                                </a>
+                              }
                             }
                           </div>
-                        </a>
+                        } @else {
+                          <a 
+                            [routerLink]="child.route"
+                            [queryParams]="child.queryParams || null"
+                            (click)="onNavItemClick()"
+                            class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors group/child cursor-pointer focus:outline-none focus:ring-0"
+                            [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span class="material-symbols-outlined text-base flex-shrink-0"
+                                    [class]="isChildActive(child) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover/child:text-slate-900 dark:group-hover/child:text-slate-100'">
+                                {{ child.icon }}
+                              </span>
+                              <div class="truncate">
+                                <span class="truncate block">{{ child.label }}</span>
+                                @if (child.description) {
+                                  <span class="text-[10px] truncate block font-normal" [class]="isChildActive(child) ? 'text-white/80' : 'text-slate-400'">{{ child.description }}</span>
+                                }
+                              </div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
+                              @if (isChildActive(child)) {
+                                <span class="material-symbols-outlined text-sm text-white font-bold">check</span>
+                              }
+                            </div>
+                          </a>
+                        }
                       }
                     }
                   </div>
@@ -194,26 +224,80 @@
                 <div class="border-l border-slate-200 dark:border-slate-800 ml-4 pl-3.5 space-y-1.5 my-1.5 animate-accordion">
                   @for (child of item.children; track (child.route + '-' + child.label)) {
                     @if (!child.roles || isAllowed(child.roles, child.label)) {
-                      <a 
-                        [routerLink]="child.route"
-                        [queryParams]="child.queryParams || null"
-                        (click)="onNavItemClick()"
-                        class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] transition-all group focus:outline-none focus:ring-0 outline-none select-none cursor-pointer"
-                        [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
-                        <div class="flex items-center gap-2.5 truncate">
-                          <span class="material-symbols-outlined text-base flex-shrink-0 group-hover:scale-105 transition-transform"
-                                [class.text-white]="isChildActive(child)"
-                                [class.text-slate-500]="!isChildActive(child)">
-                            {{ child.icon }}
-                          </span>
-                          <span class="truncate">{{ child.label }}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                          @if (isChildActive(child)) {
-                            <span class="material-symbols-outlined text-sm text-white font-bold flex-shrink-0">check</span>
+                      @if (child.children && child.children.length > 0) {
+                        <div class="space-y-1">
+                          <button
+                            type="button"
+                            (click)="toggleSubMenu(child.label, $event)"
+                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] transition-all group focus:outline-none focus:ring-0 outline-none select-none cursor-pointer"
+                            [class]="isChildActive(child)
+                              ? 'bg-tenant-50 dark:bg-tenant-500/20 text-tenant-600 dark:text-tenant-300 font-bold'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                            <div class="flex items-center gap-2.5 truncate">
+                              <span class="material-symbols-outlined text-base flex-shrink-0"
+                                    [class.text-tenant-600]="isChildActive(child)"
+                                    [class.dark:text-tenant-300]="isChildActive(child)"
+                                    [class.text-slate-500]="!isChildActive(child)">
+                                {{ child.icon }}
+                              </span>
+                              <span class="truncate">{{ child.label }}</span>
+                            </div>
+                            <span class="material-symbols-outlined text-base text-slate-400 transition-transform duration-200 flex-shrink-0"
+                                  [class.text-tenant-600]="isChildActive(child)"
+                                  [class.rotate-180]="isSubMenuExpanded(child.label)">
+                              expand_more
+                            </span>
+                          </button>
+
+                          @if (isSubMenuExpanded(child.label)) {
+                            <div class="border-l border-slate-200 dark:border-slate-800 ml-3 pl-3 space-y-1 py-0.5 animate-accordion">
+                              @for (sub of child.children; track (sub.route + '-' + sub.label)) {
+                                @if (!sub.roles || isAllowed(sub.roles, sub.label)) {
+                                  <a
+                                    [routerLink]="sub.route"
+                                    [queryParams]="sub.queryParams || null"
+                                    (click)="onNavItemClick()"
+                                    class="flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all group focus:outline-none focus:ring-0 outline-none select-none cursor-pointer"
+                                    [class]="isChildActive(sub) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                                    <div class="flex items-center gap-2 truncate">
+                                      <span class="material-symbols-outlined text-sm flex-shrink-0"
+                                            [class.text-white]="isChildActive(sub)"
+                                            [class.text-slate-500]="!isChildActive(sub)">
+                                        {{ sub.icon }}
+                                      </span>
+                                      <span class="truncate">{{ sub.label }}</span>
+                                    </div>
+                                    @if (isChildActive(sub)) {
+                                      <span class="material-symbols-outlined text-xs text-white font-bold flex-shrink-0">check</span>
+                                    }
+                                  </a>
+                                }
+                              }
+                            </div>
                           }
                         </div>
-                      </a>
+                      } @else {
+                        <a 
+                          [routerLink]="child.route"
+                          [queryParams]="child.queryParams || null"
+                          (click)="onNavItemClick()"
+                          class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-[13px] transition-all group focus:outline-none focus:ring-0 outline-none select-none cursor-pointer"
+                          [class]="isChildActive(child) ? 'bg-tenant-500 hover:bg-tenant-600 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'">
+                          <div class="flex items-center gap-2.5 truncate">
+                            <span class="material-symbols-outlined text-base flex-shrink-0 group-hover:scale-105 transition-transform"
+                                  [class.text-white]="isChildActive(child)"
+                                  [class.text-slate-500]="!isChildActive(child)">
+                              {{ child.icon }}
+                            </span>
+                            <span class="truncate">{{ child.label }}</span>
+                          </div>
+                          <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
+                            @if (isChildActive(child)) {
+                              <span class="material-symbols-outlined text-sm text-white font-bold flex-shrink-0">check</span>
+                            }
+                          </div>
+                        </a>
+                      }
                     }
                   }
                 </div>

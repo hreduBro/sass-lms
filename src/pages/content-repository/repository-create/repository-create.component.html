@@ -1,1071 +1,768 @@
-<div class="max-w-6xl mx-auto space-y-6 pb-20">
-  
+<div class="w-full space-y-6 pb-20 animate-in fade-in duration-300">
+
   <!-- ========================================================================= -->
-  <!-- 1. HEADER & BREADCRUMB CONTEXT                                            -->
+  <!-- 1. TOP HEADER BAR WITH READ-ONLY CONTENT KIND LOCK (CR-01)                -->
   <!-- ========================================================================= -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <div class="flex items-center gap-2 mb-1.5">
-        <a routerLink="/content-repository" class="text-xs font-semibold text-text-secondary hover:text-tenant-600 transition-colors flex items-center gap-1">
-          <span class="material-symbols-outlined text-sm">folder_special</span>
-          Content Repository
-        </a>
-        <span class="text-text-secondary text-xs">/</span>
-        <span class="text-xs font-semibold text-tenant-600 dark:text-tenant-400">
-          {{ isEditMode() ? 'Edit Repository Item' : 'Create Repository Item' }}
-        </span>
-        <span class="text-text-secondary text-xs">/</span>
-        <span class="text-[11px] font-medium text-text-secondary">
-          LMS: <strong class="text-text-primary">{{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}</strong>
-        </span>
+    <div class="flex items-start gap-3">
+      <a
+        routerLink="/content-repository"
+        class="p-2 rounded-xl bg-base-100 border border-base-300 text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0 mt-0.5"
+        title="Back to Repository Grid">
+        <span class="material-symbols-outlined text-lg">arrow_back</span>
+      </a>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold text-text-primary tracking-tight">
+            {{ isEditMode() ? 'Edit' : 'Create' }} {{ kindDef().label }}
+          </h1>
+          <span
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tenant-50 dark:bg-tenant-950/40 border border-tenant-200/80 dark:border-tenant-800 text-tenant-700 dark:text-tenant-300 text-xs font-bold"
+            title="Content kind is chosen from the Create Content menu and cannot be changed inside this flow">
+            <span class="material-symbols-outlined text-sm">{{ kindDef().icon }}</span>
+            <span>{{ kindDef().label }}</span>
+            <span class="material-symbols-outlined text-xs opacity-70">lock</span>
+          </span>
+        </div>
+        <p class="text-xs text-text-secondary mt-1">
+          {{ kindDef().description }} &bull; Owning LMS: <strong>{{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}</strong>
+        </p>
       </div>
-
-      <h1 class="text-2xl font-bold text-text-primary tracking-tight">
-        @if (isEditMode()) {
-          @if (currentStep() === 1) { Edit Item – Details & Provenance }
-          @else if (currentStep() === 2) { Edit Item – Content Family & Type }
-          @else if (currentStep() === 3) { Edit Item – Content Setup & Studio }
-          @else if (currentStep() === 4) { Edit Item – Sharing Mode }
-          @else { Edit Item – Save & Publish }
-        } @else {
-          @if (currentStep() === 1) { Step 1: Item Details }
-          @else if (currentStep() === 2) { Step 2: Content Family & Type }
-          @else if (currentStep() === 3) { Step 3: Content Setup }
-          @else if (currentStep() === 4) { Step 4: Sharing Mode }
-          @else { Step 5: Save as Draft or Publish }
-        }
-      </h1>
-
-      <p class="text-xs text-text-secondary mt-0.5">
-        @if (currentStep() === 1) { Set title (English/Bangla), authors attribution, schedule window, description & thumbnail. }
-        @else if (currentStep() === 2) { Choose between Learning materials and Fixed Assessment types (§2.2). }
-        @else if (currentStep() === 3) { Author material directly or upload media. Assessments are built in the integrated builder. }
-        @else if (currentStep() === 4) { Decide repository sharing: Private, Organization-wide, or Custom Share (§2.5). }
-        @else { Review item configuration and save as Draft or Publish to repository grid (§2.7). }
-      </p>
     </div>
 
-    <!-- Save As Draft & Cancel Actions -->
-    <div class="flex items-center gap-2.5">
-      <button 
-        type="button"
-        (click)="saveAsDraft()"
-        class="px-3.5 py-2 rounded-xl text-xs font-semibold text-text-primary hover:text-tenant-600 bg-base-100 hover:bg-base-200 border border-base-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-        title="Save content as draft">
-        <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">bookmark_border</span>
-        <span>Save as Draft</span>
-      </button>
-
-      <button 
-        type="button"
-        (click)="cancel()"
-        class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-base-200 transition-all cursor-pointer">
+    <div class="flex items-center gap-2">
+      <a
+        routerLink="/content-repository"
+        class="px-4 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-text-secondary hover:text-text-primary text-xs font-semibold transition-colors cursor-pointer">
         Cancel
-      </button>
+      </a>
     </div>
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 2. REUSABLE 5-STEP STEPPER BAR                                            -->
+  <!-- 2. STREAMLINED 4-STEP STEPPER                                             -->
   <!-- ========================================================================= -->
-  <app-stepper
-    [steps]="steps"
-    [currentStep]="currentStep()"
-    [completedSteps]="completedSteps()"
-    (stepChange)="jumpToStep($event)">
-  </app-stepper>
+  <div class="bg-base-100 rounded-3xl border border-base-300/80 p-4 sm:p-5 shadow-2xs">
+    <app-stepper
+      [steps]="wizardSteps()"
+      [activeStepId]="currentStep()"
+      [allowClickNavigation]="true"
+      (stepSelected)="onStepSelected($event)">
+    </app-stepper>
+  </div>
 
   <!-- ========================================================================= -->
-  <!-- 3. MANDATORY FIELD ERROR ALERT                                            -->
+  <!-- STEP 1: BASIC INFORMATION (CR-02, CR-03, CR-04)                           -->
   <!-- ========================================================================= -->
-  @if (formErrorAlert()) {
-    <div 
-      id="form-error-banner" 
-      class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-          <span class="material-symbols-outlined text-base">error</span>
-        </div>
-        <div>
-          <span class="font-bold uppercase tracking-wider text-[10px] text-rose-700 dark:text-rose-300 block">Validation Alert</span>
-          <span>{{ formErrorAlert() }}</span>
-        </div>
-      </div>
-      <button 
-        type="button"
-        (click)="formErrorAlert.set(null)"
-        class="text-rose-600 hover:text-rose-800 dark:hover:text-rose-300 p-1 rounded-lg cursor-pointer transition-colors"
-        title="Dismiss Error Alert">
-        <span class="material-symbols-outlined text-sm">close</span>
-      </button>
-    </div>
-  }
-
-  <!-- ========================================================================= -->
-  <!-- 4. STEPPER FORM WIZARD PANELS (5 STEPS §2)                                -->
-  <!-- ========================================================================= -->
-
-  <!-- STEP 1: ITEM DETAILS & PROVENANCE (§2.1) -->
   @if (currentStep() === 1) {
     <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6 animate-in fade-in duration-200">
-      <form [formGroup]="step1Form" class="space-y-5 text-xs">
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-base-200 dark:border-slate-800">
+        <div>
+          <h2 class="text-lg font-bold text-text-primary">Step 1: Basic Information</h2>
+          <p class="text-xs text-text-secondary mt-0.5">
+            Provide title, mandatory description, classification (Family &amp; Type), authors, and schedule dates.
+          </p>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-100 dark:bg-slate-800/80 border border-base-300 dark:border-slate-700 text-xs text-text-secondary">
+          <span class="material-symbols-outlined text-sm text-tenant-600">{{ kindDef().icon }}</span>
+          <span>Locked Kind: <strong class="text-text-primary">{{ kindDef().label }}</strong></span>
+        </div>
+      </div>
+
+      <form [formGroup]="step1Form" class="space-y-6 text-xs">
         <!-- Titles -->
-        <div class="space-y-4">
-          <div>
-            <label class="block font-bold text-text-primary mb-1">
-              Content Title (English) <span class="text-rose-500">*</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="block font-bold text-text-primary">
+              Title (English) <span class="text-rose-500">*</span>
             </label>
             <input
               type="text"
-              maxlength="199"
               formControlName="title"
-              (input)="clearError('title')"
-              placeholder="e.g. BRAC Microfinance Operations & Village Banking Field Handbook"
-              class="w-full px-4 py-2.5 rounded-xl bg-base-100 dark:bg-slate-800 border text-text-primary text-xs focus:ring-2 focus:ring-tenant-500 focus:outline-none transition-all"
+              maxlength="199"
+              placeholder="e.g. Microfinance Branch Cash Audit Standard"
+              class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none"
               [class.border-rose-500]="hasError('title')"
-              [class.border-base-300]="!hasError('title')"
-              [class.dark:border-slate-700]="!hasError('title')"
-              [attr.aria-invalid]="hasError('title')" />
-            
+              [class.border-base-300]="!hasError('title')" />
             @if (hasError('title')) {
-              <p class="text-xs text-rose-500 font-medium mt-1 flex items-center gap-1">
+              <p class="text-rose-600 font-medium flex items-center gap-1 text-[11px]">
                 <span class="material-symbols-outlined text-xs">error</span>
                 <span>{{ getError('title') }}</span>
               </p>
             }
-
-            <div class="flex justify-end text-[11px] text-text-tertiary mt-1">
-              <span>{{ step1Form.get('title')?.value?.length || 0 }} / 199</span>
-            </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-text-primary mb-1">
-              Content Title (Bangla) <span class="text-text-tertiary font-normal">(Optional)</span>
+          <div class="space-y-1.5">
+            <label class="block font-bold text-text-primary">
+              Title (Bangla &mdash; Optional)
             </label>
             <input
               type="text"
-              maxlength="199"
               formControlName="titleBangla"
-              placeholder="e.g. ব্র্যাক ক্ষুদ্রঋণ পরিচালনা ও পল্লী সংগঠন ফিল্ড নির্দেশিকা"
-              class="w-full px-4 py-2.5 rounded-xl bg-base-100 dark:bg-slate-800 border border-base-300 dark:border-slate-700 text-text-primary text-xs focus:ring-2 focus:ring-tenant-500 focus:outline-none font-serif" />
-            <div class="flex justify-between text-[11px] text-text-tertiary mt-1">
-              <span>Localized title rendered for native language learners</span>
-              <span>{{ step1Form.get('titleBangla')?.value?.length || 0 }} / 199</span>
-            </div>
+              maxlength="199"
+              placeholder="বাংলা শিরোনাম (ঐচ্ছিক)"
+              class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-base-300 dark:border-slate-700 text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none font-serif" />
           </div>
         </div>
 
-        <!-- Authors Section (§2.6 Attribution) -->
-        <div class="p-4 rounded-2xl bg-base-50 dark:bg-slate-800/40 border space-y-3"
-          [class.border-rose-500]="hasError('authors')"
-          [class.border-base-200]="!hasError('authors')"
-          [class.dark:border-slate-700]="!hasError('authors')">
-          
+        <!-- CR-03: Mandatory Description with Character Counter -->
+        <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <label class="font-bold text-text-primary flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-sm text-tenant-500">edit</span>
-              <span>Author(s) Attribution</span> <span class="text-rose-500">*</span>
+            <label class="block font-bold text-text-primary">
+              Description <span class="text-rose-500">*</span>
             </label>
-            <span class="text-[11px] text-text-secondary">{{ selectedAuthors().length }} Selected</span>
+            <span
+              class="text-[11px] font-mono font-semibold tabular-nums"
+              [class]="descriptionCharCount() >= descriptionMaxLength ? 'text-amber-600' : 'text-text-tertiary'">
+              {{ descriptionCharCount() }} / {{ descriptionMaxLength }}
+            </span>
           </div>
-
-          @if (hasError('authors')) {
-            <p class="text-xs text-rose-500 font-medium flex items-center gap-1">
+          <textarea
+            rows="4"
+            formControlName="description"
+            [attr.maxlength]="descriptionMaxLength"
+            (input)="onDescriptionInput($event)"
+            placeholder="Summarize the learning objective, scope, and intended audience so other LMS authors can discover and reuse this item..."
+            class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none"
+            [class.border-rose-500]="hasError('description')"
+            [class.border-base-300]="!hasError('description')"></textarea>
+          @if (hasError('description')) {
+            <p class="text-rose-600 font-medium flex items-center gap-1 text-[11px]">
               <span class="material-symbols-outlined text-xs">error</span>
-              <span>{{ getError('authors') }}</span>
+              <span>{{ getError('description') }}</span>
+            </p>
+          } @else {
+            <p class="text-[11px] text-text-tertiary">
+              Required before proceeding. Concise descriptions improve catalog search and cross-LMS sharing clarity.
             </p>
           }
+        </div>
 
-          <!-- Author Chips -->
-          <div class="flex flex-wrap gap-2 min-h-8 items-center">
-            @for (author of selectedAuthors(); track author) {
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-base-300 dark:border-slate-600 text-text-primary shadow-2xs">
-                <span class="material-symbols-outlined text-sm text-tenant-500">person</span>
-                <span>{{ author }}</span>
-                <button
-                  type="button"
-                  (click)="removeAuthor(author)"
-                  class="text-text-tertiary hover:text-rose-500 p-0.5 rounded-full cursor-pointer">
-                  <span class="material-symbols-outlined text-xs">close</span>
-                </button>
-              </span>
-            } @empty {
-              <span class="text-text-tertiary italic text-xs">No authors selected yet. Please select or add an author.</span>
-            }
+        <!-- CR-04: Family & Type Directly on Step 1 (Required) -->
+        <div class="p-5 rounded-2xl bg-base-50/80 dark:bg-slate-900/40 border border-base-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-base text-tenant-600">category</span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-text-primary">Classification (Required)</h3>
           </div>
-
-          <!-- Author selection & Custom author adder -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label class="block font-bold text-text-primary">
+                Family <span class="text-rose-500">*</span>
+              </label>
               <app-custom-select
-                label="Select from Authors Pool"
-                [searchable]="true"
-                [options]="authorOptions()"
-                (valueChange)="addAuthorFromDropdown($event)"
-                placeholder="Choose author from pool...">
+                [options]="familyOptions()"
+                [value]="step1Form.get('family')?.value"
+                (valueChange)="onFamilyChange($event)"
+                [clearable]="false"
+                [searchable]="false"
+                placeholder="Select family">
               </app-custom-select>
+              @if (hasError('family')) {
+                <p class="text-rose-600 font-medium text-[11px]">{{ getError('family') }}</p>
+              }
             </div>
 
-            <div>
-              <label class="block font-semibold text-text-primary mb-1">Or Add Custom Author Name</label>
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  [ngModel]="newAuthorInput()"
-                  (ngModelChange)="newAuthorInput.set($event)"
-                  [ngModelOptions]="{standalone: true}"
-                  (keyup.enter)="addCustomAuthor()"
-                  placeholder="e.g. Dr. Ayesha Siddiqa"
-                  class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 dark:border-slate-700 text-xs text-text-primary focus:outline-none" />
-                <button
-                  type="button"
-                  (click)="addCustomAuthor()"
-                  class="px-3.5 py-2 rounded-xl bg-base-200 dark:bg-slate-700 hover:bg-base-300 font-semibold text-xs cursor-pointer">
-                  Add
-                </button>
-              </div>
+            <div class="space-y-1.5">
+              <label class="block font-bold text-text-primary">
+                Type <span class="text-rose-500">*</span>
+              </label>
+              <app-custom-select
+                [options]="typeOptions()"
+                [value]="step1Form.get('type')?.value"
+                (valueChange)="onTypeChange($event)"
+                [clearable]="false"
+                [searchable]="false"
+                placeholder="Select content type">
+              </app-custom-select>
+              @if (hasError('type')) {
+                <p class="text-rose-600 font-medium text-[11px]">{{ getError('type') }}</p>
+              }
             </div>
           </div>
         </div>
 
-        <!-- Schedule & Expiry Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700">
+        <!-- Authors Attribution -->
+        <div class="space-y-2">
+          <label class="block font-bold text-text-primary">
+            Author(s) Attribution <span class="text-rose-500">*</span>
+          </label>
+          <div class="flex flex-wrap gap-2">
+            @for (author of availableAuthors(); track author) {
+              <button
+                type="button"
+                (click)="toggleAuthor(author)"
+                class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5"
+                [class]="isAuthorSelected(author)
+                  ? 'bg-tenant-500 border-tenant-500 text-white shadow-2xs'
+                  : 'bg-white dark:bg-slate-900 border-base-300 dark:border-slate-700 text-text-secondary hover:text-text-primary'">
+                <span class="material-symbols-outlined text-xs">
+                  {{ isAuthorSelected(author) ? 'check_circle' : 'person_add' }}
+                </span>
+                <span>{{ author }}</span>
+              </button>
+            }
+          </div>
+          @if (hasError('authors')) {
+            <p class="text-rose-600 font-medium text-[11px]">{{ getError('authors') }}</p>
+          }
+        </div>
+
+        <!-- Schedule & Lifecycle Dates -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-base-200 dark:border-slate-800">
           <div>
             <app-date-picker
               label="Publish Date"
               [required]="true"
-              hint="Drives Scheduled vs Active status (DD/MM/YYYY)"
+              hint="Future dates automatically move the published item to Scheduled status"
               formControlName="publishDate">
             </app-date-picker>
+            @if (hasError('publishDate')) {
+              <p class="text-rose-600 font-medium text-[11px] mt-1">{{ getError('publishDate') }}</p>
+            }
           </div>
 
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="block font-semibold text-text-primary">Expiry Date</label>
-              <label class="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-tenant-600">
-                <input type="checkbox" formControlName="hasNoExpiry" class="rounded text-tenant-600 focus:ring-tenant-500">
-                <span>No Expiry Date</span>
-              </label>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-base-50 dark:bg-slate-900/50 border border-base-200 dark:border-slate-800">
+              <div>
+                <span class="font-bold text-text-primary block">No Expiry Date</span>
+                <span class="text-[11px] text-text-secondary">Keep item active indefinitely until deactivated</span>
+              </div>
+              <app-custom-switch
+                [checked]="!!step1Form.get('hasNoExpiry')?.value"
+                (checkedChange)="onNoExpiryToggle($event)">
+              </app-custom-switch>
             </div>
 
             @if (!step1Form.get('hasNoExpiry')?.value) {
-              <app-date-picker
-                label=""
-                hint="Drives Expired status after this date (DD/MM/YYYY)"
-                formControlName="expiryDate">
-              </app-date-picker>
-            } @else {
-              <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2">
-                <span class="material-symbols-outlined text-base">all_inclusive</span>
-                <span>This item will remain continuously active without an expiration cutoff.</span>
+              <div>
+                <app-date-picker
+                  label="Expiry Date"
+                  [required]="true"
+                  hint="Must be on or after Publish Date"
+                  formControlName="expiryDate">
+                </app-date-picker>
+                @if (hasError('expiryDate')) {
+                  <p class="text-rose-600 font-medium text-[11px] mt-1">{{ getError('expiryDate') }}</p>
+                }
               </div>
             }
-
-            @if (hasError('expiryDate')) {
-              <p class="text-xs text-rose-500 font-medium mt-1 flex items-center gap-1">
-                <span class="material-symbols-outlined text-xs">error</span>
-                <span>{{ getError('expiryDate') }}</span>
-              </p>
-            }
-          </div>
-        </div>
-
-        <!-- Description -->
-        <div>
-          <label class="block font-bold text-text-primary mb-1">Description / Syllabus Overview</label>
-          <textarea
-            rows="3"
-            formControlName="description"
-            placeholder="Briefly describe what this learning material covers, target audience, and outcomes..."
-            class="w-full px-4 py-2.5 rounded-xl bg-base-100 dark:bg-slate-800 border border-base-300 dark:border-slate-700 text-text-primary text-xs focus:ring-2 focus:ring-tenant-500 focus:outline-none"></textarea>
-        </div>
-
-        <!-- Thumbnail & Alt Text -->
-        <div class="space-y-3">
-          <label class="block font-bold text-text-primary">Thumbnail Cover Image</label>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            @for (preset of coverPresets; track preset.label) {
-              <button
-                type="button"
-                (click)="selectCoverPreset(preset.url)"
-                class="rounded-xl overflow-hidden border-2 transition-all p-0.5 text-left relative group cursor-pointer"
-                [class]="step1Form.get('thumbnailUrl')?.value === preset.url ? 'border-tenant-500 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-700 opacity-80 hover:opacity-100'">
-                <img [src]="preset.url" [alt]="preset.label" referrerpolicy="no-referrer" class="w-full h-16 object-cover rounded-lg" />
-                <span class="text-[10px] font-semibold text-text-primary block mt-1 px-1 truncate">{{ preset.label }}</span>
-              </button>
-            }
-          </div>
-
-          <div class="pt-1">
-            <label class="block font-medium text-text-secondary text-[11px] mb-1">Alt-Text for Accessibility</label>
-            <input
-              type="text"
-              formControlName="altText"
-              placeholder="e.g. Field trainer reviewing microfinance ledger with village group"
-              class="w-full px-3 py-2 rounded-xl bg-base-100 dark:bg-slate-800 border border-base-300 dark:border-slate-700 text-text-primary text-xs focus:outline-none" />
           </div>
         </div>
       </form>
     </div>
   }
 
-  <!-- STEP 2: CONTENT FAMILY & TYPE SELECTION (§2.2) -->
+  <!-- ========================================================================= -->
+  <!-- STEP 2: CONTENT SETUP (CR-05 FILE/LINK, CR-06 ASSESSMENT, CR-07 Q-BANK)   -->
+  <!-- ========================================================================= -->
   @if (currentStep() === 2) {
-    <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6 animate-in fade-in duration-200">
-      <div>
-        <h2 class="text-xl font-bold text-text-primary">Content Family & Type</h2>
-        <p class="text-xs text-text-secondary">Choose the content classification and exact media format for this repository item.</p>
-      </div>
+    <div class="space-y-5 animate-in fade-in duration-200">
 
-      <!-- Family Toggle Cards -->
-      <div class="space-y-3">
-        <label class="block font-bold text-text-primary text-xs uppercase tracking-wider">
-          Select Content Family <span class="text-rose-500">*</span>
-        </label>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <!-- Learning -->
-          <div
-            (click)="selectFamily('Learning')"
-            class="p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4"
-            [class]="selectedFamily() === 'Learning'
-              ? 'border-tenant-500 bg-tenant-50/30 dark:bg-tenant-950/20 shadow-xs'
-              : 'border-base-200 dark:border-slate-800 hover:border-tenant-300'">
-            <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
-              [class]="selectedFamily() === 'Learning' ? 'bg-tenant-500 text-white' : 'bg-base-200 dark:bg-slate-800 text-text-secondary'">
-              <span class="material-symbols-outlined text-2xl">school</span>
-            </div>
+      <!-- =================================================================== -->
+      <!-- 2A. FILE-BASED KINDS: AUDIO, VIDEO, READING CONTENT (CR-05)         -->
+      <!-- =================================================================== -->
+      @if (isFileKind()) {
+        <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-base-200 dark:border-slate-800">
             <div>
-              <div class="font-bold text-sm text-text-primary flex items-center gap-2">
-                <span>Learning Content</span>
-                @if (selectedFamily() === 'Learning') {
-                  <span class="material-symbols-outlined text-base text-tenant-600">check_circle</span>
-                }
-              </div>
-              <p class="text-xs text-text-secondary mt-1">
-                Instructional media: Video, Audio, PDF / Document, Slides, Reading, Recorded Class, Book, External Link.
+              <h2 class="text-lg font-bold text-text-primary">Step 2: {{ step2Title() }}</h2>
+              <p class="text-xs text-text-secondary mt-0.5">
+                Upload your {{ kindDef().label.toLowerCase() }} file. Allowed formats: <strong>{{ kindDef().allowedFormatsLabel }}</strong> (Max {{ kindDef().maxSizeLabel }}).
               </p>
             </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="simulateSampleFileUpload(false)"
+                class="px-3 py-1.5 rounded-xl border border-base-300 dark:border-slate-700 bg-base-50 dark:bg-slate-800 hover:bg-base-200 text-xs font-semibold text-text-primary cursor-pointer flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-tenant-600">upload_file</span>
+                <span>Use Sample File</span>
+              </button>
+              <button
+                type="button"
+                (click)="simulateSampleFileUpload(true)"
+                class="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">data_usage</span>
+                <span>Test Large File Warning</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Assessment -->
+          <!-- Unified Upload Dropzone -->
           <div
-            (click)="selectFamily('Assessment')"
-            class="p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4"
-            [class]="selectedFamily() === 'Assessment'
-              ? 'border-purple-500 bg-purple-50/30 dark:bg-purple-950/20 shadow-xs'
-              : 'border-base-200 dark:border-slate-800 hover:border-purple-300'">
-            <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
-              [class]="selectedFamily() === 'Assessment' ? 'bg-purple-600 text-white' : 'bg-base-200 dark:bg-slate-800 text-text-secondary'">
-              <span class="material-symbols-outlined text-2xl">quiz</span>
+            (dragover)="onFileDragOver($event)"
+            (dragleave)="onFileDragLeave($event)"
+            (drop)="onFileDrop($event)"
+            [class.border-tenant-500]="isDraggingFile()"
+            [class.bg-tenant-50/20]="isDraggingFile()"
+            class="border-2 border-dashed border-tenant-300 dark:border-slate-700 rounded-3xl p-8 text-center bg-base-50/60 dark:bg-slate-900/40 space-y-3 transition-all">
+            <div class="w-14 h-14 rounded-2xl bg-tenant-50 dark:bg-tenant-950/40 text-tenant-600 dark:text-tenant-400 flex items-center justify-center mx-auto">
+              <span class="material-symbols-outlined text-3xl">cloud_upload</span>
             </div>
-            <div>
-              <div class="font-bold text-sm text-text-primary flex items-center gap-2">
-                <span>Assessment Content</span>
-                @if (selectedFamily() === 'Assessment') {
-                  <span class="material-symbols-outlined text-base text-purple-600">check_circle</span>
-                }
+            <p class="text-sm font-semibold text-text-primary">
+              Drag and drop your {{ kindDef().label.toLowerCase() }} file here, or
+              <button
+                type="button"
+                (click)="unifiedFileInput.click()"
+                class="text-tenant-600 dark:text-tenant-400 underline font-bold hover:text-tenant-700 cursor-pointer ml-1">
+                {{ uploadedFile() ? 'Replace file' : 'Browse files' }}
+              </button>
+              <input
+                #unifiedFileInput
+                type="file"
+                [accept]="kindDef().accept || ''"
+                (change)="onFileSelected($event)"
+                class="hidden" />
+            </p>
+            <p class="text-xs text-text-secondary">
+              Accepted formats: {{ kindDef().allowedFormatsLabel }} &bull; Max file size: {{ kindDef().maxSizeLabel }}
+            </p>
+          </div>
+
+          <!-- Upload Progress Indicator -->
+          @if (uploadStatus() === 'uploading') {
+            <div class="p-4 rounded-2xl bg-tenant-50/50 dark:bg-tenant-950/20 border border-tenant-200 dark:border-tenant-800 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-tenant-700 dark:text-tenant-300">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                  <span>Uploading file...</span>
+                </span>
+                <span class="tabular-nums">{{ uploadProgress() }}%</span>
               </div>
-              <p class="text-xs text-text-secondary mt-1">
-                Authored inside repository: Quiz, Exam, Assignment, Pre-Test, Post-Test, Survey.
-              </p>
+              <div class="w-full h-2 rounded-full bg-base-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  class="h-full bg-tenant-500 rounded-full transition-all duration-150"
+                  [style.width.%]="uploadProgress()">
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Content Type Selection Grid -->
-      <div class="space-y-3 pt-2">
-        <label class="block font-bold text-text-primary text-xs uppercase tracking-wider">
-          Select Content Type <span class="text-rose-500">*</span>
-        </label>
-
-        @if (selectedFamily() === 'Learning') {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            @for (typ of learningTypes; track typ.type) {
-              <div
-                (click)="selectType(typ.type)"
-                class="p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center gap-3.5 group"
-                [class]="selectedType() === typ.type
-                  ? 'border-tenant-500 bg-tenant-50/40 dark:bg-tenant-950/30 font-bold shadow-xs'
-                  : 'border-base-200 dark:border-slate-800 hover:border-tenant-400 bg-base-50/50 dark:bg-slate-800/40'">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
-                  [class]="selectedType() === typ.type ? 'bg-tenant-500 text-white' : 'bg-white dark:bg-slate-800 text-text-secondary group-hover:text-tenant-500'">
-                  <span class="material-symbols-outlined text-xl">
-                    {{ typ.icon }}
-                  </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-xs text-text-primary truncate font-bold">{{ typ.type }}</div>
-                  <div class="text-[10px] text-text-secondary font-normal truncate" [title]="typ.description">
-                    {{ typ.description }}
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        } @else {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            @for (typ of assessmentTypes; track typ.type) {
-              <div
-                (click)="selectType(typ.type)"
-                class="p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center gap-3.5 group"
-                [class]="selectedType() === typ.type
-                  ? 'border-purple-500 bg-purple-50/40 dark:bg-purple-950/30 font-bold shadow-xs'
-                  : 'border-base-200 dark:border-slate-800 hover:border-purple-400 bg-base-50/50 dark:bg-slate-800/40'">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                  [class]="selectedType() === typ.type ? 'bg-purple-600 text-white' : 'bg-white dark:bg-slate-800 text-text-secondary group-hover:text-purple-600'">
-                  <span class="material-symbols-outlined text-xl">
-                    {{ typ.icon }}
-                  </span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-xs text-text-primary truncate font-bold">{{ typ.type }}</div>
-                  <div class="text-[10px] text-text-secondary font-normal truncate" [title]="typ.description">
-                    {{ typ.description }}
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- STEP 3: CONTENT SETUP BY FAMILY (§2.3a & §2.3b) -->
-  @if (currentStep() === 3) {
-    <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6 animate-in fade-in duration-200">
-      <div>
-        <h2 class="text-xl font-bold text-text-primary">
-          Content Setup: {{ selectedType() }}
-        </h2>
-        <p class="text-xs text-text-secondary">
-          @if (selectedFamily() === 'Learning') {
-            Upload files, provide URLs, or format reading text directly.
-          } @else {
-            Author assessment questions, benchmark rules, and preview sample delivery.
           }
-        </p>
-      </div>
 
-      <!-- ========================================================================= -->
-      <!-- 3a. LEARNING TYPES SETUP (4 PATTERNS)                                     -->
-      <!-- ========================================================================= -->
-      @if (selectedFamily() === 'Learning') {
-        
-        <!-- Pattern 1: File Upload (PDF, Audio, Slides, Book) -->
-        @if (selectedType() === 'PDF / Document') {
-          <form [formGroup]="documentForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <!-- Custom Uploader Dropzone matching author-create styling -->
-              <div
-                (dragover)="onFileDragOver('PDF / Document', $event)"
-                (dragleave)="onFileDragLeave('PDF / Document', $event)"
-                (drop)="onFileDrop('PDF / Document', $event)"
-                [class.border-tenant-500]="isDraggingTarget('PDF / Document')"
-                [class.bg-tenant-50/20]="isDraggingTarget('PDF / Document')"
-                class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                <div class="flex justify-center">
-                  <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
-                </div>
-                <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Drag and drop your document file here, or
-                  <button
-                    type="button"
-                    (click)="pdfFileInput.click()"
-                    class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                    <span>{{ documentForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                  </button>
-                  <input
-                    #pdfFileInput
-                    type="file"
-                    [accept]="getUploadAccept('PDF / Document')"
-                    (change)="onCustomFileSelected('PDF / Document', $event)"
-                    class="hidden" />
-                </p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ getUploadHint('PDF / Document') }}
-                </p>
+          <!-- Upload Failed Error State -->
+          @if (uploadStatus() === 'failed' && uploadErrorMessage()) {
+            <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 font-semibold">
+                <span class="material-symbols-outlined text-base text-rose-600">error</span>
+                <span>{{ uploadErrorMessage() }}</span>
               </div>
-
-              <!-- Uploaded Document Card with Replace and Remove (§2.3a) -->
-              @if (documentForm.get('fileName')?.value) {
-                <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                  <div class="flex items-center gap-3 overflow-hidden">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">description</span>
-                    <div class="truncate">
-                      <strong class="text-slate-900 dark:text-white block truncate">{{ documentForm.get('fileName')?.value }}</strong>
-                      <span class="text-[10px] text-slate-500 dark:text-slate-400">
-                        {{ documentForm.get('fileCategory')?.value || 'Document' }} &bull; {{ documentForm.get('fileSize')?.value || 'Standard' }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      (click)="pdfFileInput.click()"
-                      class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      (click)="removeLearningFile('PDF / Document')"
-                      class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              }
+              <button
+                type="button"
+                (click)="retryFailedUpload()"
+                class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">
+                Retry
+              </button>
             </div>
-          </form>
-        }
+          }
 
-        @if (selectedType() === 'Audio') {
-          <form [formGroup]="audioForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <!-- Custom Uploader Dropzone for Audio -->
-              <div
-                (dragover)="onFileDragOver('Audio', $event)"
-                (dragleave)="onFileDragLeave('Audio', $event)"
-                (drop)="onFileDrop('Audio', $event)"
-                [class.border-tenant-500]="isDraggingTarget('Audio')"
-                [class.bg-tenant-50/20]="isDraggingTarget('Audio')"
-                class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                <div class="flex justify-center">
-                  <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
+          <!-- Uploaded File Summary Card -->
+          @if (uploadedFile(); as file) {
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-2xl">{{ kindDef().icon }}</span>
                 </div>
-                <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Drag and drop your audio file here, or
-                  <button
-                    type="button"
-                    (click)="audioFileInput.click()"
-                    class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                    <span>{{ audioForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                  </button>
-                  <input
-                    #audioFileInput
-                    type="file"
-                    [accept]="getUploadAccept('Audio')"
-                    (change)="onCustomFileSelected('Audio', $event)"
-                    class="hidden" />
-                </p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ getUploadHint('Audio') }}
-                </p>
+                <div class="min-w-0">
+                  <strong class="text-xs sm:text-sm font-bold text-text-primary block truncate">{{ file.fileName }}</strong>
+                  <span class="text-[11px] text-text-secondary">
+                    {{ file.fileSize }} &bull; Uploaded cleanly
+                    @if (manualDurationMinutes() !== null) {
+                      &bull; Duration: {{ manualDurationMinutes() }} min(s)
+                    }
+                  </span>
+                </div>
               </div>
+              <div class="flex items-center gap-3 shrink-0 text-xs font-bold">
+                <button
+                  type="button"
+                  (click)="unifiedFileInput.click()"
+                  class="text-tenant-600 hover:underline cursor-pointer">
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  (click)="removeUploadedFile()"
+                  class="text-rose-600 hover:underline cursor-pointer">
+                  Remove
+                </button>
+              </div>
+            </div>
+          }
 
-              @if (audioForm.get('fileName')?.value) {
-                <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                  <div class="flex items-center gap-3 overflow-hidden">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">audio_file</span>
-                    <div class="truncate">
-                      <strong class="text-slate-900 dark:text-white block truncate">{{ audioForm.get('fileName')?.value }}</strong>
-                      <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ audioForm.get('fileSize')?.value }}</span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      (click)="audioFileInput.click()"
-                      class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      (click)="removeLearningFile('Audio')"
-                      class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              }
-
+          <!-- Non-blocking Mobile-Data Large File Warning -->
+          @if (largeFileWarning()) {
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+              <span class="material-symbols-outlined text-amber-600 text-base shrink-0 mt-0.5">warning</span>
               <div>
-                <label class="block font-semibold text-text-primary mb-1">Duration (Minutes, Editable)</label>
-                <input type="number" formControlName="durationMinutes" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
+                <strong>Large File Advisory (Non-blocking):</strong> {{ largeFileWarning() }}
               </div>
             </div>
-          </form>
-        }
+          }
 
-        @if (selectedType() === 'Slides / Presentation') {
-          <form [formGroup]="slidesForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <!-- Custom Uploader Dropzone for Slides -->
-              <div
-                (dragover)="onFileDragOver('Slides / Presentation', $event)"
-                (dragleave)="onFileDragLeave('Slides / Presentation', $event)"
-                (drop)="onFileDrop('Slides / Presentation', $event)"
-                [class.border-tenant-500]="isDraggingTarget('Slides / Presentation')"
-                [class.bg-tenant-50/20]="isDraggingTarget('Slides / Presentation')"
-                class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                <div class="flex justify-center">
-                  <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
-                </div>
-                <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Drag and drop your presentation file here, or
-                  <button
-                    type="button"
-                    (click)="slidesFileInput.click()"
-                    class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                    <span>{{ slidesForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                  </button>
-                  <input
-                    #slidesFileInput
-                    type="file"
-                    [accept]="getUploadAccept('Slides / Presentation')"
-                    (change)="onCustomFileSelected('Slides / Presentation', $event)"
-                    class="hidden" />
-                </p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ getUploadHint('Slides / Presentation') }}
-                </p>
-              </div>
-
-              @if (slidesForm.get('fileName')?.value) {
-                <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                  <div class="flex items-center gap-3 overflow-hidden">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">co_present</span>
-                    <div class="truncate">
-                      <strong class="text-slate-900 dark:text-white block truncate">{{ slidesForm.get('fileName')?.value }}</strong>
-                      <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ slidesForm.get('fileSize')?.value }}</span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      (click)="slidesFileInput.click()"
-                      class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      (click)="removeLearningFile('Slides / Presentation')"
-                      class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              }
-
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Slide Count</label>
-                  <input type="number" formControlName="slideCount" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Format</label>
-                  <select formControlName="format" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary">
-                    <option value=".pptx">Microsoft PowerPoint (.pptx)</option>
-                    <option value=".ppt">PowerPoint 97-2003 (.ppt)</option>
-                    <option value=".odp">OpenDocument Presentation (.odp)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </form>
-        }
-
-        @if (selectedType() === 'Book / E-book') {
-          <form [formGroup]="bookForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <!-- Custom Uploader Dropzone for Book -->
-              <div
-                (dragover)="onFileDragOver('Book / E-book', $event)"
-                (dragleave)="onFileDragLeave('Book / E-book', $event)"
-                (drop)="onFileDrop('Book / E-book', $event)"
-                [class.border-tenant-500]="isDraggingTarget('Book / E-book')"
-                [class.bg-tenant-50/20]="isDraggingTarget('Book / E-book')"
-                class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                <div class="flex justify-center">
-                  <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
-                </div>
-                <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Drag and drop your book file here, or
-                  <button
-                    type="button"
-                    (click)="bookFileInput.click()"
-                    class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                    <span>{{ bookForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                  </button>
-                  <input
-                    #bookFileInput
-                    type="file"
-                    [accept]="getUploadAccept('Book / E-book')"
-                    (change)="onCustomFileSelected('Book / E-book', $event)"
-                    class="hidden" />
-                </p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ getUploadHint('Book / E-book') }}
-                </p>
-              </div>
-
-              @if (bookForm.get('fileName')?.value) {
-                <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                  <div class="flex items-center gap-3 overflow-hidden">
-                    <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">book</span>
-                    <div class="truncate">
-                      <strong class="text-slate-900 dark:text-white block truncate">{{ bookForm.get('fileName')?.value }}</strong>
-                      <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ bookForm.get('fileSize')?.value }}</span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      (click)="bookFileInput.click()"
-                      class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      (click)="removeLearningFile('Book / E-book')"
-                      class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              }
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Format</label>
-                  <select formControlName="format" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary">
-                    <option value="EPUB">EPUB Reader</option>
-                    <option value="PDF">PDF E-Book</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">ISBN (Optional)</label>
-                  <input type="text" formControlName="isbn" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Page Count</label>
-                  <input type="number" formControlName="pageCount" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-              </div>
-            </div>
-          </form>
-        }
-
-        <!-- Pattern 2: Upload or Link (Video, Recorded Class) -->
-        @if (selectedType() === 'Video') {
-          <form [formGroup]="videoForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <div class="flex items-center gap-6 pb-2 border-b border-base-200">
-                <span class="font-bold text-text-primary uppercase tracking-wider">Source Switch:</span>
-                <label class="flex items-center gap-2 cursor-pointer font-semibold text-text-primary">
-                  <input type="radio" formControlName="source" value="upload" (change)="setVideoSource('upload')" class="text-tenant-600">
-                  <span>Upload File (MP4, WebM)</span>
+          <!-- File Options: Duration (Audio/Video) + Downloadable Toggle -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-base-200 dark:border-slate-800 text-xs">
+            @if (contentKind() === 'audio' || contentKind() === 'video') {
+              <div class="p-4 rounded-2xl bg-base-50 dark:bg-slate-900/40 border border-base-200 dark:border-slate-800 space-y-1.5">
+                <label class="block font-bold text-text-primary">
+                  Duration (Minutes)
                 </label>
-                <label class="flex items-center gap-2 cursor-pointer font-semibold text-text-primary">
-                  <input type="radio" formControlName="source" value="embed" (change)="setVideoSource('embed')" class="text-tenant-600">
-                  <span>YouTube URL Reference</span>
-                </label>
+                <input
+                  type="number"
+                  min="0"
+                  [value]="manualDurationMinutes() ?? ''"
+                  (input)="onDurationInput($event)"
+                  placeholder="Auto-read from uploaded media"
+                  class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-base-300 dark:border-slate-700 text-xs font-bold text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none" />
+                <p class="text-[11px] text-text-secondary">
+                  Automatically detected from uploaded media metadata; editable if needed.
+                </p>
+              </div>
+            }
+
+            <div class="p-4 rounded-2xl bg-base-50 dark:bg-slate-900/40 border border-base-200 dark:border-slate-800 flex items-center justify-between gap-4">
+              <div>
+                <span class="font-bold text-text-primary block">Allow Trainees to Download</span>
+                <span class="text-[11px] text-text-secondary">
+                  Optional: enables an offline download button in the learning player.
+                </span>
+              </div>
+              <app-custom-switch
+                [checked]="downloadable()"
+                (checkedChange)="downloadable.set($event)">
+              </app-custom-switch>
+            </div>
+          </div>
+
+          @if (hasError('contentPayload')) {
+            <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <span class="material-symbols-outlined text-base">error</span>
+              <span>{{ getError('contentPayload') }}</span>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- =================================================================== -->
+      <!-- 2B. EMBEDDED LINK (CR-05 — URL FIELD + LIVE PREVIEW)                -->
+      <!-- =================================================================== -->
+      @if (contentKind() === 'embedded_link') {
+        <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6">
+          <div class="pb-4 border-b border-base-200 dark:border-slate-800">
+            <h2 class="text-lg font-bold text-text-primary">Step 2: Embedded Link Configuration</h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Enter a validated external URL. Only the link reference is stored—no file upload is required.
+            </p>
+          </div>
+
+          <form [formGroup]="embeddedLinkForm" class="space-y-5 text-xs">
+            <div class="space-y-1.5">
+              <label class="block font-bold text-text-primary">
+                Resource URL (http:// or https://) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="url"
+                formControlName="url"
+                placeholder="https://example.org/training-resource"
+                class="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none"
+                [class.border-rose-500]="hasError('contentPayload')"
+                [class.border-base-300]="!hasError('contentPayload')" />
+              @if (hasError('contentPayload')) {
+                <p class="text-rose-600 font-medium flex items-center gap-1 text-[11px]">
+                  <span class="material-symbols-outlined text-xs">error</span>
+                  <span>{{ getError('contentPayload') }}</span>
+                </p>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label class="block font-bold text-text-primary">Display Mode</label>
+                <app-custom-select
+                  [options]="embeddedOpenModeOptions"
+                  [value]="embeddedLinkForm.get('openMode')?.value"
+                  (valueChange)="embeddedLinkForm.patchValue({ openMode: $event })"
+                  [clearable]="false"
+                  [searchable]="false">
+                </app-custom-select>
               </div>
 
-              @if (videoForm.get('source')?.value === 'upload') {
-                <!-- Custom Uploader Dropzone for Video -->
-                <div
-                  (dragover)="onFileDragOver('Video', $event)"
-                  (dragleave)="onFileDragLeave('Video', $event)"
-                  (drop)="onFileDrop('Video', $event)"
-                  [class.border-tenant-500]="isDraggingTarget('Video')"
-                  [class.bg-tenant-50/20]="isDraggingTarget('Video')"
-                  class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                  <div class="flex justify-center">
-                    <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
-                  </div>
-                  <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Drag and drop your video file here, or
-                    <button
-                      type="button"
-                      (click)="videoFileInput.click()"
-                      class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                      <span>{{ videoForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                    </button>
-                    <input
-                      #videoFileInput
-                      type="file"
-                      [accept]="getUploadAccept('Video')"
-                      (change)="onCustomFileSelected('Video', $event)"
-                      class="hidden" />
-                  </p>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                    {{ getUploadHint('Video') }}
-                  </p>
-                </div>
+              <div class="space-y-1.5">
+                <label class="block font-bold text-text-primary">Platform / Institution Label (Optional)</label>
+                <input
+                  type="text"
+                  formControlName="platformTag"
+                  placeholder="e.g. Bangladesh Bank Circular Portal"
+                  class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-base-300 dark:border-slate-700 text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none" />
+              </div>
+            </div>
 
-                @if (videoForm.get('fileName')?.value) {
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                    <div class="flex items-center gap-3 overflow-hidden">
-                      <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">movie</span>
-                      <div class="truncate">
-                        <strong class="text-slate-900 dark:text-white block truncate">{{ videoForm.get('fileName')?.value }}</strong>
-                        <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ videoForm.get('fileSize')?.value }}</span>
-                      </div>
+            <!-- Non-blocking Host Warning -->
+            @if (embeddedHostWarning()) {
+              <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-amber-600 text-base shrink-0 mt-0.5">warning</span>
+                <div>
+                  <strong>Host Accessibility Notice (Non-blocking):</strong> {{ embeddedHostWarning() }}
+                </div>
+              </div>
+            }
+
+            <!-- Live URL Preview Card -->
+            @if (parsedEmbeddedUrl(); as info) {
+              @if (info.valid) {
+                <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-900/50 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                      <span class="material-symbols-outlined text-sm">check_circle</span>
+                      <span>Valid Link Preview</span>
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-base-200 dark:bg-slate-800 text-text-secondary">
+                      {{ info.protocol }} &bull; {{ embeddedLinkForm.get('openMode')?.value === 'embed' ? 'Embedded Frame' : 'New Tab' }}
+                    </span>
+                  </div>
+                  <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-tenant-50 dark:bg-tenant-950/40 text-tenant-600 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-xl">language</span>
                     </div>
-                    <div class="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        (click)="videoFileInput.click()"
-                        class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                        Replace
-                      </button>
-                      <button
-                        type="button"
-                        (click)="removeLearningFile('Video')"
-                        class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                        Remove
-                      </button>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-text-primary truncate">{{ step1Form.get('title')?.value || info.host }}</div>
+                      <div class="text-[11px] text-tenant-600 dark:text-tenant-400 truncate">{{ embeddedLinkForm.get('url')?.value }}</div>
                     </div>
                   </div>
-                }
+                </div>
               } @else {
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">YouTube URL Reference <span class="text-rose-500">*</span></label>
-                  <input type="text" formControlName="videoUrl" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                  <p class="text-[11px] text-text-secondary mt-1">Links are verified references; video files are not downloaded.</p>
+                <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-sm">link_off</span>
+                  <span>URL must start with <strong>http://</strong> or <strong>https://</strong> and include a valid domain.</span>
                 </div>
               }
-
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">File / Title Reference</label>
-                  <input type="text" formControlName="fileName" readonly class="w-full px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-secondary cursor-not-allowed" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Duration (Minutes)</label>
-                  <input type="number" formControlName="durationMinutes" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-              </div>
-            </div>
+            }
           </form>
-        }
+        </div>
+      }
 
-        @if (selectedType() === 'Recorded Class') {
-          <form [formGroup]="recordedClassForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <div class="flex items-center gap-6 pb-2 border-b border-base-200">
-                <span class="font-bold text-text-primary uppercase tracking-wider">Source Switch:</span>
-                <label class="flex items-center gap-2 cursor-pointer font-semibold text-text-primary">
-                  <input type="radio" formControlName="deliverySource" value="upload" (change)="setRecordedClassSource('upload')" class="text-tenant-600">
-                  <span>Upload Recording</span>
-                </label>
-                <label class="flex items-center gap-2 cursor-pointer font-semibold text-text-primary">
-                  <input type="radio" formControlName="deliverySource" value="platform_link" (change)="setRecordedClassSource('platform_link')" class="text-tenant-600">
-                  <span>Recording Link (Zoom, Teams, Meet)</span>
-                </label>
+      <!-- =================================================================== -->
+      <!-- 2C. ASSESSMENT FLOW: MARKING METHOD & WHERE TAKEN (CR-06)           -->
+      <!-- =================================================================== -->
+      @if (contentKind() === 'assessment') {
+        <!-- Marking Method & Where-Taken Decision Card -->
+        <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6">
+          <div class="pb-4 border-b border-base-200 dark:border-slate-800">
+            <h2 class="text-lg font-bold text-text-primary">Step 2: Assessment Delivery &amp; Marking</h2>
+            <p class="text-xs text-text-secondary mt-0.5">
+              Choose how this assessment is marked before configuring questions.
+            </p>
+          </div>
+
+          <!-- First Choice: Marking Method (Required) -->
+          <div class="space-y-3">
+            <label class="block text-xs font-bold uppercase tracking-wider text-text-primary">
+              1. Marking Method <span class="text-rose-500">*</span>
+            </label>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <button
+                type="button"
+                (click)="selectMarkingMethod('system')"
+                class="p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-3.5"
+                [class]="markingMethod() === 'system'
+                  ? 'border-tenant-500 bg-tenant-50/40 dark:bg-tenant-950/20 ring-2 ring-tenant-500/20'
+                  : 'border-base-200 dark:border-slate-800 hover:border-base-300'">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl">auto_awesome</span>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-sm font-bold text-text-primary flex items-center gap-2">
+                    <span>System marking</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700">Auto-graded</span>
+                  </div>
+                  <p class="text-xs text-text-secondary leading-relaxed">
+                    Taken inside the system and automatically scored by the platform using answer keys.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                (click)="selectMarkingMethod('manual')"
+                class="p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-3.5"
+                [class]="markingMethod() === 'manual'
+                  ? 'border-tenant-500 bg-tenant-50/40 dark:bg-tenant-950/20 ring-2 ring-tenant-500/20'
+                  : 'border-base-200 dark:border-slate-800 hover:border-base-300'">
+                <div class="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl">rate_review</span>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-sm font-bold text-text-primary flex items-center gap-2">
+                    <span>Manual marking</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 text-purple-700">Instructor-graded</span>
+                  </div>
+                  <p class="text-xs text-text-secondary leading-relaxed">
+                    Graded by an instructor or facilitator—either online inside the system or offline on printed paper.
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            @if (hasError('markingMethod')) {
+              <p class="text-rose-600 font-semibold text-xs flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">error</span>
+                <span>{{ getError('markingMethod') }}</span>
+              </p>
+            }
+          </div>
+
+          <!-- Second Choice: Where it is taken (Strictly shown ONLY when Manual marking is chosen) -->
+          @if (markingMethod() === 'manual') {
+            <div class="space-y-3 pt-4 border-t border-base-200 dark:border-slate-800 animate-in fade-in duration-200">
+              <label class="block text-xs font-bold uppercase tracking-wider text-text-primary">
+                2. Where Is This Assessment Taken? <span class="text-rose-500">*</span>
+              </label>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  (click)="selectManualLocation('within_system')"
+                  class="p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-3.5"
+                  [class]="manualLocation() === 'within_system'
+                    ? 'border-tenant-500 bg-tenant-50/40 dark:bg-tenant-950/20 ring-2 ring-tenant-500/20'
+                    : 'border-base-200 dark:border-slate-800 hover:border-base-300'">
+                  <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-600 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-xl">devices</span>
+                  </div>
+                  <div class="space-y-1">
+                    <div class="text-sm font-bold text-text-primary">Taken within the system</div>
+                    <p class="text-xs text-text-secondary leading-relaxed">
+                      Trainees submit their answers on screen; instructors review and assign marks inside OneLMS.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="selectManualLocation('outside_system')"
+                  class="p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-3.5"
+                  [class]="manualLocation() === 'outside_system'
+                    ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 ring-2 ring-amber-500/20'
+                    : 'border-base-200 dark:border-slate-800 hover:border-base-300'">
+                  <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-xl">print</span>
+                  </div>
+                  <div class="space-y-1">
+                    <div class="text-sm font-bold text-text-primary flex items-center gap-2">
+                      <span>Taken outside the system</span>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">Paper</span>
+                    </div>
+                    <p class="text-xs text-text-secondary leading-relaxed">
+                      Printable question paper with no trainee-facing screen. Enter marks manually or via bulk mark sheet afterward.
+                    </p>
+                  </div>
+                </button>
               </div>
 
-              @if (recordedClassForm.get('deliverySource')?.value === 'upload') {
-                <!-- Custom Uploader Dropzone for Recorded Class -->
-                <div
-                  (dragover)="onFileDragOver('Recorded Class', $event)"
-                  (dragleave)="onFileDragLeave('Recorded Class', $event)"
-                  (drop)="onFileDrop('Recorded Class', $event)"
-                  [class.border-tenant-500]="isDraggingTarget('Recorded Class')"
-                  [class.bg-tenant-50/20]="isDraggingTarget('Recorded Class')"
-                  class="border border-dashed border-tenant-300 dark:border-slate-700 rounded-2xl p-6 text-center bg-white dark:bg-slate-900/60 space-y-2 transition-all">
-                  <div class="flex justify-center">
-                    <span class="material-symbols-outlined text-4xl text-tenant-600 dark:text-tenant-400">cloud_upload</span>
-                  </div>
-                  <p class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Drag and drop your recording file here, or
-                    <button
-                      type="button"
-                      (click)="recordedFileInput.click()"
-                      class="text-tenant-600 dark:text-tenant-400 underline font-semibold hover:text-tenant-700 cursor-pointer ml-1 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-tenant-500 rounded px-1">
-                      <span>{{ recordedClassForm.get('fileName')?.value ? 'Replace file' : 'Browse files' }}</span>
-                    </button>
-                    <input
-                      #recordedFileInput
-                      type="file"
-                      [accept]="getUploadAccept('Recorded Class')"
-                      (change)="onCustomFileSelected('Recorded Class', $event)"
-                      class="hidden" />
-                  </p>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                    {{ getUploadHint('Recorded Class') }}
-                  </p>
-                </div>
-
-                @if (recordedClassForm.get('fileName')?.value) {
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-700 text-xs shadow-2xs">
-                    <div class="flex items-center gap-3 overflow-hidden">
-                      <span class="material-symbols-outlined text-tenant-600 text-xl shrink-0">video_file</span>
-                      <div class="truncate">
-                        <strong class="text-slate-900 dark:text-white block truncate">{{ recordedClassForm.get('fileName')?.value }}</strong>
-                        <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ recordedClassForm.get('fileSize')?.value }}</span>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        (click)="recordedFileInput.click()"
-                        class="text-tenant-600 hover:underline font-semibold cursor-pointer">
-                        Replace
-                      </button>
-                      <button
-                        type="button"
-                        (click)="removeLearningFile('Recorded Class')"
-                        class="text-rose-600 hover:underline font-semibold cursor-pointer">
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                }
-              } @else {
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label class="block font-semibold text-text-primary mb-1">Platform</label>
-                    <select formControlName="platform" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary">
-                      <option value="Zoom">Zoom Cloud Recording</option>
-                      <option value="MS Teams">Microsoft Teams Recording</option>
-                      <option value="Google Meet">Google Meet Session</option>
-                      <option value="Platform CDN">WebRTC Platform CDN</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block font-semibold text-text-primary mb-1">Recording Link</label>
-                    <input type="text" formControlName="sessionUrl" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                  </div>
-                </div>
+              @if (hasError('manualLocation')) {
+                <p class="text-rose-600 font-semibold text-xs flex items-center gap-1">
+                  <span class="material-symbols-outlined text-sm">error</span>
+                  <span>{{ getError('manualLocation') }}</span>
+                </p>
               }
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Session Date (DD/MM/YYYY) <span class="text-rose-500">*</span></label>
-                  <input type="text" formControlName="sessionDate" placeholder="15/10/2026" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Duration (Minutes)</label>
-                  <input type="number" formControlName="durationMinutes" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Class Instructor</label>
-                  <input type="text" formControlName="instructorName" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                </div>
-              </div>
             </div>
-          </form>
+          }
+        </div>
+
+        <!-- Assessment Builder Studio (shown once marking & location choices are complete) -->
+        @if (markingMethod() === 'system' || (markingMethod() === 'manual' && manualLocation())) {
+          <app-assessment-builder
+            [assessmentType]="$any(step1Form.get('type')?.value || 'Quiz')"
+            [markingMethod]="markingMethod()!"
+            [manualLocation]="manualLocation() || 'within_system'"
+            [assessmentTitle]="step1Form.get('title')?.value || ''"
+            [organizationName]="activeOrg().name"
+            [initialAssessmentId]="assessmentBuilderState()?.assessmentId"
+            [initialData]="assessmentBuilderState() || undefined"
+            (stateChange)="onAssessmentBuilderChange($event)">
+          </app-assessment-builder>
         }
 
-        <!-- Pattern 3: Editor (Reading) -->
-        @if (selectedType() === 'Reading') {
-          <form [formGroup]="readingForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <div>
-                <label class="block font-bold text-text-primary mb-1">
-                  Rich-Text Content Editor (Headings, Lists, Links, Tables) <span class="text-rose-500">*</span>
-                </label>
-                <textarea rows="8" formControlName="contentHtml" class="w-full p-4 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary font-mono"></textarea>
-              </div>
-              <div class="grid grid-cols-2 gap-4">
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Word Count (System-calculated)</label>
-                  <input type="number" formControlName="wordCount" readonly class="w-full px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-secondary cursor-not-allowed" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-text-primary mb-1">Estimated Read Time (Minutes, Read-only)</label>
-                  <input type="number" formControlName="estimatedReadMinutes" readonly class="w-full px-3 py-2 rounded-xl bg-base-100 border border-base-300 text-xs text-text-secondary cursor-not-allowed" />
-                </div>
-              </div>
-            </div>
-          </form>
+        @if (hasError('contentPayload')) {
+          <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <span class="material-symbols-outlined text-base">error</span>
+            <span>{{ getError('contentPayload') }}</span>
+          </div>
         }
+      }
 
-        <!-- Pattern 4: URL Only (External Link) -->
-        @if (selectedType() === 'External Link') {
-          <form [formGroup]="externalLinkForm" class="space-y-4 text-xs">
-            <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-4">
-              <div>
-                <label class="block font-bold text-text-primary mb-1">
-                  External Resource URL (http/https) <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" formControlName="url" placeholder="https://..." class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-                <p class="text-[11px] text-text-secondary mt-1">Only the URL reference is stored; no external files are cached.</p>
-              </div>
+      <!-- =================================================================== -->
+      <!-- 2D. QUESTION BANK FLOW: SINGLE ADD & BULK UPLOAD (CR-07)            -->
+      <!-- =================================================================== -->
+      @if (contentKind() === 'question_bank') {
+        <app-question-bank-builder
+          [initialConfig]="questionBankInitial()"
+          (stateChange)="onQuestionBankChange($event)">
+        </app-question-bank-builder>
 
-              <div>
-                <label class="block font-semibold text-text-primary mb-1">Platform / Institution Tag</label>
-                <input type="text" formControlName="platformTag" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-base-300 text-xs text-text-primary" />
-              </div>
-            </div>
-          </form>
+        @if (hasError('contentPayload')) {
+          <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+            <span class="material-symbols-outlined text-base">error</span>
+            <span>{{ getError('contentPayload') }}</span>
+          </div>
         }
-
-      } @else {
-        <!-- ========================================================================= -->
-        <!-- 3b. ASSESSMENT TYPES SETUP (THE ASSESSMENT BUILDER §2.3b)                 -->
-        <!-- ========================================================================= -->
-        <app-assessment-builder
-          [assessmentType]="$any(selectedType())"
-          [initialAssessmentId]="assessmentBuilderState()?.assessmentId"
-          [initialData]="assessmentBuilderState() || undefined"
-          (stateChange)="onAssessmentBuilderChange($event)">
-        </app-assessment-builder>
       }
 
     </div>
   }
 
-  <!-- STEP 4: SHARING MODE (§2.5) -->
-  @if (currentStep() === 4) {
+  <!-- ========================================================================= -->
+  <!-- STEP 3: SHARING MODE (UNCHANGED GOVERNANCE)                               -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 3) {
     <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6 animate-in fade-in duration-200">
       <div>
-        <h2 class="text-xl font-bold text-text-primary">Sharing Mode</h2>
-        <p class="text-xs text-text-secondary">
-          This is the single place a sharing decision is made for an item (§2.5). Sharing never crosses Organizations.
+        <h2 class="text-lg font-bold text-text-primary">Step 3: Sharing Mode</h2>
+        <p class="text-xs text-text-secondary mt-0.5">
+          Decide which LMS portals within <strong>{{ activeOrg().name }}</strong> can discover and attach this item. Sharing never crosses Organizations.
         </p>
       </div>
 
-      <form [formGroup]="step4Form" class="space-y-5 text-xs">
+      <form [formGroup]="step3Form" class="space-y-4 text-xs">
         <div class="space-y-3">
-          <!-- Private -->
-          <label class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
-            [class]="step4Form.get('sharingMode')?.value === 'Private' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
-            <input type="radio" formControlName="sharingMode" value="Private" class="mt-0.5 text-tenant-600 focus:ring-tenant-500">
+          <label
+            class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
+            [class]="step3Form.get('sharingMode')?.value === 'Private' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
+            <input type="radio" formControlName="sharingMode" value="Private" class="mt-0.5 text-tenant-600 focus:ring-tenant-500" />
             <div>
               <div class="font-bold text-sm text-text-primary">Private</div>
               <div class="text-xs text-text-secondary mt-0.5">
-                Only this LMS ({{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}) can search and use this repository item.
+                Only this LMS ({{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}) can search and use this item.
               </div>
             </div>
           </label>
 
-          <!-- Organization-wide -->
-          <label class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
-            [class]="step4Form.get('sharingMode')?.value === 'Organization-wide' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
-            <input type="radio" formControlName="sharingMode" value="Organization-wide" class="mt-0.5 text-tenant-600 focus:ring-tenant-500">
+          <label
+            class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
+            [class]="step3Form.get('sharingMode')?.value === 'Organization-wide' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
+            <input type="radio" formControlName="sharingMode" value="Organization-wide" class="mt-0.5 text-tenant-600 focus:ring-tenant-500" />
             <div>
               <div class="font-bold text-sm text-text-primary">Organization-wide</div>
               <div class="text-xs text-text-secondary mt-0.5">
-                Every LMS under {{ activeOrg().name }} that has its own Discover switch on can reference this item live.
+                Every LMS under {{ activeOrg().name }} with Discover enabled can reference this item live.
               </div>
             </div>
           </label>
 
-          <!-- Custom Share -->
-          <label class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
-            [class]="step4Form.get('sharingMode')?.value === 'Custom Share' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
-            <input type="radio" formControlName="sharingMode" value="Custom Share" class="mt-0.5 text-tenant-600 focus:ring-tenant-500">
+          <label
+            class="p-4 rounded-2xl border flex items-start gap-3.5 cursor-pointer transition-all"
+            [class]="step3Form.get('sharingMode')?.value === 'Custom Share' ? 'border-tenant-500 bg-tenant-50/30 ring-2 ring-tenant-500/20' : 'border-base-200 dark:border-slate-800'">
+            <input type="radio" formControlName="sharingMode" value="Custom Share" class="mt-0.5 text-tenant-600 focus:ring-tenant-500" />
             <div>
               <div class="font-bold text-sm text-text-primary">Custom Share (Named LMS List)</div>
               <div class="text-xs text-text-secondary mt-0.5">
-                This LMS plus a named list of specific sister LMS under {{ activeOrg().name }}.
+                Share only with selected sister LMS portals under {{ activeOrg().name }}.
               </div>
             </div>
           </label>
         </div>
 
-        <!-- Custom Share Sister LMS Picker -->
-        @if (step4Form.get('sharingMode')?.value === 'Custom Share') {
+        @if (step3Form.get('sharingMode')?.value === 'Custom Share') {
           <div class="p-4 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="block font-bold text-text-primary text-xs uppercase tracking-wider">
-                Select Recipient LMS Portals
-              </span>
+              <span class="font-bold text-text-primary text-xs uppercase tracking-wider">Select Recipient LMS Portals</span>
               <div class="flex gap-2 text-xs">
                 <button type="button" (click)="selectAllSisterLms()" class="text-tenant-600 hover:underline font-semibold cursor-pointer">Select All</button>
                 <span>&bull;</span>
@@ -1081,7 +778,7 @@
                       type="checkbox"
                       [checked]="isSisterLmsSelected(sister.id)"
                       (change)="toggleSisterLms(sister.id)"
-                      class="rounded text-tenant-600 focus:ring-tenant-500">
+                      class="rounded text-tenant-600 focus:ring-tenant-500" />
                     <div>
                       <div class="font-bold text-text-primary">{{ sister.basicInfo.lmsName }}</div>
                       <div class="text-[11px] text-text-secondary">{{ sister.basicInfo.programmeDepartment }}</div>
@@ -1095,7 +792,7 @@
             </div>
 
             @if (hasError('sharingLms')) {
-              <p class="text-xs text-rose-500 font-medium flex items-center gap-1">
+              <p class="text-xs text-rose-600 font-medium flex items-center gap-1">
                 <span class="material-symbols-outlined text-xs">error</span>
                 <span>{{ getError('sharingLms') }}</span>
               </p>
@@ -1106,59 +803,113 @@
     </div>
   }
 
-  <!-- STEP 5: SAVE AS DRAFT OR PUBLISH (§2.7) -->
-  @if (currentStep() === 5) {
+  <!-- ========================================================================= -->
+  <!-- STEP 4: REVIEW & SAVE / PUBLISH                                           -->
+  <!-- ========================================================================= -->
+  @if (currentStep() === 4) {
     <div class="bg-white dark:bg-base-100 rounded-3xl border border-slate-200/80 dark:border-base-300 p-6 sm:p-8 shadow-xs space-y-6 animate-in fade-in duration-200">
       <div>
-        <h2 class="text-xl font-bold text-text-primary">Step 5: Review &amp; Release</h2>
-        <p class="text-xs text-text-secondary">
-          Confirm item parameters and decide whether to retain as editable Draft or publish into the repository grid.
+        <h2 class="text-lg font-bold text-text-primary">Step 4: Review &amp; Release</h2>
+        <p class="text-xs text-text-secondary mt-0.5">
+          Confirm all details before saving as a Draft or publishing into the Content Repository.
         </p>
       </div>
 
-      <!-- Item Summary Card -->
-      <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-800/40 border border-base-200 dark:border-slate-700 space-y-3 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <!-- Non-blocking Warnings Summary (Section 7) -->
+      @if (allNonBlockingWarnings().length > 0) {
+        <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs text-amber-900 dark:text-amber-200">
+          <div class="font-bold flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-base text-amber-600">warning</span>
+            <span>Advisory Notices (Non-blocking)</span>
+          </div>
+          <ul class="list-disc pl-5 space-y-1">
+            @for (w of allNonBlockingWarnings(); track w) {
+              <li>{{ w }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <!-- Summary Grid -->
+      <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-900/40 border border-base-200 dark:border-slate-800 space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Content Title</span>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Content Title</span>
             <strong class="text-sm text-text-primary">{{ step1Form.get('title')?.value || 'Untitled' }}</strong>
           </div>
           <div>
-            <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Classification</span>
-            <strong class="text-sm text-text-primary">{{ selectedFamily() }} &bull; {{ selectedType() }}</strong>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Content Kind</span>
+            <strong class="text-text-primary flex items-center gap-1.5 mt-0.5">
+              <span class="material-symbols-outlined text-sm text-tenant-600">{{ kindDef().icon }}</span>
+              <span>{{ kindDef().label }}</span>
+            </strong>
           </div>
           <div>
-            <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Authors Attribution</span>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Family &amp; Type</span>
+            <strong class="text-text-primary">{{ step1Form.get('family')?.value }} &bull; {{ step1Form.get('type')?.value }}</strong>
+          </div>
+          <div>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Authors</span>
             <strong class="text-text-primary">{{ selectedAuthors().join(', ') || 'None' }}</strong>
           </div>
           <div>
-            <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Schedule Window</span>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Schedule Window</span>
             <strong class="text-text-primary">
               {{ step1Form.get('publishDate')?.value }} &rarr;
               {{ step1Form.get('hasNoExpiry')?.value ? 'No Expiry' : (step1Form.get('expiryDate')?.value || 'No Expiry') }}
             </strong>
           </div>
           <div>
-            <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Sharing Scope</span>
-            <strong class="text-text-primary">{{ step4Form.get('sharingMode')?.value }}</strong>
+            <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px]">Sharing Scope</span>
+            <strong class="text-text-primary">{{ step3Form.get('sharingMode')?.value }}</strong>
           </div>
-          @if (selectedFamily() === 'Assessment' && assessmentBuilderState(); as bld) {
-            <div>
-              <span class="text-text-secondary uppercase tracking-wider block font-semibold text-[10px]">Questions Authored</span>
-              <strong class="text-text-primary">{{ bld.questions.length }} Questions &bull; Mode: {{ bld.randomization }}</strong>
+
+          @if (isFileKind() && uploadedFile(); as file) {
+            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center gap-4">
+              <span><strong>File:</strong> {{ file.fileName }} ({{ file.fileSize }})</span>
+              @if (manualDurationMinutes() !== null) {
+                <span><strong>Duration:</strong> {{ manualDurationMinutes() }} mins</span>
+              }
+              <span><strong>Downloadable:</strong> {{ downloadable() ? 'Yes' : 'No' }}</span>
+            </div>
+          }
+
+          @if (contentKind() === 'embedded_link') {
+            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center gap-4">
+              <span><strong>URL:</strong> {{ embeddedLinkForm.get('url')?.value }}</span>
+              <span><strong>Mode:</strong> {{ embeddedLinkForm.get('openMode')?.value === 'embed' ? 'Embed' : 'New Tab' }}</span>
+            </div>
+          }
+
+          @if (contentKind() === 'assessment') {
+            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center gap-4">
+              <span><strong>Marking &amp; Delivery:</strong> {{ getMarkingSummary() }}</span>
+              <span><strong>Questions:</strong> {{ assessmentBuilderState()?.questions?.length || 0 }}</span>
+            </div>
+          }
+
+          @if (contentKind() === 'question_bank') {
+            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center gap-4">
+              <span><strong>Bank Questions:</strong> {{ questionBankState().questions.length }}</span>
+              <span><strong>Authoring Source:</strong> {{ questionBankState().sourceMode }}</span>
             </div>
           }
         </div>
+
+        <div class="pt-3 border-t border-base-200 dark:border-slate-800">
+          <span class="text-text-tertiary uppercase tracking-wider block font-bold text-[10px] mb-1">Description</span>
+          <p class="text-text-secondary leading-relaxed">{{ step1Form.get('description')?.value }}</p>
+        </div>
       </div>
 
-      <div class="p-4 rounded-xl bg-tenant-50 dark:bg-tenant-950/20 border border-tenant-200 dark:border-tenant-800 text-xs text-tenant-800 dark:text-tenant-200">
-        <strong>Publishing Rule (§2.7):</strong> Publishing moves the item to <strong>Scheduled</strong> (if Publish Date is in the future) or <strong>Active</strong> (today or past). Core content is locked upon publication; material changes require creating a new item (§4).
+      <div class="p-4 rounded-2xl bg-tenant-50 dark:bg-tenant-950/20 border border-tenant-200 dark:border-tenant-800 text-xs text-tenant-800 dark:text-tenant-200">
+        <strong>Publishing Rule:</strong> Publishing moves the item to <strong>Scheduled</strong> (if Publish Date is in the future) or <strong>Active</strong> (today or past). Core content is locked upon publication.
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- 5. NAVIGATION FOOTER ACTIONS (PREVIOUS, DRAFT, NEXT, PUBLISH)              -->
+  <!-- FOOTER NAVIGATION ACTIONS                                                 -->
   <!-- ========================================================================= -->
   <div class="flex items-center justify-between pt-4 border-t border-base-200 dark:border-slate-800">
     <button
@@ -1179,7 +930,7 @@
         <span>Save as Draft</span>
       </button>
 
-      @if (currentStep() < 5) {
+      @if (currentStep() < 4) {
         <button
           type="button"
           (click)="nextStep()"
@@ -1193,7 +944,7 @@
           (click)="publish()"
           class="px-6 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-600/20 transition-all cursor-pointer flex items-center gap-1.5">
           <span class="material-symbols-outlined text-sm">publish</span>
-          <span>Publish Repository Item</span>
+          <span>Publish {{ kindDef().shortLabel }}</span>
         </button>
       }
     </div>

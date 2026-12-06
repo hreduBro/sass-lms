@@ -1,298 +1,409 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, ViewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, ActivatedRoute, RouterModule } from '@angular/router';
-import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { LmsDataService } from '../../../services/lms-data.service';
 import {
-  RepositoryItem,
-  ContentFamily,
-  ContentType,
-  LearningContentType,
   AssessmentContentType,
+  AssessmentMarkingMethod,
+  CONTENT_KIND_DEFINITIONS,
+  ContentFamily,
+  ContentKind,
+  ContentKindDefinition,
+  ContentType,
+  ExternalLinkContentConfig,
+  ManualAssessmentLocation,
+  QuestionBankConfig,
+  QuestionSetConfig,
+  RepositoryItem,
   SharingMode,
-  ContentStatus,
-  AUTHORITATIVE_LEARNING_CONTENT_TYPES,
-  AUTHORITATIVE_ASSESSMENT_CONTENT_TYPES,
-  isScoredAssessmentType,
-  isSurveyAssessmentType,
   formatDateToDDMMYYYY,
+  getContentKindDefinition,
+  getContentKindForItem,
+  isValidContentKind,
   parseDateString
 } from '../../../models/content-repository.model';
-import {
-  Assessment,
-  AssessmentQuestion
-} from '../../../models/assessment.model';
-import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
-import { DatePickerComponent } from '../../../components/date-picker/date-picker.component';
-import { StepperComponent, StepperStep } from '../../../components/stepper/stepper.component';
 import {
   AssessmentBuilderComponent,
   V3AssessmentBuilderState
 } from '../assessment-builder/assessment-builder.component';
+import {
+  QuestionBankBuilderComponent,
+  QuestionBankBuilderState
+} from '../question-bank-builder/question-bank-builder.component';
+import { StepperComponent, StepItem } from '../../../components/stepper/stepper.component';
+import { DatePickerComponent } from '../../../components/date-picker/date-picker.component';
+import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
+import { CustomSwitchComponent } from '../../../components/custom-switch/custom-switch.component';
+
+interface UploadedFileState {
+  fileName: string;
+  fileSize: string;
+  fileSizeBytes: number;
+  mimeType: string;
+  fileUrl: string;
+  durationMinutes: number | null;
+}
 
 @Component({
   selector: 'app-repository-create',
-  standalone: true,
   imports: [
     CommonModule,
-    RouterModule,
-    FormsModule,
     ReactiveFormsModule,
-    CustomSelectComponent,
-    DatePickerComponent,
+    RouterModule,
+    AssessmentBuilderComponent,
+    QuestionBankBuilderComponent,
     StepperComponent,
-    AssessmentBuilderComponent
+    DatePickerComponent,
+    CustomSelectComponent,
+    CustomSwitchComponent
   ],
   templateUrl: './repository-create.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RepositoryCreateComponent implements OnInit {
-  lmsData = inject(LmsDataService);
+export class RepositoryCreateComponent implements OnInit, OnDestroy {
+  private fb = inject(FormBuilder);
+  public lms = inject(LmsDataService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
-  private fb = inject(FormBuilder);
 
-  // Stepper state: 1, 2, 3, 4, 5 (§2 Specification)
-  currentStep = signal<number>(1);
-  completedSteps = signal<Set<number>>(new Set<number>());
+  private querySub?: Subscription;
+  private uploadTimer: ReturnType<typeof setInterval> | null = null;
+
+  // Edit mode tracking
   isEditMode = signal<boolean>(false);
   editingItemId = signal<string | null>(null);
 
-  // Validation errors map & Alert banner
-  errors = signal<Record<string, string>>({});
-  formErrorAlert = signal<string | null>(null);
+  // CR-01: Pre-set, read-only Content Kind chosen from Create Content dropdown
+  contentKind = signal<ContentKind>('reading');
+  kindDef = computed<ContentKindDefinition>(() => getContentKindDefinition(this.contentKind()));
+  readonly allKindDefs = CONTENT_KIND_DEFINITIONS;
 
-  // 5 Steps (§2 Create Repository — Step by Step)
-  steps: StepperStep[] = [
-    { id: 1, key: 'details', title: 'Item Details', shortTitle: 'Item Details', sublabel: 'Title, Authors & Dates', icon: 'article' },
-    { id: 2, key: 'family', title: 'Content Family & Type', shortTitle: 'Family & Type', sublabel: 'Fixed Repository Catalog', icon: 'category' },
-    { id: 3, key: 'setup', title: 'Content Setup', shortTitle: 'Content Setup', sublabel: 'Authoring & Studio', icon: 'tune' },
-    { id: 4, key: 'sharing', title: 'Sharing Mode', shortTitle: 'Sharing Mode', sublabel: 'Multi-LMS Visibility', icon: 'share' },
-    { id: 5, key: 'review', title: 'Save & Publish', shortTitle: 'Save & Publish', sublabel: 'Draft or Active Release', icon: 'publish' }
+  // Streamlined 4-Step Wizard (CR-04 moved Family & Type to Step 1)
+  currentStep = signal<1 | 2 | 3 | 4>(1);
+  step2Title = computed(() => {
+    switch (this.contentKind()) {
+      case 'audio': return 'Upload Audio';
+      case 'video': return 'Upload Video';
+      case 'reading': return 'Upload Reading File';
+      case 'embedded_link': return 'Embedded Link';
+      case 'assessment': return 'Assessment Setup';
+      case 'question_bank': return 'Question Bank';
+    }
+  });
+
+  wizardSteps = computed<StepItem[]>(() => [
+    { id: 1, label: 'Basic Info', sublabel: 'Title, Description, Family & Type' },
+    { id: 2, label: this.step2Title(), sublabel: 'Content Payload & Rules' },
+    { id: 3, label: 'Sharing', sublabel: 'Multi-LMS Scope' },
+    { id: 4, label: 'Review & Save', sublabel: 'Draft or Publish' }
+  ]);
+
+  // Step 1: Basic Information (CR-02 no thumbnail, CR-03 mandatory description, CR-04 required Family & Type)
+  step1Form: FormGroup;
+  descriptionCharCount = signal<number>(0);
+  readonly descriptionMaxLength = 500;
+  selectedAuthors = signal<string[]>(['Tanvir Hossain']);
+  availableAuthors = computed<string[]>(() => {
+    const active = this.lms.activeLmsAuthors().map(a => a.name);
+    const pool = active.length > 0
+      ? active
+      : ['Tanvir Hossain', 'Farhana Ahmed', 'Nusrat Jahan', 'Dr. Imran Matin', 'Shakil Anwar'];
+    return Array.from(new Set([...pool, ...this.selectedAuthors()]));
+  });
+
+  // CR-04: Family & Type options scoped to the locked Content Kind
+  familyOptions = computed<SelectOption[]>(() => {
+    const fam = this.kindDef().family;
+    return [{ value: fam, label: fam === 'Learning' ? 'Learning Content' : 'Assessment & Question Bank' }];
+  });
+
+  typeOptions = computed<SelectOption[]>(() => {
+    return this.kindDef().allowedTypes.map(t => ({ value: t, label: t }));
+  });
+
+  // Step 2a: Unified File Upload State (CR-05: Audio, Video, Reading content)
+  isFileKind = computed(() =>
+    this.contentKind() === 'audio' ||
+    this.contentKind() === 'video' ||
+    this.contentKind() === 'reading'
+  );
+  isDraggingFile = signal<boolean>(false);
+  uploadStatus = signal<'idle' | 'uploading' | 'completed' | 'failed'>('idle');
+  uploadProgress = signal<number>(0);
+  uploadErrorMessage = signal<string | null>(null);
+  uploadedFile = signal<UploadedFileState | null>(null);
+  downloadable = signal<boolean>(false);
+  manualDurationMinutes = signal<number | null>(null);
+  pendingRetryFile: File | null = null;
+
+  // Step 2b: Embedded Link Form (CR-05)
+  embeddedLinkForm: FormGroup;
+  embeddedOpenModeOptions: SelectOption[] = [
+    { value: 'embed', label: 'Embed inside learning player' },
+    { value: 'new_tab', label: 'Open in new browser tab' }
   ];
 
-  // Active LMS Context (workspace LMS is fixed, never selectable §0)
-  activeLms = computed(() => this.lmsData.activeLms());
-  activeOrg = computed(() => this.lmsData.activeTenant());
-  activeLmsId = computed(() => this.lmsData.activeLms()?.id || this.lmsData.activeLmsId());
-
-  // Sister LMS list for Custom Share (under same Organization)
-  sisterLmsList = computed(() => {
-    const curId = this.activeLmsId();
-    return this.lmsData.activeOrgLmsInstances().filter(l => l.id !== curId);
-  });
-
-  // Author pool (§2.1 / §2.6 attribution)
-  authorOptions = computed<SelectOption[]>(() => {
-    return this.lmsData.authors().map(a => ({
-      value: a.name,
-      label: a.name,
-      sublabel: `${a.specialization || 'Author'} · ${a.lmsName || 'LMS'}`
-    }));
-  });
-
-  // Learning types & Fixed assessment types (§2.2)
-  learningTypes = AUTHORITATIVE_LEARNING_CONTENT_TYPES;
-  assessmentTypes = AUTHORITATIVE_ASSESSMENT_CONTENT_TYPES;
-
-  readonly isSurveyAssessmentType = isSurveyAssessmentType;
-  readonly isScoredAssessmentType = isScoredAssessmentType;
-
-  // Selected Family and Type
-  selectedFamily = signal<ContentFamily>('Learning');
-  selectedType = signal<ContentType>('PDF / Document');
-
-  // Drag-and-drop state per learning upload type
-  activeDragTarget = signal<string | null>(null);
-
-  isDraggingTarget(type: string): boolean {
-    return this.activeDragTarget() === type;
-  }
-
-  // Multi-select authors
-  selectedAuthors = signal<string[]>(['Tanvir Hossain']);
-  newAuthorInput = signal<string>('');
-
-  // Step 1 Form: Item Details (§2.1)
-  step1Form: FormGroup = this.fb.group({
-    title: ['', [Validators.required, Validators.maxLength(199)]],
-    titleBangla: ['', [Validators.maxLength(199)]],
-    publishDate: ['01/11/2026', [Validators.required]],
-    hasNoExpiry: [false],
-    expiryDate: ['31/12/2027'],
-    description: [''],
-    thumbnailUrl: [''],
-    altText: [''],
-    tags: ['']
-  });
-
-  // =========================================================================
-  // Step 3: Learning Forms (§2.3a)
-  // Pattern 1: File Upload (PDF / Document, Audio, Slides, Book)
-  // Pattern 2: Upload or Link (Video, Recorded Class)
-  // Pattern 3: Editor (Reading)
-  // Pattern 4: URL Only (External Link)
-  // =========================================================================
-
-  // Pattern 1: PDF / Document
-  documentForm: FormGroup = this.fb.group({
-    fileCategory: ['PDF', [Validators.required]],
-    fileName: ['BRAC_Field_Operations_Manual_2026.pdf'],
-    fileSize: ['3.8 MB'],
-    fileUrl: ['https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf']
-  });
-
-  // Pattern 1: Audio
-  audioForm: FormGroup = this.fb.group({
-    audioUrl: ['https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'],
-    fileName: ['Field_Grievance_Deescalation_Audio.mp3'],
-    fileSize: ['14.2 MB'],
-    durationMinutes: [18, [Validators.min(1)]]
-  });
-
-  // Pattern 1: Slides / Presentation (.ppt, .pptx, .odp)
-  slidesForm: FormGroup = this.fb.group({
-    format: ['.pptx', [Validators.required]],
-    slideCount: [36, [Validators.required, Validators.min(1)]],
-    fileName: ['Village_Banking_Core_Principles.pptx'],
-    fileSize: ['9.4 MB']
-  });
-
-  // Pattern 1: Book / E-book (PDF, EPUB)
-  bookForm: FormGroup = this.fb.group({
-    format: ['EPUB', [Validators.required]],
-    isbn: ['978-984-34-5892-1'],
-    edition: ['2026 Comprehensive Edition'],
-    pageCount: [180, [Validators.min(1)]],
-    fileName: ['Microfinance_Ethics_Textbook.epub'],
-    fileSize: ['6.4 MB']
-  });
-
-  // Pattern 2: Video (Upload or YouTube URL)
-  videoForm: FormGroup = this.fb.group({
-    source: ['upload'], // 'upload' | 'embed'
-    videoUrl: ['https://www.w3schools.com/html/mov_bbb.mp4'],
-    fileName: ['Operations_Field_Demonstration.mp4'],
-    fileSize: ['24.5 MB'],
-    durationMinutes: [15, [Validators.min(1)]]
-  });
-
-  // Pattern 2: Recorded Class (Upload recording or Recording link)
-  recordedClassForm: FormGroup = this.fb.group({
-    deliverySource: ['platform_link'],
-    platform: ['Zoom'],
-    sessionUrl: ['https://zoom.us/rec/play/sample-session-brac'],
-    fileName: [''],
-    fileSize: [''],
-    sessionDate: ['15/10/2026', [Validators.required]],
-    durationMinutes: [90, [Validators.required, Validators.min(1)]],
-    instructorName: ['Tanvir Hossain']
-  });
-
-  // Pattern 3: Editor (Reading)
-  readingForm: FormGroup = this.fb.group({
-    contentHtml: [
-      `<h3>Core Field Protocols</h3>\n<p>This operating guide establishes mandatory standards for customer protection, interest rate transparency, and dignified loan recovery across rural Village Organizations.</p>`,
-      [Validators.required]
-    ],
-    wordCount: [120],
-    estimatedReadMinutes: [3]
-  });
-
-  // Pattern 4: URL Only (External Link)
-  externalLinkForm: FormGroup = this.fb.group({
-    url: ['https://www.bb.org.bd/en/index.php/financialactivity/fintech', [Validators.required]],
-    platformTag: ['Bangladesh Bank Central Circular'],
-    openMode: ['new_tab'],
-    verificationStatus: ['verified']
-  });
-
-  // Assessment Builder State (Step 3 Assessment Types §2.3b)
+  // Step 2c: Assessment Flow (CR-06)
+  markingMethod = signal<AssessmentMarkingMethod | null>(null);
+  manualLocation = signal<ManualAssessmentLocation | null>(null);
   assessmentBuilderState = signal<V3AssessmentBuilderState | null>(null);
 
-  // Step 4 Form: Sharing Mode (§2.5)
-  step4Form: FormGroup = this.fb.group({
-    sharingMode: ['Private', [Validators.required]],
-    selectedLmsIds: [[]]
+  // Step 2d: Question Bank Flow (CR-07)
+  questionBankInitial = signal<QuestionBankConfig | null>(null);
+  questionBankState = signal<QuestionBankBuilderState>({
+    questions: [],
+    sourceMode: 'single',
+    hasUnresolvedBulkErrors: false,
+    unresolvedErrorCount: 0
   });
 
-  // Presets for Cover Images
-  coverPresets = [
-    { label: 'Microfinance & Field', url: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=400&q=80' },
-    { label: 'Technology & POS', url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=80' },
-    { label: 'Classroom & Training', url: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=400&q=80' },
-    { label: 'Reading & Books', url: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=400&q=80' },
-    { label: 'Early Learning', url: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=400&q=80' },
-    { label: 'Climate & Disaster', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=400&q=80' }
-  ];
+  // Step 3: Sharing Mode
+  step3Form: FormGroup;
+  selectedSisterLmsIds = signal<string[]>([]);
 
-  ngOnInit() {
-    const today = formatDateToDDMMYYYY(new Date());
-    this.step1Form.patchValue({
-      publishDate: today,
-      expiryDate: '31/12/2027'
+  // Workspace Context
+  activeLms = computed(() => this.lms.activeLms());
+  activeOrg = computed(() => this.lms.activeTenant());
+  sisterLmsList = computed(() => {
+    const activeLmsId = this.activeLms()?.id || this.lms.activeLmsId();
+    const activeOrgId = this.activeOrg().id;
+    return this.lms.lmsInstances().filter(l => l.tenantId === activeOrgId && l.id !== activeLmsId);
+  });
+
+  // Validation error store
+  validationErrors = signal<Record<string, string>>({});
+
+  // Non-blocking Warnings (Section 7)
+  largeFileWarning = computed<string | null>(() => {
+    const file = this.uploadedFile();
+    const def = this.kindDef();
+    if (!file || !def.largeFileWarningBytes) return null;
+    if (file.fileSizeBytes > def.largeFileWarningBytes) {
+      return `This file (${file.fileSize}) exceeds ${def.largeFileWarningLabel}. Trainees on mobile data may experience slow downloads.`;
+    }
+    return null;
+  });
+
+  embeddedHostWarning = computed<string | null>(() => {
+    if (this.contentKind() !== 'embedded_link') return null;
+    const rawUrl = (this.embeddedLinkForm.get('url')?.value || '').trim();
+    if (!rawUrl || !this.isValidHttpUrl(rawUrl)) return null;
+    try {
+      const parsed = new URL(rawUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (parsed.protocol === 'http:') {
+        return `Unencrypted HTTP link (${host}) may be blocked inside HTTPS learning players or corporate networks.`;
+      }
+      const restrictedHosts = ['youtube.com', 'www.youtube.com', 'youtu.be', 'vimeo.com', 'facebook.com', 'docs.google.com', 'drive.google.com'];
+      if (restrictedHosts.some(h => host === h || host.endsWith('.' + h))) {
+        return `External host "${host}" may be restricted on some branch/field networks or block iframe embedding.`;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  });
+
+  questionBankLowCountWarning = computed<string | null>(() => {
+    if (this.contentKind() !== 'question_bank') return null;
+    const count = this.questionBankState().questions.length;
+    if (count > 0 && count < 5) {
+      return `This Question Bank currently has only ${count} question(s). Adding at least 5 questions is recommended before using it in randomized assessments.`;
+    }
+    return null;
+  });
+
+  allNonBlockingWarnings = computed<string[]>(() => {
+    const list: string[] = [];
+    if (this.largeFileWarning()) list.push(this.largeFileWarning()!);
+    if (this.embeddedHostWarning()) list.push(this.embeddedHostWarning()!);
+    if (this.questionBankLowCountWarning()) list.push(this.questionBankLowCountWarning()!);
+    return list;
+  });
+
+  // Parsed host preview for Embedded link
+  parsedEmbeddedUrl = computed<{ valid: boolean; protocol: string; host: string; path: string } | null>(() => {
+    const raw = (this.embeddedLinkForm.get('url')?.value || '').trim();
+    if (!raw) return null;
+    if (!this.isValidHttpUrl(raw)) {
+      return { valid: false, protocol: '', host: '', path: '' };
+    }
+    try {
+      const u = new URL(raw);
+      return { valid: true, protocol: u.protocol.replace(':', '').toUpperCase(), host: u.hostname, path: u.pathname };
+    } catch {
+      return { valid: false, protocol: '', host: '', path: '' };
+    }
+  });
+
+  constructor() {
+    const todayStr = formatDateToDDMMYYYY(new Date());
+
+    this.step1Form = this.fb.group({
+      title: ['', [Validators.required, Validators.maxLength(199)]],
+      titleBangla: ['', [Validators.maxLength(199)]],
+      description: ['', [Validators.required, Validators.maxLength(this.descriptionMaxLength)]],
+      family: ['Learning', [Validators.required]],
+      type: ['PDF / Document', [Validators.required]],
+      publishDate: [todayStr, [Validators.required]],
+      expiryDate: [''],
+      hasNoExpiry: [true]
     });
 
+    this.embeddedLinkForm = this.fb.group({
+      url: ['', [Validators.required]],
+      platformTag: [''],
+      openMode: ['embed', [Validators.required]]
+    });
+
+    this.step3Form = this.fb.group({
+      sharingMode: ['Private' as SharingMode, [Validators.required]]
+    });
+  }
+
+  ngOnInit() {
     const editId = this.route.snapshot.paramMap.get('id');
     if (editId) {
-      this.isEditMode.set(true);
-      this.editingItemId.set(editId);
-      this.loadItemForEditing(editId);
+      const existing = this.lms.repositoryItems().find(r => r.id === editId);
+      if (existing) {
+        this.isEditMode.set(true);
+        this.editingItemId.set(existing.id);
+        this.populateForEdit(existing);
+        return;
+      }
+    }
+
+    this.querySub = this.route.queryParamMap.subscribe(params => {
+      if (this.isEditMode()) return;
+      const rawKind = params.get('kind');
+      const nextKind: ContentKind = isValidContentKind(rawKind) ? rawKind : 'reading';
+      this.initializeForContentKind(nextKind);
+    });
+  }
+
+  ngOnDestroy() {
+    this.querySub?.unsubscribe();
+    this.clearUploadTimer();
+  }
+
+  private clearUploadTimer() {
+    if (this.uploadTimer) {
+      clearInterval(this.uploadTimer);
+      this.uploadTimer = null;
     }
   }
 
-  loadItemForEditing(id: string) {
-    const item = this.lmsData.repositoryItems().find(r => r.id === id);
-    if (!item) return;
+  private initializeForContentKind(kind: ContentKind) {
+    this.clearUploadTimer();
+    this.contentKind.set(kind);
+    const def = getContentKindDefinition(kind);
+    const todayStr = formatDateToDDMMYYYY(new Date());
 
-    this.selectedFamily.set(item.family);
-    this.selectedType.set(item.type);
-    this.selectedAuthors.set(item.authorNames || ['Tanvir Hossain']);
+    this.currentStep.set(1);
+    this.validationErrors.set({});
+    this.uploadStatus.set('idle');
+    this.uploadProgress.set(0);
+    this.uploadErrorMessage.set(null);
+    this.uploadedFile.set(null);
+    this.downloadable.set(false);
+    this.manualDurationMinutes.set(null);
+    this.markingMethod.set(null);
+    this.manualLocation.set(null);
+    this.assessmentBuilderState.set(null);
+    this.questionBankInitial.set(null);
+    this.questionBankState.set({
+      questions: [],
+      sourceMode: 'single',
+      hasUnresolvedBulkErrors: false,
+      unresolvedErrorCount: 0
+    });
+
+    this.step1Form.reset({
+      title: '',
+      titleBangla: '',
+      description: '',
+      family: def.family,
+      type: def.defaultType,
+      publishDate: todayStr,
+      expiryDate: '',
+      hasNoExpiry: true
+    });
+    this.descriptionCharCount.set(0);
+
+    this.embeddedLinkForm.reset({
+      url: '',
+      platformTag: '',
+      openMode: 'embed'
+    });
+
+    this.step3Form.reset({ sharingMode: 'Private' });
+    this.selectedSisterLmsIds.set([]);
+  }
+
+  private populateForEdit(item: RepositoryItem) {
+    const kind = getContentKindForItem(item);
+    this.contentKind.set(kind);
 
     this.step1Form.patchValue({
       title: item.title,
       titleBangla: item.titleBangla || '',
-      publishDate: item.publishDate,
-      hasNoExpiry: item.hasNoExpiry,
-      expiryDate: item.expiryDate || '31/12/2027',
       description: item.description || '',
-      thumbnailUrl: item.thumbnailUrl || '',
-      altText: item.altText || ''
+      family: item.family,
+      type: item.type,
+      publishDate: item.publishDate,
+      expiryDate: item.expiryDate || '',
+      hasNoExpiry: item.hasNoExpiry
     });
+    this.descriptionCharCount.set((item.description || '').length);
 
-    this.step4Form.patchValue({
-      sharingMode: item.sharingMode,
-      selectedLmsIds: item.sharedWithLmsIds || []
-    });
+    if (item.authorNames && item.authorNames.length > 0) {
+      this.selectedAuthors.set([...item.authorNames]);
+    }
 
-    if (item.family === 'Learning' && item.contentConfig) {
-      switch (item.type) {
-        case 'Video': this.videoForm.patchValue(item.contentConfig); break;
-        case 'Audio': this.audioForm.patchValue(item.contentConfig); break;
-        case 'PDF / Document': this.documentForm.patchValue(item.contentConfig); break;
-        case 'Slides / Presentation': this.slidesForm.patchValue(item.contentConfig); break;
-        case 'Reading': this.readingForm.patchValue(item.contentConfig); break;
-        case 'Recorded Class': this.recordedClassForm.patchValue(item.contentConfig); break;
-        case 'Book / E-book': this.bookForm.patchValue(item.contentConfig); break;
-        case 'External Link': this.externalLinkForm.patchValue(item.contentConfig); break;
+    this.step3Form.patchValue({ sharingMode: item.sharingMode });
+    this.selectedSisterLmsIds.set(item.sharedWithLmsIds ? [...item.sharedWithLmsIds] : []);
+
+    const cfg: any = item.contentConfig || {};
+
+    if (kind === 'audio' || kind === 'video' || kind === 'reading') {
+      if (cfg.fileName) {
+        this.uploadedFile.set({
+          fileName: cfg.fileName,
+          fileSize: cfg.fileSize || '2.4 MB',
+          fileSizeBytes: cfg.fileSizeBytes || 2_400_000,
+          mimeType: cfg.mimeType || '',
+          fileUrl: cfg.fileUrl || cfg.videoUrl || cfg.audioUrl || '#',
+          durationMinutes: cfg.durationMinutes ?? null
+        });
+        this.uploadStatus.set('completed');
+        this.uploadProgress.set(100);
       }
-    } else if (item.family === 'Assessment' && item.contentConfig) {
-      const config = item.contentConfig as any;
-      const linked = this.lmsData.assessments().find(
-        a => a.assessmentId === config.assessmentId || a.code === config.assessmentCode
-      );
-      const currentVersion = linked?.versions?.find(v => v.versionId === linked.currentVersionId) || linked?.versions?.[0];
-
+      this.downloadable.set(!!cfg.downloadable);
+      if (cfg.durationMinutes !== undefined) {
+        this.manualDurationMinutes.set(cfg.durationMinutes);
+      }
+    } else if (kind === 'embedded_link') {
+      this.embeddedLinkForm.patchValue({
+        url: cfg.url || '',
+        platformTag: cfg.platformTag || '',
+        openMode: cfg.openMode || 'embed'
+      });
+    } else if (kind === 'assessment') {
+      const qCfg = cfg as QuestionSetConfig;
+      this.markingMethod.set(qCfg.markingMethod || 'system');
+      this.manualLocation.set(qCfg.markingMethod === 'manual' ? (qCfg.manualLocation || 'within_system') : null);
       this.assessmentBuilderState.set({
-        assessmentId: config.assessmentId || linked?.assessmentId || `ASM-${Date.now()}`,
-        scoringMode: config.scoringMode || 'scored',
-        traineeInstructions: config.traineeInstructions || linked?.description || '',
-        categoryTags: config.categoryTags || linked?.categoryTags || ['General'],
-        randomization: config.randomization || 'None',
-        passMarkPercent: config.passMarkPercent || currentVersion?.scoringPolicy?.passMarkPercent || 60,
-        attemptsAllowed: config.attemptsAllowed || currentVersion?.scoringPolicy?.attempts?.allowed || 1,
-        timeLimitMinutes: config.timeLimitMinutes || currentVersion?.scoringPolicy?.timeLimitMinutes || 30,
-        difficultyRules: config.difficultyRules || {
+        assessmentId: qCfg.assessmentId || `ASM-${Date.now()}`,
+        scoringMode: qCfg.scoringMode || 'scored',
+        traineeInstructions: qCfg.traineeInstructions || '',
+        categoryTags: qCfg.categoryTags || ['General'],
+        randomization: qCfg.randomization || 'None',
+        passMarkPercent: qCfg.passMarkPercent ?? 60,
+        attemptsAllowed: qCfg.attemptsAllowed ?? 1,
+        timeLimitMinutes: qCfg.timeLimitMinutes ?? 30,
+        difficultyRules: qCfg.difficultyRules || {
           beginnerDrawCount: 2,
           advancedDrawCount: 2,
           expertDrawCount: 1,
@@ -300,767 +411,693 @@ export class RepositoryCreateComponent implements OnInit {
           advancedPoints: 4,
           expertPoints: 6
         },
-        questions: currentVersion?.questions || []
+        questions: (qCfg.questionsSnapshot || []) as any[]
+      });
+    } else if (kind === 'question_bank') {
+      const qbCfg = cfg as QuestionBankConfig;
+      this.questionBankInitial.set(qbCfg);
+      this.questionBankState.set({
+        questions: qbCfg.questions || [],
+        sourceMode: qbCfg.sourceMode || 'single',
+        hasUnresolvedBulkErrors: false,
+        unresolvedErrorCount: 0
       });
     }
-
-    this.completedSteps.set(new Set([1, 2, 3, 4]));
   }
 
-  isStepClickable(step: number): boolean {
-    if (step === this.currentStep()) return true;
-    if (this.completedSteps().has(step)) return true;
-    if (step === 1) return true;
-    if (step === 2 && this.completedSteps().has(1)) return true;
-    if (step === 3 && this.completedSteps().has(2)) return true;
-    if (step === 4 && this.completedSteps().has(3)) return true;
-    if (step === 5 && this.completedSteps().has(4)) return true;
-    return false;
-  }
+  // =========================================================================
+  // STEP 1 HANDLERS (CR-02, CR-03, CR-04)
+  // =========================================================================
 
-  jumpToStep(step: number) {
-    if (this.isStepClickable(step)) {
-      this.formErrorAlert.set(null);
-      this.currentStep.set(step);
-      this.scrollTop();
+  onDescriptionInput(event: Event) {
+    const val = (event.target as HTMLTextAreaElement).value || '';
+    this.descriptionCharCount.set(val.length);
+    if (val.trim().length > 0) {
+      this.clearError('description');
     }
   }
 
-  nextStep() {
-    const cur = this.currentStep();
-    if (cur === 1) {
-      if (!this.validateStep1()) {
-        this.scrollToFirstError();
-        return;
-      }
-      this.completedSteps.update(s => new Set([...s, 1]));
-      this.currentStep.set(2);
-    } else if (cur === 2) {
-      if (!this.validateStep2()) {
-        this.scrollToFirstError();
-        return;
-      }
-      this.completedSteps.update(s => new Set([...s, 2]));
-      this.currentStep.set(3);
-    } else if (cur === 3) {
-      if (!this.validateStep3()) {
-        this.scrollToFirstError();
-        return;
-      }
-      this.completedSteps.update(s => new Set([...s, 3]));
-      this.currentStep.set(4);
-    } else if (cur === 4) {
-      if (!this.validateStep4()) {
-        this.scrollToFirstError();
-        return;
-      }
-      this.completedSteps.update(s => new Set([...s, 4]));
-      this.currentStep.set(5);
-    }
-    this.scrollTop();
+  onFamilyChange(family: string) {
+    this.step1Form.patchValue({ family });
+    this.clearError('family');
   }
 
-  prevStep() {
-    if (this.currentStep() > 1) {
-      this.formErrorAlert.set(null);
-      this.currentStep.update(s => s - 1);
-      this.scrollTop();
-    }
+  onTypeChange(type: string) {
+    this.step1Form.patchValue({ type });
+    this.clearError('type');
   }
 
-  selectFamily(family: ContentFamily) {
-    if (this.selectedFamily() !== family) {
-      this.selectedFamily.set(family);
-      if (family === 'Learning') {
-        this.selectedType.set('PDF / Document');
-      } else {
-        this.selectedType.set('Quiz');
-      }
-    }
-  }
-
-  selectType(type: ContentType) {
-    this.selectedType.set(type);
-  }
-
-  isAssessmentType(type: ContentType | string | null | undefined): boolean {
-    return (
-      isScoredAssessmentType(type) ||
-      isSurveyAssessmentType(type)
-    );
-  }
-
-  // Cover image preset picker
-  selectCoverPreset(url: string) {
-    this.step1Form.patchValue({ thumbnailUrl: url });
-  }
-
-  // Authors management
-  addAuthorFromDropdown(authorName: any) {
-    if (!authorName) return;
+  toggleAuthor(authorName: string) {
     const current = this.selectedAuthors();
-    if (!current.includes(authorName)) {
-      this.selectedAuthors.set([...current, authorName]);
-      this.clearError('authors');
-    }
-  }
-
-  addCustomAuthor() {
-    const val = this.newAuthorInput().trim();
-    if (val && !this.selectedAuthors().includes(val)) {
-      this.selectedAuthors.set([...this.selectedAuthors(), val]);
-      this.newAuthorInput.set('');
-      this.clearError('authors');
-    }
-  }
-
-  removeAuthor(authorName: string) {
-    this.selectedAuthors.set(this.selectedAuthors().filter(a => a !== authorName));
-  }
-
-  // Sibling LMS selection for Custom Share
-  isSisterLmsSelected(id: string): boolean {
-    const selected: string[] = this.step4Form.get('selectedLmsIds')?.value || [];
-    return selected.includes(id);
-  }
-
-  toggleSisterLms(id: string) {
-    const current: string[] = this.step4Form.get('selectedLmsIds')?.value || [];
-    if (current.includes(id)) {
-      this.step4Form.patchValue({
-        selectedLmsIds: current.filter(x => x !== id)
-      });
+    if (current.includes(authorName)) {
+      this.selectedAuthors.set(current.filter(a => a !== authorName));
     } else {
-      this.step4Form.patchValue({
-        selectedLmsIds: [...current, id]
-      });
+      this.selectedAuthors.set([...current, authorName]);
+    }
+    this.clearError('authors');
+  }
+
+  isAuthorSelected(authorName: string): boolean {
+    return this.selectedAuthors().includes(authorName);
+  }
+
+  onNoExpiryToggle(checked: boolean) {
+    this.step1Form.patchValue({ hasNoExpiry: checked });
+    if (checked) {
+      this.step1Form.patchValue({ expiryDate: '' });
+      this.clearError('expiryDate');
+    }
+  }
+
+  // =========================================================================
+  // STEP 2a: UNIFIED FILE UPLOAD (CR-05)
+  // =========================================================================
+
+  onFileDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingFile.set(true);
+  }
+
+  onFileDragLeave(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingFile.set(false);
+  }
+
+  onFileDrop(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingFile.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.processSelectedFile(file);
+    }
+  }
+
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.processSelectedFile(file);
+      input.value = '';
+    }
+  }
+
+  private processSelectedFile(file: File) {
+    const def = this.kindDef();
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+
+    if (def.allowedExtensions && !def.allowedExtensions.includes(ext)) {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      this.uploadErrorMessage.set(`Unsupported format ".${ext}". Allowed formats for ${def.label}: ${def.allowedFormatsLabel}.`);
+      return;
+    }
+
+    if (def.maxBytes && file.size > def.maxBytes) {
+      this.uploadStatus.set('failed');
+      this.uploadProgress.set(0);
+      this.uploadErrorMessage.set(`File exceeds the ${def.maxSizeLabel} maximum limit for ${def.label}.`);
+      return;
+    }
+
+    this.pendingRetryFile = file;
+    this.uploadErrorMessage.set(null);
+    this.clearError('contentPayload');
+    this.uploadStatus.set('uploading');
+    this.uploadProgress.set(8);
+
+    const objectUrl = URL.createObjectURL(file);
+    const formattedSize = this.formatFileSize(file.size);
+
+    // Auto-read duration for Audio / Video files using HTML5 Media metadata
+    if (this.contentKind() === 'audio' || this.contentKind() === 'video') {
+      this.detectMediaDuration(objectUrl, this.contentKind() === 'audio' ? 'audio' : 'video');
+    }
+
+    this.clearUploadTimer();
+    let pct = 8;
+    this.uploadTimer = setInterval(() => {
+      pct = Math.min(100, pct + Math.floor(18 + Math.random() * 20));
+      this.uploadProgress.set(pct);
+      if (pct >= 100) {
+        this.clearUploadTimer();
+        this.uploadStatus.set('completed');
+        this.uploadedFile.set({
+          fileName: file.name,
+          fileSize: formattedSize,
+          fileSizeBytes: file.size,
+          mimeType: file.type,
+          fileUrl: objectUrl,
+          durationMinutes: this.manualDurationMinutes()
+        });
+      }
+    }, 140);
+  }
+
+  private detectMediaDuration(objectUrl: string, mediaType: 'audio' | 'video') {
+    if (typeof document === 'undefined') return;
+    const el = document.createElement(mediaType);
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => {
+      if (el.duration && isFinite(el.duration)) {
+        const mins = Math.max(1, Math.round(el.duration / 60));
+        this.manualDurationMinutes.set(mins);
+        this.uploadedFile.update(cur => (cur ? { ...cur, durationMinutes: mins } : cur));
+      }
+    };
+    el.src = objectUrl;
+  }
+
+  simulateSampleFileUpload(large = false) {
+    const kind = this.contentKind();
+    let sampleName = 'BRAC_Field_Operations_Manual_2026.pdf';
+    let sampleBytes = large ? 28 * 1024 * 1024 : 4.2 * 1024 * 1024;
+    let sampleMime = 'application/pdf';
+    let sampleDuration: number | null = null;
+
+    if (kind === 'audio') {
+      sampleName = large ? 'Field_Facilitation_Full_Podcast_Lossless.wav' : 'Field_Grievance_Deescalation_Briefing.mp3';
+      sampleBytes = large ? 36 * 1024 * 1024 : 11.4 * 1024 * 1024;
+      sampleMime = 'audio/mpeg';
+      sampleDuration = 18;
+    } else if (kind === 'video') {
+      sampleName = large ? 'POS_Tablet_Masterclass_4K_Recording.mp4' : 'Biometric_Tablet_KYC_Walkthrough.mp4';
+      sampleBytes = large ? 132 * 1024 * 1024 : 42.6 * 1024 * 1024;
+      sampleMime = 'video/mp4';
+      sampleDuration = 14;
+    }
+
+    this.uploadErrorMessage.set(null);
+    this.clearError('contentPayload');
+    this.uploadStatus.set('uploading');
+    this.uploadProgress.set(12);
+
+    this.clearUploadTimer();
+    let pct = 12;
+    this.uploadTimer = setInterval(() => {
+      pct = Math.min(100, pct + 22);
+      this.uploadProgress.set(pct);
+      if (pct >= 100) {
+        this.clearUploadTimer();
+        this.uploadStatus.set('completed');
+        if (sampleDuration !== null) {
+          this.manualDurationMinutes.set(sampleDuration);
+        }
+        this.uploadedFile.set({
+          fileName: sampleName,
+          fileSize: this.formatFileSize(sampleBytes),
+          fileSizeBytes: sampleBytes,
+          mimeType: sampleMime,
+          fileUrl: '#',
+          durationMinutes: sampleDuration
+        });
+      }
+    }, 120);
+  }
+
+  retryFailedUpload() {
+    if (this.pendingRetryFile) {
+      this.processSelectedFile(this.pendingRetryFile);
+    } else {
+      this.uploadStatus.set('idle');
+      this.uploadErrorMessage.set(null);
+    }
+  }
+
+  removeUploadedFile() {
+    this.clearUploadTimer();
+    this.uploadedFile.set(null);
+    this.uploadStatus.set('idle');
+    this.uploadProgress.set(0);
+    this.uploadErrorMessage.set(null);
+    this.manualDurationMinutes.set(null);
+  }
+
+  onDurationInput(event: Event) {
+    const val = (event.target as HTMLInputElement).value;
+    const parsed = val === '' ? null : Math.max(0, Number(val));
+    this.manualDurationMinutes.set(parsed);
+    this.uploadedFile.update(cur => (cur ? { ...cur, durationMinutes: parsed } : cur));
+  }
+
+  // =========================================================================
+  // STEP 2c: ASSESSMENT MARKING METHOD & WHERE TAKEN (CR-06)
+  // =========================================================================
+
+  selectMarkingMethod(method: AssessmentMarkingMethod) {
+    this.markingMethod.set(method);
+    this.clearError('markingMethod');
+    if (method === 'system') {
+      // CR-06: "Where it is taken" is strictly hidden and cleared for System marking
+      this.manualLocation.set(null);
+      this.clearError('manualLocation');
+    }
+  }
+
+  selectManualLocation(loc: ManualAssessmentLocation) {
+    this.manualLocation.set(loc);
+    this.clearError('manualLocation');
+  }
+
+  onAssessmentBuilderChange(state: V3AssessmentBuilderState) {
+    this.assessmentBuilderState.set(state);
+    this.clearError('contentPayload');
+  }
+
+  // =========================================================================
+  // STEP 2d: QUESTION BANK HANDLER (CR-07)
+  // =========================================================================
+
+  onQuestionBankChange(state: QuestionBankBuilderState) {
+    this.questionBankState.set(state);
+    this.clearError('contentPayload');
+  }
+
+  // =========================================================================
+  // STEP 3: SHARING MODE HANDLERS
+  // =========================================================================
+
+  toggleSisterLms(lmsId: string) {
+    const current = this.selectedSisterLmsIds();
+    if (current.includes(lmsId)) {
+      this.selectedSisterLmsIds.set(current.filter(id => id !== lmsId));
+    } else {
+      this.selectedSisterLmsIds.set([...current, lmsId]);
     }
     this.clearError('sharingLms');
   }
 
+  isSisterLmsSelected(lmsId: string): boolean {
+    return this.selectedSisterLmsIds().includes(lmsId);
+  }
+
   selectAllSisterLms() {
-    const allIds = this.sisterLmsList().map(s => s.id);
-    this.step4Form.patchValue({ selectedLmsIds: allIds });
+    this.selectedSisterLmsIds.set(this.sisterLmsList().map(l => l.id));
     this.clearError('sharingLms');
   }
 
   deselectAllSisterLms() {
-    this.step4Form.patchValue({ selectedLmsIds: [] });
+    this.selectedSisterLmsIds.set([]);
   }
 
-  // Assessment Builder Child handler
-  onAssessmentBuilderChange(state: V3AssessmentBuilderState) {
-    this.assessmentBuilderState.set(state);
-  }
+  // =========================================================================
+  // NAVIGATION & SECTION 7 VALIDATION
+  // =========================================================================
 
-  // Type-specific Upload Policies (§2.3a)
-  private readonly uploadPolicies: Record<string, { exts: string[]; maxBytes: number; label: string }> = {
-    'PDF / Document': {
-      exts: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt'],
-      maxBytes: 50 * 1024 * 1024,
-      label: 'PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT (Max 50MB)'
-    },
-    'Audio': {
-      exts: ['.mp3', '.aac'],
-      maxBytes: 100 * 1024 * 1024,
-      label: 'MP3, AAC (Max 100MB)'
-    },
-    'Slides / Presentation': {
-      exts: ['.ppt', '.pptx', '.odp'],
-      maxBytes: 50 * 1024 * 1024,
-      label: '.ppt, .pptx, .odp (Max 50MB)'
-    },
-    'Book / E-book': {
-      exts: ['.pdf', '.epub'],
-      maxBytes: 50 * 1024 * 1024,
-      label: 'PDF, EPUB (Max 50MB)'
-    },
-    'Video': {
-      exts: ['.mp4', '.webm'],
-      maxBytes: 250 * 1024 * 1024,
-      label: 'MP4, WebM (Max 250MB)'
-    },
-    'Recorded Class': {
-      exts: ['.mp4', '.webm'],
-      maxBytes: 250 * 1024 * 1024,
-      label: 'MP4, WebM (Max 250MB)'
+  onStepSelected(stepId: number) {
+    if (stepId < this.currentStep()) {
+      this.currentStep.set(stepId as 1 | 2 | 3 | 4);
+      this.validationErrors.set({});
+      return;
     }
-  };
-
-  getUploadAccept(type: string): string {
-    const policy = this.uploadPolicies[type];
-    return policy ? policy.exts.join(',') : '';
+    if (stepId === this.currentStep() + 1 && this.validateCurrentStep()) {
+      this.currentStep.set(stepId as 1 | 2 | 3 | 4);
+    }
   }
 
-  getUploadHint(type: string): string {
-    const policy = this.uploadPolicies[type];
-    return policy ? `Allowed formats: ${policy.label}` : '';
+  nextStep() {
+    if (!this.validateCurrentStep()) return;
+    if (this.currentStep() < 4) {
+      this.currentStep.update(s => (s + 1) as 1 | 2 | 3 | 4);
+    }
   }
 
-  // Consolidated Learning File Processing (§2.3a)
-  processLearningFile(type: string, file: File): boolean {
-    const policy = this.uploadPolicies[type];
-    const fileName = file.name.toLowerCase();
+  prevStep() {
+    if (this.currentStep() > 1) {
+      this.currentStep.update(s => (s - 1) as 1 | 2 | 3 | 4);
+      this.validationErrors.set({});
+    }
+  }
 
-    if (policy) {
-      const hasValidExt = policy.exts.some(ext => fileName.endsWith(ext));
-      if (!hasValidExt) {
-        this.lmsData.showToast(
-          `Invalid file format for "${file.name}". Expected: ${policy.label}`,
-          'error',
-          5000
-        );
-        return false;
-      }
+  private validateStep1(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    const title = (this.step1Form.get('title')?.value || '').trim();
+    const desc = (this.step1Form.get('description')?.value || '').trim();
+    const family = this.step1Form.get('family')?.value;
+    const type = this.step1Form.get('type')?.value;
+    const pubDateStr = this.step1Form.get('publishDate')?.value;
+    const hasNoExpiry = this.step1Form.get('hasNoExpiry')?.value;
+    const expDateStr = this.step1Form.get('expiryDate')?.value;
 
-      if (file.size > policy.maxBytes) {
-        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-        const limitMb = (policy.maxBytes / (1024 * 1024)).toFixed(0);
-        this.lmsData.showToast(
-          `File "${file.name}" exceeds the ${limitMb}MB limit (${sizeMb} MB).`,
-          'error',
-          5000
-        );
-        return false;
+    if (!title) {
+      errs['title'] = 'Title is mandatory.';
+    }
+    // CR-03: Description is mandatory
+    if (!desc) {
+      errs['description'] = 'Description is mandatory before proceeding past Step 1.';
+    }
+    // CR-04: Family & Type are required on Step 1
+    if (!family) {
+      errs['family'] = 'Family is required.';
+    }
+    if (!type) {
+      errs['type'] = 'Type is required.';
+    }
+    if (this.selectedAuthors().length === 0) {
+      errs['authors'] = 'At least one author attribution must be selected.';
+    }
+    if (!pubDateStr) {
+      errs['publishDate'] = 'Publish Date is mandatory.';
+    } else if (!hasNoExpiry) {
+      if (!expDateStr) {
+        errs['expiryDate'] = 'Expiry Date is required when "No Expiry Date" is unchecked.';
+      } else {
+        const pub = parseDateString(pubDateStr);
+        const exp = parseDateString(expDateStr);
+        if (pub && exp && exp.getTime() < pub.getTime()) {
+          errs['expiryDate'] = 'Expiry Date cannot be earlier than Publish Date.';
+        }
       }
     }
+    return errs;
+  }
 
-    const sizeFormatted = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+  private validateStep2(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    const kind = this.contentKind();
 
-    switch (type) {
-      case 'PDF / Document':
-        this.documentForm.patchValue({ fileName: file.name, fileSize: sizeFormatted });
-        this.clearError('doc');
-        break;
-      case 'Audio':
-        this.audioForm.patchValue({ fileName: file.name, fileSize: sizeFormatted });
-        this.clearError('audio');
-        break;
-      case 'Slides / Presentation':
-        this.slidesForm.patchValue({ fileName: file.name, fileSize: sizeFormatted });
-        this.clearError('slides');
-        break;
-      case 'Book / E-book':
-        this.bookForm.patchValue({ fileName: file.name, fileSize: sizeFormatted });
-        this.clearError('book');
-        break;
-      case 'Video':
-        this.videoForm.patchValue({ fileName: file.name, fileSize: sizeFormatted });
-        this.clearError('video');
-        break;
-      case 'Recorded Class':
-        this.recordedClassForm.patchValue({
-          fileName: file.name,
-          fileSize: sizeFormatted,
-          sessionUrl: `uploaded://${file.name}`
-        });
-        this.clearError('recordedDate');
-        break;
+    if (kind === 'audio' || kind === 'video' || kind === 'reading') {
+      if (this.uploadStatus() === 'uploading') {
+        errs['contentPayload'] = 'Please wait until the file upload finishes before proceeding.';
+      } else if (this.uploadStatus() === 'failed') {
+        errs['contentPayload'] = 'The file upload failed. Retry or select a valid file before proceeding.';
+      } else if (!this.uploadedFile()) {
+        errs['contentPayload'] = `Please upload a valid ${this.kindDef().label.toLowerCase()} file (${this.kindDef().allowedFormatsLabel}).`;
+      }
+    } else if (kind === 'embedded_link') {
+      const url = (this.embeddedLinkForm.get('url')?.value || '').trim();
+      if (!url || !this.isValidHttpUrl(url)) {
+        errs['contentPayload'] = 'Enter a valid http:// or https:// URL for this embedded link.';
+      }
+    } else if (kind === 'assessment') {
+      const marking = this.markingMethod();
+      if (!marking) {
+        errs['markingMethod'] = 'Select a marking method (System marking or Manual marking).';
+      }
+      if (marking === 'manual' && !this.manualLocation()) {
+        errs['manualLocation'] = 'Choose whether this manually marked assessment is taken within the system or outside the system.';
+      }
+      const bld = this.assessmentBuilderState();
+      if (!bld || !bld.questions || bld.questions.length === 0) {
+        errs['contentPayload'] = 'Add at least one question in the Assessment Studio before continuing.';
+      } else {
+        const emptyPrompt = bld.questions.some(q => !q.text?.trim() && !q.authorAttachment);
+        if (emptyPrompt) {
+          errs['contentPayload'] = 'Every question must have a question prompt (or attached task file).';
+        }
+      }
+    } else if (kind === 'question_bank') {
+      const qb = this.questionBankState();
+      if (qb.hasUnresolvedBulkErrors) {
+        errs['contentPayload'] = `Resolve or clear the ${qb.unresolvedErrorCount} bulk upload error row(s) before proceeding (all-or-nothing import policy).`;
+      } else if (qb.questions.length === 0) {
+        errs['contentPayload'] = 'Add at least one question via Single Add or Bulk Upload before continuing.';
+      }
     }
 
-    this.lmsData.showToast(`Selected file for ${type}: ${file.name} (${sizeFormatted})`, 'info');
-    return true;
+    return errs;
   }
 
-  // Browse file selector
-  onCustomFileSelected(type: string, event: Event) {
-    const target = event.target as HTMLInputElement;
-    if (target.files && target.files.length > 0) {
-      this.processLearningFile(type, target.files[0]);
-      target.value = ''; // Reset so the same file can be selected again
+  private validateStep3(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    const mode = this.step3Form.get('sharingMode')?.value as SharingMode;
+    if (mode === 'Custom Share' && this.selectedSisterLmsIds().length === 0) {
+      errs['sharingLms'] = 'Select at least one sister LMS portal for Custom Share.';
     }
+    return errs;
   }
 
-  // Drag & drop handlers
-  onFileDragOver(type: string, event: DragEvent) {
-    event.preventDefault();
-    this.activeDragTarget.set(type);
+  validateCurrentStep(): boolean {
+    const step = this.currentStep();
+    let errs: Record<string, string> = {};
+    if (step === 1) errs = this.validateStep1();
+    else if (step === 2) errs = this.validateStep2();
+    else if (step === 3) errs = this.validateStep3();
+
+    this.validationErrors.set(errs);
+    return Object.keys(errs).length === 0;
   }
 
-  onFileDragLeave(type: string, event: DragEvent) {
-    if (this.activeDragTarget() === type) {
-      this.activeDragTarget.set(null);
-    }
+  hasError(key: string): boolean {
+    return !!this.validationErrors()[key];
   }
 
-  onFileDrop(type: string, event: DragEvent) {
-    event.preventDefault();
-    this.activeDragTarget.set(null);
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      this.processLearningFile(type, event.dataTransfer.files[0]);
-    }
+  getError(key: string): string {
+    return this.validationErrors()[key] || '';
   }
 
-  // Remove uploaded file
-  removeLearningFile(type: string) {
-    this.activeDragTarget.set(null);
-    switch (type) {
-      case 'PDF / Document':
-        this.documentForm.patchValue({ fileName: '', fileSize: '' });
-        break;
-      case 'Audio':
-        this.audioForm.patchValue({ fileName: '', fileSize: '' });
-        break;
-      case 'Slides / Presentation':
-        this.slidesForm.patchValue({ fileName: '', fileSize: '' });
-        break;
-      case 'Book / E-book':
-        this.bookForm.patchValue({ fileName: '', fileSize: '' });
-        break;
-      case 'Video':
-        this.videoForm.patchValue({ fileName: '', fileSize: '' });
-        break;
-      case 'Recorded Class':
-        this.recordedClassForm.patchValue({
-          fileName: '',
-          fileSize: '',
-          sessionUrl: ''
-        });
-        break;
-    }
-  }
-
-  // Switch video source
-  setVideoSource(source: 'upload' | 'embed') {
-    this.videoForm.patchValue({ source });
-    if (source === 'embed') {
-      this.videoForm.patchValue({ fileName: '', fileSize: '' });
-    }
-  }
-
-  // Switch recorded class source
-  setRecordedClassSource(deliverySource: 'upload' | 'platform_link') {
-    this.recordedClassForm.patchValue({ deliverySource });
-    if (deliverySource === 'platform_link') {
-      this.recordedClassForm.patchValue({ fileName: '', fileSize: '' });
-    }
-  }
-
-  // Validation helpers
-  hasError(field: string): boolean {
-    return !!this.errors()[field];
-  }
-
-  getError(field: string): string {
-    return this.errors()[field] || '';
-  }
-
-  clearError(field: string) {
-    if (this.errors()[field]) {
-      this.errors.update(errs => {
-        const next = { ...errs };
-        delete next[field];
+  private clearError(key: string) {
+    if (this.validationErrors()[key]) {
+      this.validationErrors.update(prev => {
+        const next = { ...prev };
+        delete next[key];
         return next;
       });
-      if (Object.keys(this.errors()).length === 0) {
-        this.formErrorAlert.set(null);
-      }
     }
   }
 
-  validateStep1(): boolean {
-    const newErrors: Record<string, string> = {};
-    const titleVal = (this.step1Form.get('title')?.value || '').trim();
-    const pubDate = this.step1Form.get('publishDate')?.value;
-    const hasNoExp = this.step1Form.get('hasNoExpiry')?.value;
-    const expDate = this.step1Form.get('expiryDate')?.value;
+  // =========================================================================
+  // BUILD PAYLOAD & SAVE / PUBLISH
+  // =========================================================================
 
-    if (!titleVal) {
-      newErrors['title'] = 'Content Title is mandatory and cannot be empty.';
-    } else if (titleVal.length > 199) {
-      newErrors['title'] = 'Content Title cannot exceed 199 characters.';
-    }
+  private buildContentConfig(): any {
+    const kind = this.contentKind();
+    const type = this.step1Form.get('type')?.value as ContentType;
 
-    if (!pubDate) {
-      newErrors['publishDate'] = 'Publish Date is mandatory (DD/MM/YYYY).';
-    }
-
-    if (!hasNoExp && !expDate) {
-      newErrors['expiryDate'] = 'Expiry Date is mandatory or select "No Expiry Date".';
-    }
-
-    if (!hasNoExp && expDate && pubDate) {
-      const p = parseDateString(pubDate);
-      const e = parseDateString(expDate);
-      if (p && e && e.getTime() < p.getTime()) {
-        newErrors['expiryDate'] = 'Expiry Date cannot be earlier than Publish Date.';
-      }
-    }
-
-    if (this.selectedAuthors().length === 0) {
-      newErrors['authors'] = 'Please add at least one Author for content provenance.';
-    }
-
-    this.errors.set(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      const firstMsg = Object.values(newErrors)[0];
-      this.formErrorAlert.set(`Validation Error: ${firstMsg}`);
-      this.lmsData.showToast(`Step 1 Validation: ${firstMsg}`, 'error', 4500, 'Step 1 Incomplete', 'STEP 1 / 5');
-      return false;
-    }
-
-    this.formErrorAlert.set(null);
-    return true;
-  }
-
-  validateStep2(): boolean {
-    const newErrors: Record<string, string> = {};
-    if (!this.selectedType()) {
-      newErrors['type'] = 'Please select a Content Type.';
-    }
-
-    this.errors.set(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      const firstMsg = Object.values(newErrors)[0];
-      this.formErrorAlert.set(`Validation Error: ${firstMsg}`);
-      this.lmsData.showToast(firstMsg, 'error', 4500, 'Step 2 Incomplete', 'STEP 2 / 5');
-      return false;
-    }
-
-    this.formErrorAlert.set(null);
-    return true;
-  }
-
-  validateStep3(): boolean {
-    const newErrors: Record<string, string> = {};
-    const type = this.selectedType();
-
-    if (this.isAssessmentType(type)) {
-      const builder = this.assessmentBuilderState();
-      if (!builder || builder.questions.length === 0) {
-        newErrors['assessmentQuestions'] = 'At least one question must be authored in Question Studio.';
-      } else {
-        const hasBlankPrompt = builder.questions.some(q => {
-          const isFileFormat = q.type === 'fileUpload' || (q.type as any) === 'File upload';
-          if (isFileFormat && q.authorAttachment) return false;
-          return !q.text || !q.text.trim();
-        });
-        if (hasBlankPrompt) {
-          newErrors['assessmentQuestions'] = 'All questions in Question Studio must have a text prompt or an attached task file.';
-        }
-
-        // By difficulty validation rules (§2.3b)
-        if (builder.randomization === 'By difficulty' && !isSurveyAssessmentType(type)) {
-          const rules = builder.difficultyRules;
-          let beg = 0, adv = 0, exp = 0;
-          builder.questions.forEach(q => {
-            const d = (q.difficulty || '').toLowerCase();
-            if (d === 'beginner') beg++;
-            else if (d === 'advanced' || d === 'intermediate') adv++;
-            else if (d === 'expert') exp++;
-          });
-
-          if (beg < rules.beginnerDrawCount) {
-            newErrors['difficultyQuota'] = `Beginner pool has ${beg} questions but requires ${rules.beginnerDrawCount} drawn.`;
-          }
-          if (adv < rules.advancedDrawCount) {
-            newErrors['difficultyQuota'] = `Advanced pool has ${adv} questions but requires ${rules.advancedDrawCount} drawn.`;
-          }
-          if (exp < rules.expertDrawCount) {
-            newErrors['difficultyQuota'] = `Expert pool has ${exp} questions but requires ${rules.expertDrawCount} drawn.`;
-          }
-        }
-      }
-    } else {
-      if (type === 'Video') {
-        const src = this.videoForm.get('source')?.value;
-        if (src === 'upload' && !this.videoForm.get('fileName')?.value) {
-          newErrors['video'] = 'Please upload a video file.';
-        } else if (src === 'embed' && !this.videoForm.get('videoUrl')?.value) {
-          newErrors['video'] = 'Please provide a valid YouTube / streaming URL.';
-        }
-      } else if (type === 'PDF / Document') {
-        if (!this.documentForm.get('fileName')?.value) {
-          newErrors['doc'] = 'Please upload a document file.';
-        }
-      } else if (type === 'Audio') {
-        if (!this.audioForm.get('fileName')?.value) {
-          newErrors['audio'] = 'Please upload an audio file.';
-        }
-      } else if (type === 'Slides / Presentation') {
-        if (!this.slidesForm.get('fileName')?.value) {
-          newErrors['slides'] = 'Please upload a presentation file (.ppt, .pptx, .odp).';
-        }
-      } else if (type === 'Reading') {
-        const html = (this.readingForm.get('contentHtml')?.value || '').trim();
-        if (!html) {
-          newErrors['reading'] = 'Reading article content is required.';
-        }
-      } else if (type === 'Recorded Class') {
-        const date = this.recordedClassForm.get('sessionDate')?.value;
-        if (!date) {
-          newErrors['recordedDate'] = 'Recorded session date is required.';
-        }
-      } else if (type === 'Book / E-book') {
-        if (!this.bookForm.get('fileName')?.value) {
-          newErrors['book'] = 'Please upload a book file (PDF or EPUB).';
-        }
-      } else if (type === 'External Link') {
-        const url = (this.externalLinkForm.get('url')?.value || '').trim();
-        if (!url || !url.startsWith('http')) {
-          newErrors['extUrl'] = 'A valid http:// or https:// URL is required.';
-        }
-      }
-    }
-
-    this.errors.set(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      const firstMsg = Object.values(newErrors)[0];
-      this.formErrorAlert.set(`Validation Error: ${firstMsg}`);
-      this.lmsData.showToast(`Step 3 Error: ${firstMsg}`, 'error', 4500, 'Step 3 Incomplete', 'STEP 3 / 5');
-      return false;
-    }
-
-    this.formErrorAlert.set(null);
-    return true;
-  }
-
-  validateStep4(): boolean {
-    const newErrors: Record<string, string> = {};
-    const mode = this.step4Form.get('sharingMode')?.value;
-    const selected = this.step4Form.get('selectedLmsIds')?.value || [];
-
-    if (mode === 'Custom Share' && selected.length === 0) {
-      newErrors['sharingLms'] = 'Please select at least one sibling LMS instance for Custom Share.';
-    }
-
-    this.errors.set(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      const firstMsg = Object.values(newErrors)[0];
-      this.formErrorAlert.set(`Validation Error: ${firstMsg}`);
-      this.lmsData.showToast(firstMsg, 'error', 4500, 'Step 4 Incomplete', 'STEP 4 / 5');
-      return false;
-    }
-
-    this.formErrorAlert.set(null);
-    return true;
-  }
-
-  private scrollTop() {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }
-
-  private scrollToFirstError() {
-    if (typeof window === 'undefined') return;
-    setTimeout(() => {
-      const errorEl = document.querySelector(
-        '#form-error-banner, input.border-rose-500, select.border-rose-500, textarea.border-rose-500, .border-rose-500, .border-red-500, [aria-invalid="true"], [data-error="true"], .text-rose-500:not(:empty)'
-      );
-      if (errorEl) {
-        errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if ((errorEl as HTMLElement).focus && typeof (errorEl as HTMLElement).focus === 'function') {
-          (errorEl as HTMLElement).focus();
-        }
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    }, 60);
-  }
-
-  // Build Payload
-  private buildPayload(isDraft: boolean): Partial<RepositoryItem> {
-    const s1 = this.step1Form.value;
-    const s4 = this.step4Form.value;
-    const type = this.selectedType();
-
-    let contentConfig: any = {};
-    if (this.isAssessmentType(type)) {
-      const bState = this.assessmentBuilderState();
-      const asmId = bState?.assessmentId || `ASM-${Date.now()}`;
-      const qCount = bState?.questions?.length || 0;
-      const isSurvey = isSurveyAssessmentType(type);
-
-      contentConfig = {
-        assessmentId: asmId,
-        assessmentTitle: s1.title,
-        assessmentCode: `CODE-${asmId}`,
-        questionCount: qCount,
-        scoringMode: isSurvey ? 'unscored' : (bState?.scoringMode || 'scored'),
-        passMarkPercent: isSurvey ? undefined : bState?.passMarkPercent,
-        totalMarks: isSurvey ? 0 : (bState?.questions || []).reduce((sum, q) => sum + (q.points || 0), 0),
-        randomization: bState?.randomization || 'None',
-        difficultyRules: bState?.difficultyRules,
-        traineeInstructions: bState?.traineeInstructions,
-        categoryTags: bState?.categoryTags,
-        attemptsAllowed: bState?.attemptsAllowed,
-        timeLimitMinutes: bState?.timeLimitMinutes
+    if (kind === 'audio') {
+      const f = this.uploadedFile();
+      return {
+        audioUrl: f?.fileUrl || '',
+        fileName: f?.fileName || '',
+        fileSize: f?.fileSize || '',
+        fileSizeBytes: f?.fileSizeBytes || 0,
+        mimeType: f?.mimeType || '',
+        durationMinutes: this.manualDurationMinutes() ?? f?.durationMinutes ?? 0,
+        downloadable: this.downloadable()
       };
-
-      // Ensure linked assessment entity exists in assessments store
-      this.syncAssessmentEntity(asmId, s1.title, type as AssessmentContentType, bState, isDraft);
-    } else {
-      switch (type) {
-        case 'Video': contentConfig = this.videoForm.value; break;
-        case 'Audio': contentConfig = this.audioForm.value; break;
-        case 'PDF / Document': contentConfig = this.documentForm.value; break;
-        case 'Slides / Presentation': contentConfig = this.slidesForm.value; break;
-        case 'Reading': contentConfig = this.readingForm.value; break;
-        case 'Recorded Class': contentConfig = this.recordedClassForm.value; break;
-        case 'Book / E-book': contentConfig = this.bookForm.value; break;
-        case 'External Link': contentConfig = this.externalLinkForm.value; break;
-      }
     }
 
+    if (kind === 'video') {
+      const f = this.uploadedFile();
+      if (type === 'Recorded Class') {
+        return {
+          deliverySource: 'upload',
+          fileName: f?.fileName || '',
+          fileSize: f?.fileSize || '',
+          sessionUrl: f?.fileUrl || '',
+          sessionDate: this.step1Form.get('publishDate')?.value || formatDateToDDMMYYYY(new Date()),
+          durationMinutes: this.manualDurationMinutes() ?? f?.durationMinutes ?? 0,
+          instructorName: this.selectedAuthors()[0] || '',
+          downloadable: this.downloadable()
+        };
+      }
+      return {
+        source: 'upload',
+        videoUrl: f?.fileUrl || '',
+        fileName: f?.fileName || '',
+        fileSize: f?.fileSize || '',
+        fileSizeBytes: f?.fileSizeBytes || 0,
+        mimeType: f?.mimeType || '',
+        durationMinutes: this.manualDurationMinutes() ?? f?.durationMinutes ?? 0,
+        downloadable: this.downloadable()
+      };
+    }
+
+    if (kind === 'reading') {
+      const f = this.uploadedFile();
+      const ext = (f?.fileName?.split('.').pop() || 'PDF').toUpperCase();
+      if (type === 'Slides / Presentation') {
+        return {
+          format: ext === 'PPT' ? '.ppt' : ext === 'ODP' ? '.odp' : '.pptx',
+          slideCount: 12,
+          fileName: f?.fileName || '',
+          fileSize: f?.fileSize || '',
+          fileSizeBytes: f?.fileSizeBytes || 0,
+          fileUrl: f?.fileUrl || '',
+          downloadable: this.downloadable()
+        };
+      }
+      if (type === 'Book / E-book') {
+        return {
+          format: ext === 'EPUB' ? 'EPUB' : 'PDF',
+          fileName: f?.fileName || '',
+          fileSize: f?.fileSize || '',
+          fileUrl: f?.fileUrl || '',
+          downloadable: this.downloadable()
+        };
+      }
+      return {
+        fileCategory: (['PDF', 'DOC', 'DOCX', 'PPT', 'PPTX', 'TXT', 'EPUB'].includes(ext) ? ext : 'PDF') as any,
+        fileName: f?.fileName || '',
+        fileSize: f?.fileSize || '',
+        fileSizeBytes: f?.fileSizeBytes || 0,
+        mimeType: f?.mimeType || '',
+        fileUrl: f?.fileUrl || '',
+        downloadable: this.downloadable()
+      };
+    }
+
+    if (kind === 'embedded_link') {
+      const cfg: ExternalLinkContentConfig = {
+        url: (this.embeddedLinkForm.get('url')?.value || '').trim(),
+        platformTag: (this.embeddedLinkForm.get('platformTag')?.value || '').trim() || this.parsedEmbeddedUrl()?.host || 'External Resource',
+        openMode: this.embeddedLinkForm.get('openMode')?.value || 'embed',
+        verificationStatus: 'verified'
+      };
+      return cfg;
+    }
+
+    if (kind === 'assessment') {
+      const bld = this.assessmentBuilderState();
+      const totalMarks = (bld?.questions || []).reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+      const marking = this.markingMethod() || 'system';
+      const loc = marking === 'manual' ? (this.manualLocation() || 'within_system') : undefined;
+      const cfg: QuestionSetConfig = {
+        assessmentId: bld?.assessmentId || `ASM-${Date.now()}`,
+        assessmentTitle: (this.step1Form.get('title')?.value || '').trim(),
+        assessmentCode: bld?.assessmentId || `ASM-${Date.now()}`,
+        questionCount: bld?.questions?.length || 0,
+        scoringMode: bld?.scoringMode || 'scored',
+        markingMethod: marking,
+        manualLocation: loc,
+        allowPrintPaper: loc === 'outside_system',
+        includeAnswerSheetOnPrint: loc === 'outside_system',
+        passMarkPercent: bld?.passMarkPercent ?? 60,
+        totalMarks,
+        randomization: bld?.randomization || 'None',
+        difficultyRules: bld?.difficultyRules,
+        traineeInstructions: bld?.traineeInstructions || '',
+        categoryTags: bld?.categoryTags || [],
+        attemptsAllowed: bld?.attemptsAllowed ?? 1,
+        timeLimitMinutes: bld?.timeLimitMinutes ?? undefined,
+        questionsSnapshot: (bld?.questions || []).map(q => ({
+          questionId: q.questionId,
+          text: q.text,
+          type: q.type,
+          points: q.points,
+          difficulty: q.difficulty as any,
+          options: q.options?.map(o => ({ optionId: o.optionId, text: o.text, correct: o.correct })),
+          acceptedBlankAnswers: q.acceptedBlankAnswers
+        }))
+      };
+      return cfg;
+    }
+
+    // Question Bank (CR-07)
+    const qb = this.questionBankState();
+    const qbCfg: QuestionBankConfig = {
+      questions: qb.questions,
+      sourceMode: qb.sourceMode
+    };
+    return qbCfg;
+  }
+
+  private buildPayload(): Partial<RepositoryItem> {
+    const s1 = this.step1Form.value;
+    const s3 = this.step3Form.value;
     return {
-      title: s1.title,
-      titleBangla: s1.titleBangla || '',
-      family: this.selectedFamily(),
-      type,
-      authorIds: [],
+      title: (s1.title || '').trim(),
+      titleBangla: (s1.titleBangla || '').trim(),
+      contentKind: this.contentKind(),
+      family: s1.family as ContentFamily,
+      type: s1.type as ContentType,
+      description: (s1.description || '').trim(),
       authorNames: this.selectedAuthors(),
+      authorIds: this.selectedAuthors().map((_, i) => `usr-auth-${i}`),
       publishDate: s1.publishDate,
       expiryDate: s1.hasNoExpiry ? null : s1.expiryDate,
       hasNoExpiry: !!s1.hasNoExpiry,
-      description: s1.description || '',
-      thumbnailUrl: s1.thumbnailUrl || undefined,
-      altText: s1.thumbnailUrl ? (s1.altText || `${s1.title} thumbnail`) : undefined,
-      sharingMode: s4.sharingMode,
-      sharedWithLmsIds: s4.sharingMode === 'Custom Share' ? (s4.selectedLmsIds || []) : [],
-      contentConfig
+      sharingMode: s3.sharingMode as SharingMode,
+      sharedWithLmsIds: s3.sharingMode === 'Custom Share' ? this.selectedSisterLmsIds() : [],
+      contentConfig: this.buildContentConfig()
     };
   }
 
-  private syncAssessmentEntity(
-    asmId: string,
-    title: string,
-    type: AssessmentContentType,
-    bState: V3AssessmentBuilderState | null,
-    isDraft: boolean
-  ) {
-    const existing = this.lmsData.assessments().find(a => a.assessmentId === asmId);
-    const questions = bState?.questions || [];
-    const scoringPolicy = {
-      totalMarks: (bState?.questions || []).reduce((s, q) => s + (q.points || 0), 0),
-      passMarkPercent: bState?.passMarkPercent || 60,
-      negativeMarking: { enabled: false, penalty: 0 },
-      attempts: { allowed: bState?.attemptsAllowed || 1, keep: 'highest' as any },
-      timeLimitMinutes: bState?.timeLimitMinutes || null,
-      resultDisplay: { showScore: 'afterSubmit' as any, showCorrect: true, showFeedback: true }
-    };
-
-    if (existing) {
-      this.lmsData.assessments.update(list =>
-        list.map(a => {
-          if (a.assessmentId !== asmId) return a;
-          const v1 = a.versions?.[0] || {
-            versionId: `${asmId}-v1`,
-            assessmentId: asmId,
-            versionLabel: 'v1',
-            state: isDraft ? 'draft' : 'published-current',
-            responseCount: 0,
-            questions: [],
-            scoringPolicy
-          };
-          return {
-            ...a,
-            title,
-            scoringMode: bState?.scoringMode || 'scored',
-            categoryTags: bState?.categoryTags || ['General'],
-            versions: [{ ...v1, questions, scoringPolicy, state: isDraft ? 'draft' : 'published-current' }]
-          };
-        })
-      );
-    } else {
-      const newAsm: Assessment = {
-        assessmentId: asmId,
-        code: `ASM-${Date.now().toString().slice(-4)}`,
-        title,
-        type: type === 'Exam' ? 'exam' : (type === 'Survey' ? 'survey' : 'quiz'),
-        categoryTags: bState?.categoryTags || ['General'],
-        scoringMode: bState?.scoringMode || 'scored',
-        currentVersionId: `${asmId}-v1`,
-        status: isDraft ? 'draft' : 'published',
-        sharingLevel: 'org',
-        usedInCount: 0,
-        versions: [
-          {
-            versionId: `${asmId}-v1`,
-            assessmentId: asmId,
-            versionLabel: 'v1',
-            state: isDraft ? 'draft' : 'published-current',
-            responseCount: 0,
-            questions,
-            scoringPolicy
-          }
-        ],
-        createdBy: 'Content Repository Author',
-        createdAt: formatDateToDDMMYYYY(new Date()),
-        updatedAt: formatDateToDDMMYYYY(new Date())
-      };
-      this.lmsData.assessments.update(prev => [newAsm, ...prev]);
-    }
-  }
-
-  // SUBMISSION: SAVE AS DRAFT VS PUBLISH (§2.7)
   saveAsDraft() {
-    const titleVal = (this.step1Form.get('title')?.value || '').trim();
-    if (!titleVal) {
-      this.errors.set({ title: 'Please enter at least a Content Title to save as draft.' });
-      this.formErrorAlert.set('Content Title is required to save a draft.');
-      this.lmsData.showToast('Please enter a Content Title to save draft', 'error', 4500);
+    // Allow draft saving once Step 1 basic info is valid and no unresolved bulk errors or in-progress uploads
+    const s1Errs = this.validateStep1();
+    if (Object.keys(s1Errs).length > 0) {
+      this.validationErrors.set(s1Errs);
       this.currentStep.set(1);
-      this.scrollToFirstError();
+      return;
+    }
+    if (this.uploadStatus() === 'uploading') {
+      this.validationErrors.set({ contentPayload: 'Wait until the file upload finishes before saving.' });
+      this.currentStep.set(2);
+      return;
+    }
+    if (this.contentKind() === 'question_bank' && this.questionBankState().hasUnresolvedBulkErrors) {
+      this.validationErrors.set({ contentPayload: 'Resolve or clear unresolved bulk upload error rows before saving.' });
+      this.currentStep.set(2);
       return;
     }
 
-    const payload = this.buildPayload(true);
-
+    const payload = this.buildPayload();
     if (this.isEditMode() && this.editingItemId()) {
-      this.lmsData.updateRepositoryItem(this.editingItemId()!, { ...payload, status: 'Draft' });
-      this.lmsData.showToast(`Draft updated for "${payload.title}"`, 'success', 4500, 'Draft Updated');
+      this.lms.updateRepositoryItem(this.editingItemId()!, { ...payload, status: 'Draft' });
     } else {
-      this.lmsData.createRepositoryItem(payload, true);
-      this.lmsData.showToast(`Draft created for "${payload.title}"`, 'success', 4500, 'Draft Saved', 'DRAFT');
+      this.lms.createRepositoryItem(payload, true);
     }
-
     this.router.navigate(['/content-repository']);
   }
 
   publish() {
-    if (!this.validateStep1()) {
+    const s1Errs = this.validateStep1();
+    if (Object.keys(s1Errs).length > 0) {
+      this.validationErrors.set(s1Errs);
       this.currentStep.set(1);
-      this.scrollToFirstError();
       return;
     }
-    if (!this.validateStep2()) {
+    const s2Errs = this.validateStep2();
+    if (Object.keys(s2Errs).length > 0) {
+      this.validationErrors.set(s2Errs);
       this.currentStep.set(2);
-      this.scrollToFirstError();
       return;
     }
-    if (!this.validateStep3()) {
+    const s3Errs = this.validateStep3();
+    if (Object.keys(s3Errs).length > 0) {
+      this.validationErrors.set(s3Errs);
       this.currentStep.set(3);
-      this.scrollToFirstError();
-      return;
-    }
-    if (!this.validateStep4()) {
-      this.currentStep.set(4);
-      this.scrollToFirstError();
       return;
     }
 
-    const payload = this.buildPayload(false);
-
+    const payload = this.buildPayload();
     if (this.isEditMode() && this.editingItemId()) {
-      this.lmsData.updateRepositoryItem(this.editingItemId()!, {
-        ...payload,
-        status: undefined // automatic evaluation between Scheduled and Active!
-      });
-      this.lmsData.showToast(`Repository item published: "${payload.title}"`, 'success', 4500, 'Item Published');
+      this.lms.updateRepositoryItem(this.editingItemId()!, { ...payload, status: 'Active' });
     } else {
-      const created = this.lmsData.createRepositoryItem(payload, false);
-      this.lmsData.showToast(`Published repository item "${created.title}" (${created.status})`, 'success', 4500, 'Publication Complete');
+      this.lms.createRepositoryItem(payload, false);
     }
-
     this.router.navigate(['/content-repository']);
   }
 
-  cancel() {
-    this.router.navigate(['/content-repository']);
+  // =========================================================================
+  // UTILITIES
+  // =========================================================================
+
+  isValidHttpUrl(value: string): boolean {
+    try {
+      const u = new URL(value);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  getMarkingSummary(): string {
+    if (this.markingMethod() === 'system') return 'System marking (Auto-graded)';
+    if (this.markingMethod() === 'manual') {
+      return this.manualLocation() === 'outside_system'
+        ? 'Manual marking — Taken outside the system (Printable Paper)'
+        : 'Manual marking — Taken within the system';
+    }
+    return 'Not selected';
   }
 }

@@ -1,12 +1,91 @@
 import { UserRole } from './lms.model';
+import { SAMPLE_SIGNATURE_IMAGES } from './signatory.model';
 
 export type CertificateOrientation = 'landscape' | 'portrait';
-export type CertificatePaperSize = 'A4' | 'Letter' | 'A3' | 'Custom';
+// CT-02: Standard sizes only for selection; 'Custom' retained in union solely for legacy saved templates
+export type StandardCertificatePaperSize = 'A4' | 'Letter' | 'A3';
+export type CertificatePaperSize = StandardCertificatePaperSize | 'Custom';
 export type CertificateSharingLevel = 'private' | 'lms' | 'organization';
 export type CertificateTemplateStatus = 'draft' | 'published' | 'archived';
 export type CertificateType = 'Completion' | 'Achievement' | 'Participation' | 'Merit' | 'Professional' | 'Compliance';
 export type ElementOverflowMode = 'fit' | 'wrap' | 'truncate';
 export type CanvasElementKind = 'placeholder' | 'static-text' | 'image' | 'qr';
+
+// CT-06 / CT-07: Fixed Slot-Based Layout Architecture
+export type CertificateSlotId = 'header' | 'body' | 'curriculum_block' | 'signatures' | 'footer';
+
+// CT-08: Dynamic resolution level for the fixed Curriculum Name Block
+export type CertificateCurriculumLevel = 'course' | 'phase' | 'plan';
+
+// CT-09: Picture element types
+export type CertificatePictureType = 'signature' | 'logo';
+
+export interface CertificateTextStyle {
+  fontFamily: string;
+  fontSizePt: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string;
+  align: 'left' | 'center' | 'right';
+}
+
+export interface CertificatePictureElement {
+  id: string;
+  imageType: CertificatePictureType;  // 'signature' | 'logo'
+  imageUrl: string;                   // Uploaded file data URL or signatory graphic URL
+  fileName?: string;
+  mime?: string;
+  sizeBytes?: number;
+  label?: string;                     // Optional — e.g. name & title printed under a signature
+  signatoryId?: string;               // Optional link to Signatory Repository record
+  size?: 'sm' | 'md' | 'lg';
+}
+
+export interface CertificateSlotLayout {
+  header: {
+    eyebrow?: string;
+    title: string;
+    eyebrowStyle: CertificateTextStyle;
+    titleStyle: CertificateTextStyle;
+    logos: CertificatePictureElement[]; // imageType === 'logo'
+  };
+  body: {
+    leadIn: string;
+    leadInStyle: CertificateTextStyle;
+    recipientToken: '{{trainee_name}}';
+    recipientStyle: CertificateTextStyle;
+    showGrade: boolean;
+    gradeStyle: CertificateTextStyle;
+  };
+  curriculumBlock: {
+    // CT-08: Fixed, non-removable block in every template — resolves to Course, Phase, or Plan name at issue time
+    readonly locked: true;
+    leadInText: string;
+    leadInStyle: CertificateTextStyle;
+    token: '{{curriculum_name}}';
+    nameStyle: CertificateTextStyle;
+    trailingText?: string;
+  };
+  signatures: {
+    items: CertificatePictureElement[]; // imageType === 'signature'
+    showIssueDate: boolean;
+    issueDateLabel: string;
+    showCompletionDate: boolean;
+    completionDateLabel: string;
+    showTrainerName: boolean;
+    trainerNameLabel: string;
+    labelStyle: CertificateTextStyle;
+  };
+  footer: {
+    showSerial: boolean;
+    showVerificationQr: boolean;
+    showLmsName: boolean;
+    showOrganizationName: boolean;
+    customNote?: string;
+    style: CertificateTextStyle;
+  };
+}
 
 export interface CanvasElementStyle {
   fontFamily: string;
@@ -24,15 +103,15 @@ export interface CanvasElementStyle {
 export interface CanvasElement {
   id: string;
   kind: CanvasElementKind;
-  token?: string;         // e.g. {{trainee_name}}
-  text?: string;          // Static text content
-  imageUrl?: string;      // Image URL if kind === 'image'
-  x: number;              // % of canvas width (0–100)
-  y: number;              // % of canvas height (0–100)
-  w: number;              // % of canvas width (0–100)
-  h: number;              // % of canvas height (0–100)
-  rotation?: number;      // degrees 0-360
-  z: number;              // z-order index
+  token?: string;
+  text?: string;
+  imageUrl?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation?: number;
+  z: number;
   style: CanvasElementStyle;
 }
 
@@ -60,40 +139,95 @@ export interface CertificateSharingConfig {
 }
 
 export interface CertificateTemplate {
-  id: string;                               // system-generated, unique (e.g. CERT-TMP-1972-01)
+  id: string;
   name: string;                             // max 99 chars
   description?: string;                     // max 255 chars
-  type: CertificateType;                    // Category
+  type?: CertificateType;                   // Deprecated (CT-05): retained optional for legacy compatibility
   orientation: CertificateOrientation;      // landscape | portrait
-  paperSize: CertificatePaperSize;          // A4 | Letter | A3 | Custom
+  paperSize: CertificatePaperSize;          // Standard: A4 | Letter | A3 (legacy Custom supported read-only)
   canvas: CertificateCanvasConfig;
-  background: CertificateBackground;
-  elements: CanvasElement[];
-  sharing: CertificateSharingConfig;
+  background?: CertificateBackground;       // CT-04: Upload only; empty/undefined renders plain background
+  slotLayout?: CertificateSlotLayout;       // CT-06..CT-09: Fixed 5-slot layout configuration
+  elements: CanvasElement[];                // Derived compatibility projection
+  sharing?: CertificateSharingConfig;       // Deprecated (CT-03): retained optional for legacy compatibility
   status: CertificateTemplateStatus;        // draft | published | archived
-  version: number;                          // increments on copy-on-edit
+  version: number;
   creationStatus?: 'draft' | 'saved';
   lastCompletedStep?: 'background-details' | 'designer' | 'preview';
-  createdBy: string;                        // user name / email
+  createdBy: string;
   createdById?: string;
-  createdAt: string;                        // DD:MM:YYYY HH:MM:SS
-  updatedAt: string;                        // DD:MM:YYYY HH:MM:SS
-  usageCount: number;                       // # of Phases referencing this template
-  mappedElementCount?: number;              // # of curriculum elements mapped
+  createdAt: string;
+  updatedAt: string;
+  usageCount: number;
+  mappedElementCount?: number;
   previewThumbnail?: string;
   signatories?: any[];
 }
 
+export interface StandardPaperSizeOption {
+  value: StandardCertificatePaperSize;
+  label: string;
+  dimensionsLabel: string;
+  landscapePx: string;
+  portraitPx: string;
+}
+
+export const STANDARD_PAPER_SIZES: StandardPaperSizeOption[] = [
+  {
+    value: 'A4',
+    label: 'A4 Standard',
+    dimensionsLabel: '210 × 297 mm (300 DPI)',
+    landscapePx: '3508 × 2480 px',
+    portraitPx: '2480 × 3508 px'
+  },
+  {
+    value: 'Letter',
+    label: 'US Letter',
+    dimensionsLabel: '8.5 × 11 in (300 DPI)',
+    landscapePx: '3300 × 2550 px',
+    portraitPx: '2550 × 3300 px'
+  },
+  {
+    value: 'A3',
+    label: 'A3 Large Format',
+    dimensionsLabel: '297 × 420 mm (300 DPI)',
+    landscapePx: '4960 × 3508 px',
+    portraitPx: '3508 × 4960 px'
+  }
+];
+
+export const CURRICULUM_LEVEL_SAMPLES: Record<CertificateCurriculumLevel, { label: string; shortLabel: string; icon: string; sample: string }> = {
+  course: {
+    label: 'Course Name',
+    shortLabel: 'Course',
+    icon: 'school',
+    sample: 'BRAC Microfinance Operations & Client Protection Principles'
+  },
+  phase: {
+    label: 'Phase Name',
+    shortLabel: 'Phase',
+    icon: 'timeline',
+    sample: 'Phase 1: Grassroots VO Facilitation & Field Ethics'
+  },
+  plan: {
+    label: 'Plan Name',
+    shortLabel: 'Plan',
+    icon: 'assignment',
+    sample: '2026 Microfinance Branch Operations Certification Plan'
+  }
+};
+
 export interface PlaceholderTokenDef {
   key: string;
   label: string;
-  category: 'Recipient' | 'Curriculum' | 'Organization' | 'Dates & ID' | 'Assessment' | 'Authorities' | 'Verification';
+  category: 'Recipient' | 'Organization' | 'Dates & ID' | 'Assessment' | 'Authorities' | 'Verification';
   sampleValue: string;
   description: string;
   icon: string;
   defaultStyle?: Partial<CanvasElementStyle>;
 }
 
+// CT-08: Separate Course Name, Plan Name, and Phase Name tokens removed; replaced by the fixed non-removable Curriculum Name Block ({{curriculum_name}})
 export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
   {
     key: '{{trainee_name}}',
@@ -105,40 +239,13 @@ export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
     defaultStyle: { fontSizePt: 30, bold: true, align: 'center', color: '#0f172a' }
   },
   {
-    key: '{{course_name}}',
-    label: 'Course Name',
-    category: 'Curriculum',
-    sampleValue: 'BRAC Microfinance Operations & Client Protection Principles',
-    description: 'Title of the course assigned to the phase',
-    icon: 'school',
-    defaultStyle: { fontSizePt: 18, bold: true, align: 'center', color: '#1e293b' }
-  },
-  {
-    key: '{{plan_name}}',
-    label: 'Plan Name',
-    category: 'Curriculum',
-    sampleValue: '2026 Microfinance Branch Operations Certification Plan',
-    description: 'Title of the parent training plan',
-    icon: 'event_note',
-    defaultStyle: { fontSizePt: 14, bold: false, align: 'center', color: '#475569' }
-  },
-  {
-    key: '{{phase_name}}',
-    label: 'Phase Name',
-    category: 'Curriculum',
-    sampleValue: 'Phase 1: Grassroots VO Facilitation & Field Ethics',
-    description: 'Name of the specific curriculum phase',
-    icon: 'timeline',
-    defaultStyle: { fontSizePt: 15, bold: true, align: 'center', color: '#334155' }
-  },
-  {
     key: '{{lms_name}}',
     label: 'LMS Name',
     category: 'Organization',
     sampleValue: 'BRAC Microfinance Learning Hub',
     description: 'Name of the issuing LMS workspace',
     icon: 'layers',
-    defaultStyle: { fontSizePt: 13, bold: false, align: 'center', color: '#64748b' }
+    defaultStyle: { fontSizePt: 11, bold: false, align: 'center', color: '#64748b' }
   },
   {
     key: '{{organization_name}}',
@@ -147,25 +254,25 @@ export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
     sampleValue: 'BRAC',
     description: 'Owning organization / tenant name',
     icon: 'corporate_fare',
-    defaultStyle: { fontSizePt: 14, bold: true, align: 'center', color: '#0f172a' }
+    defaultStyle: { fontSizePt: 12, bold: true, align: 'center', color: '#0f172a' }
   },
   {
     key: '{{completion_date}}',
     label: 'Completion Date',
     category: 'Dates & ID',
     sampleValue: '18/08/2026',
-    description: 'Date when the phase / course was marked completed',
+    description: 'Date when the course, phase, or plan was marked completed',
     icon: 'calendar_month',
-    defaultStyle: { fontSizePt: 12, bold: false, align: 'center', color: '#475569' }
+    defaultStyle: { fontSizePt: 11, bold: false, align: 'center', color: '#475569' }
   },
   {
     key: '{{issue_date}}',
     label: 'Issue Date',
     category: 'Dates & ID',
     sampleValue: '31/08/2026',
-    description: 'Timestamp when certificate was issued',
+    description: 'Date when certificate was issued',
     icon: 'today',
-    defaultStyle: { fontSizePt: 12, bold: false, align: 'center', color: '#475569' }
+    defaultStyle: { fontSizePt: 11, bold: false, align: 'center', color: '#475569' }
   },
   {
     key: '{{certificate_serial}}',
@@ -174,7 +281,7 @@ export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
     sampleValue: 'BRAC-CERT-2026-98214',
     description: 'System-generated unique credential serial',
     icon: 'badge',
-    defaultStyle: { fontSizePt: 10, bold: false, align: 'center', color: '#64748b' }
+    defaultStyle: { fontSizePt: 9, bold: false, align: 'center', color: '#64748b' }
   },
   {
     key: '{{grade}}',
@@ -192,34 +299,7 @@ export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
     sampleValue: 'Tanvir Hossain',
     description: 'Name of the lead instructor / trainer',
     icon: 'supervisor_account',
-    defaultStyle: { fontSizePt: 13, bold: true, align: 'center', color: '#1e293b' }
-  },
-  {
-    key: '{{signatory_name}}',
-    label: 'Authorized Signatory Name',
-    category: 'Authorities',
-    sampleValue: 'Dr. Karim Rahman',
-    description: 'Name of linked authorized signatory from repository',
-    icon: 'draw',
     defaultStyle: { fontSizePt: 12, bold: true, align: 'center', color: '#1e293b' }
-  },
-  {
-    key: '{{signatory_designation}}',
-    label: 'Authorized Signatory Designation',
-    category: 'Authorities',
-    sampleValue: 'Director of Academic Affairs',
-    description: 'Designation of linked authorized signatory from repository',
-    icon: 'badge',
-    defaultStyle: { fontSizePt: 10, bold: false, align: 'center', color: '#475569' }
-  },
-  {
-    key: '{{signatory_signature_image}}',
-    label: 'Digital Signature Graphic',
-    category: 'Authorities',
-    sampleValue: '[Digital Signature Graphic]',
-    description: 'Digital signature image of linked signatory',
-    icon: 'edit',
-    defaultStyle: { fontSizePt: 10, bold: false, align: 'center', color: '#0f172a' }
   },
   {
     key: '{{verification_qr}}',
@@ -233,14 +313,14 @@ export const PLACEHOLDER_TOKENS: PlaceholderTokenDef[] = [
 ];
 
 export const SUPPORTED_FONTS = [
-  { name: 'Cinzel (Classical Serif)', value: 'Cinzel, serif' },
-  { name: 'Playfair Display (Elegant Serif)', value: 'Playfair Display, serif' },
-  { name: 'Merriweather (Formal Editorial)', value: 'Merriweather, serif' },
-  { name: 'Plus Jakarta Sans (Modern Clean)', value: 'Plus Jakarta Sans, sans-serif' },
-  { name: 'Inter (High-Legibility Sans)', value: 'Inter, sans-serif' },
-  { name: 'Montserrat (Geometric Display)', value: 'Montserrat, sans-serif' },
-  { name: 'Great Vibes (Calligraphic Script)', value: 'Great Vibes, cursive' },
-  { name: 'Courier Prime (Monospace)', value: 'Courier Prime, monospace' }
+  { name: 'Cinzel (Classical Serif)', value: "'Cinzel', serif" },
+  { name: 'Playfair Display (Elegant Serif)', value: "'Playfair Display', Georgia, serif" },
+  { name: 'Merriweather (Formal Editorial)', value: "'Merriweather', serif" },
+  { name: 'Plus Jakarta Sans (Modern Clean)', value: "'Plus Jakarta Sans', sans-serif" },
+  { name: 'Inter (High-Legibility Sans)', value: "'Inter', sans-serif" },
+  { name: 'Montserrat (Geometric Display)', value: "'Montserrat', sans-serif" },
+  { name: 'Great Vibes (Calligraphic Script)', value: "'Great Vibes', cursive" },
+  { name: 'Courier Prime (Monospace)', value: "'Courier Prime', monospace" }
 ];
 
 export const CANVAS_SIZE_MAP: Record<CertificatePaperSize, Record<CertificateOrientation, { widthPx: number; heightPx: number }>> = {
@@ -262,6 +342,307 @@ export const CANVAS_SIZE_MAP: Record<CertificatePaperSize, Record<CertificateOri
   }
 };
 
+export function createDefaultSlotLayout(overrides?: Partial<{
+  title: string;
+  eyebrow: string;
+  titleColor: string;
+  curriculumColor: string;
+  includeDefaultSignature: boolean;
+}>): CertificateSlotLayout {
+  const defaultSigs: CertificatePictureElement[] = overrides?.includeDefaultSignature
+    ? [
+        {
+          id: 'pic-sig-default-1',
+          imageType: 'signature',
+          imageUrl: SAMPLE_SIGNATURE_IMAGES.sig1,
+          fileName: 'dr_karim_rahman_sig.svg',
+          mime: 'image/svg+xml',
+          sizeBytes: 12400,
+          label: 'Dr. Karim Rahman — Director of Academic Affairs',
+          signatoryId: 'SIG-1001',
+          size: 'md'
+        }
+      ]
+    : [];
+
+  return {
+    header: {
+      eyebrow: overrides?.eyebrow ?? '{{organization_name}}',
+      title: overrides?.title ?? 'CERTIFICATE OF ACHIEVEMENT',
+      eyebrowStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 11,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: '#64748b',
+        align: 'center'
+      },
+      titleStyle: {
+        fontFamily: "'Cinzel', serif",
+        fontSizePt: 26,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: overrides?.titleColor ?? '#1e293b',
+        align: 'center'
+      },
+      logos: []
+    },
+    body: {
+      leadIn: 'THIS CREDENTIAL IS PROUDLY CONFERRED UPON',
+      leadInStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 10,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: '#64748b',
+        align: 'center'
+      },
+      recipientToken: '{{trainee_name}}',
+      recipientStyle: {
+        fontFamily: "'Playfair Display', Georgia, serif",
+        fontSizePt: 34,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: '#0f172a',
+        align: 'center'
+      },
+      showGrade: false,
+      gradeStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 12,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: '#059669',
+        align: 'center'
+      }
+    },
+    curriculumBlock: {
+      locked: true,
+      leadInText: 'has successfully completed all requirements of',
+      leadInStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 12,
+        bold: false,
+        italic: false,
+        underline: false,
+        color: '#475569',
+        align: 'center'
+      },
+      token: '{{curriculum_name}}',
+      nameStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 19,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: overrides?.curriculumColor ?? '#0369a1',
+        align: 'center'
+      },
+      trailingText: ''
+    },
+    signatures: {
+      items: defaultSigs,
+      showIssueDate: true,
+      issueDateLabel: 'Date of Issuance',
+      showCompletionDate: false,
+      completionDateLabel: 'Completion Date',
+      showTrainerName: false,
+      trainerNameLabel: 'Lead Instructor',
+      labelStyle: {
+        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        fontSizePt: 10,
+        bold: true,
+        italic: false,
+        underline: false,
+        color: '#334155',
+        align: 'center'
+      }
+    },
+    footer: {
+      showSerial: true,
+      showVerificationQr: true,
+      showLmsName: true,
+      showOrganizationName: false,
+      customNote: '',
+      style: {
+        fontFamily: "'Courier Prime', monospace",
+        fontSizePt: 9,
+        bold: false,
+        italic: false,
+        underline: false,
+        color: '#64748b',
+        align: 'center'
+      }
+    }
+  };
+}
+
+/**
+ * Ensures any CertificateTemplate (including legacy data) has a normalized 5-slot layout
+ */
+export function ensureSlotLayout(template?: CertificateTemplate | null): CertificateSlotLayout {
+  if (template?.slotLayout) {
+    const clone: CertificateSlotLayout = JSON.parse(JSON.stringify(template.slotLayout));
+    clone.curriculumBlock = {
+      ...createDefaultSlotLayout().curriculumBlock,
+      ...clone.curriculumBlock,
+      locked: true,
+      token: '{{curriculum_name}}'
+    };
+    return clone;
+  }
+  const base = createDefaultSlotLayout();
+  if (!template?.elements?.length) {
+    return base;
+  }
+  const titleEl = template.elements.find(e => e.kind === 'static-text');
+  if (titleEl?.text) {
+    base.header.title = titleEl.text;
+    base.header.titleStyle.color = titleEl.style.color || base.header.titleStyle.color;
+  }
+  const nameEl = template.elements.find(e => e.token === '{{trainee_name}}');
+  if (nameEl?.style) {
+    base.body.recipientStyle = {
+      ...base.body.recipientStyle,
+      color: nameEl.style.color || base.body.recipientStyle.color,
+      fontFamily: nameEl.style.fontFamily || base.body.recipientStyle.fontFamily
+    };
+  }
+  const hasGrade = template.elements.some(e => e.token === '{{grade}}');
+  base.body.showGrade = hasGrade;
+  const hasQr = template.elements.some(e => e.token === '{{verification_qr}}' || e.kind === 'qr');
+  base.footer.showVerificationQr = hasQr;
+  return base;
+}
+
+/**
+ * Projects a fixed 5-slot layout into flat compatibility elements for legacy renderers
+ */
+export function buildCanvasElementsFromSlots(layout: CertificateSlotLayout): CanvasElement[] {
+  const result: CanvasElement[] = [];
+  let z = 1;
+
+  if (layout.header.title) {
+    result.push({
+      id: 'slot-header-title',
+      kind: 'static-text',
+      text: layout.header.title,
+      x: 10,
+      y: 16,
+      w: 80,
+      h: 8,
+      z: z++,
+      style: { ...layout.header.titleStyle, overflow: 'fit' }
+    });
+  }
+  if (layout.body.leadIn) {
+    result.push({
+      id: 'slot-body-leadin',
+      kind: 'static-text',
+      text: layout.body.leadIn,
+      x: 15,
+      y: 28,
+      w: 70,
+      h: 5,
+      z: z++,
+      style: { ...layout.body.leadInStyle, overflow: 'fit' }
+    });
+  }
+  result.push({
+    id: 'slot-body-recipient',
+    kind: 'placeholder',
+    token: '{{trainee_name}}',
+    x: 12,
+    y: 35,
+    w: 76,
+    h: 11,
+    z: z++,
+    style: { ...layout.body.recipientStyle, overflow: 'fit' }
+  });
+  if (layout.curriculumBlock.leadInText) {
+    result.push({
+      id: 'slot-curriculum-leadin',
+      kind: 'static-text',
+      text: layout.curriculumBlock.leadInText,
+      x: 15,
+      y: 49,
+      w: 70,
+      h: 5,
+      z: z++,
+      style: { ...layout.curriculumBlock.leadInStyle, overflow: 'wrap' }
+    });
+  }
+  result.push({
+    id: 'slot-curriculum-name',
+    kind: 'placeholder',
+    token: '{{curriculum_name}}',
+    x: 10,
+    y: 55,
+    w: 80,
+    h: 10,
+    z: z++,
+    style: { ...layout.curriculumBlock.nameStyle, overflow: 'fit' }
+  });
+  if (layout.body.showGrade) {
+    result.push({
+      id: 'slot-body-grade',
+      kind: 'placeholder',
+      token: '{{grade}}',
+      x: 30,
+      y: 67,
+      w: 40,
+      h: 5,
+      z: z++,
+      style: { ...layout.body.gradeStyle, overflow: 'fit' }
+    });
+  }
+  if (layout.signatures.showIssueDate) {
+    result.push({
+      id: 'slot-sig-date',
+      kind: 'placeholder',
+      token: '{{issue_date}}',
+      x: 10,
+      y: 79,
+      w: 24,
+      h: 6,
+      z: z++,
+      style: { ...layout.signatures.labelStyle, overflow: 'fit' }
+    });
+  }
+  if (layout.footer.showVerificationQr) {
+    result.push({
+      id: 'slot-footer-qr',
+      kind: 'placeholder',
+      token: '{{verification_qr}}',
+      x: 46,
+      y: 77,
+      w: 8,
+      h: 10,
+      z: z++,
+      style: { ...layout.footer.style, overflow: 'fit' }
+    });
+  }
+  if (layout.footer.showSerial) {
+    result.push({
+      id: 'slot-footer-serial',
+      kind: 'placeholder',
+      token: '{{certificate_serial}}',
+      x: 30,
+      y: 89,
+      w: 40,
+      h: 4,
+      z: z++,
+      style: { ...layout.footer.style, overflow: 'fit' }
+    });
+  }
+  return result;
+}
+
 export interface CertificateTemplatePermissions {
   canViewFeature: boolean;
   canCreate: boolean;
@@ -277,10 +658,9 @@ export interface CertificateTemplatePermissions {
 // =========================================================================
 // Dashboard Studio Models for Certificate Templates
 // =========================================================================
-export type CertificateWidgetType = 
+export type CertificateWidgetType =
   | 'kpi_summary'
   | 'status_breakdown'
-  | 'sharing_breakdown'
   | 'most_used_templates'
   | 'active_drafts'
   | 'recent_activity'
@@ -291,8 +671,8 @@ export interface CertificateDashboardWidget {
   type: CertificateWidgetType;
   title: string;
   subtitle?: string;
-  colSpan: 1 | 2 | 3 | 4; // 1 = 25%, 2 = 50%, 3 = 75%, 4 = 100%
-  rowSpan?: 1 | 2 | 3 | 4; // 1x = Compact, 2x = Standard, 3x = Tall, 4x = Deep
+  colSpan: 1 | 2 | 3 | 4;
+  rowSpan?: 1 | 2 | 3 | 4;
   visibleForRoles?: UserRole[];
   audience?: string[];
 }
@@ -311,17 +691,85 @@ export interface CertificateActivityEvent {
   templateName: string;
   eventType: 'published' | 'archived' | 'edited' | 'created' | 'draft_saved' | 'duplicated';
   actorName: string;
-  timestamp: string; // DD:MM:YYYY HH:MM:SS
+  timestamp: string;
   message: string;
 }
 
-// Pre-seeded Certificate Templates
+// Build initial slot layouts for seeded templates
+const slotLayout01 = createDefaultSlotLayout({
+  title: 'CERTIFICATE OF ACHIEVEMENT',
+  eyebrow: 'BRAC LEARNING & LEADERSHIP DEVELOPMENT',
+  titleColor: '#1e293b',
+  curriculumColor: '#0369a1',
+  includeDefaultSignature: true
+});
+slotLayout01.body.showGrade = true;
+slotLayout01.signatures.items.push({
+  id: 'pic-sig-default-2',
+  imageType: 'signature',
+  imageUrl: SAMPLE_SIGNATURE_IMAGES.sig2,
+  fileName: 'farhana_yasmin_sig.svg',
+  mime: 'image/svg+xml',
+  sizeBytes: 10800,
+  label: 'Prof. Farhana Yasmin — Head of Quality Assurance',
+  signatoryId: 'SIG-1002',
+  size: 'md'
+});
+
+const slotLayout02 = createDefaultSlotLayout({
+  title: 'MILESTONE CREDENTIAL',
+  eyebrow: 'BRAC MICROFINANCE ACADEMY',
+  titleColor: '#0369a1',
+  curriculumColor: '#1e293b',
+  includeDefaultSignature: true
+});
+slotLayout02.signatures.showTrainerName = true;
+slotLayout02.signatures.showCompletionDate = true;
+slotLayout02.signatures.showIssueDate = false;
+
+const slotLayout03 = createDefaultSlotLayout({
+  title: 'CLIMATE RESILIENCE READINESS',
+  eyebrow: 'DISASTER MANAGEMENT & RESILIENCE HUB',
+  titleColor: '#047857',
+  curriculumColor: '#064e3b',
+  includeDefaultSignature: true
+});
+slotLayout03.signatures.items = [
+  {
+    id: 'pic-sig-climate-1',
+    imageType: 'signature',
+    imageUrl: SAMPLE_SIGNATURE_IMAGES.sig4,
+    fileName: 'sarah_jenkins_sig.svg',
+    mime: 'image/svg+xml',
+    sizeBytes: 11500,
+    label: 'Sarah Jenkins — Chief Technical Instructor',
+    signatoryId: 'SIG-1004',
+    size: 'md'
+  }
+];
+
+const slotLayout04 = createDefaultSlotLayout({
+  title: 'HONORS GRADUATION CERTIFICATE',
+  eyebrow: 'ULTRA-POOR GRADUATION PROGRAMME',
+  titleColor: '#1e293b',
+  curriculumColor: '#b45309',
+  includeDefaultSignature: false
+});
+
+const slotLayout05 = createDefaultSlotLayout({
+  title: 'BRANCH OPERATIONS PROTOCOL',
+  eyebrow: 'BRAC ARCHIVE',
+  titleColor: '#475569',
+  curriculumColor: '#334155',
+  includeDefaultSignature: true
+});
+
+// Pre-seeded Certificate Templates (aligned with CT-02..CT-09)
 export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
   {
     id: 'CERT-TMP-1972-01',
     name: 'BRAC Executive Standard Achievement Certificate',
-    description: 'Gold-embossed executive credential with security watermark, dual verification signatures, and instant QR resolution.',
-    type: 'Achievement',
+    description: 'Gold-embossed executive credential with dual verified signatures, dynamic curriculum resolution, and QR verification.',
     orientation: 'landscape',
     paperSize: 'A4',
     canvas: { widthPx: 3508, heightPx: 2480, referenceDpi: 300 },
@@ -333,255 +781,8 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
       widthPx: 3508,
       heightPx: 2480
     },
-    elements: [
-      {
-        id: 'el-title-01',
-        kind: 'static-text',
-        text: 'CERTIFICATE OF ACHIEVEMENT',
-        x: 10,
-        y: 20,
-        w: 80,
-        h: 7,
-        z: 1,
-        style: {
-          fontFamily: 'Cinzel, serif',
-          fontSizePt: 28,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#1e293b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-sub-02',
-        kind: 'static-text',
-        text: 'THIS CREDENTIAL IS PROUDLY CONFERRED UPON',
-        x: 15,
-        y: 30,
-        w: 70,
-        h: 4,
-        z: 2,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 12,
-          bold: false,
-          italic: false,
-          underline: false,
-          color: '#64748b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-name-03',
-        kind: 'placeholder',
-        token: '{{trainee_name}}',
-        x: 15,
-        y: 36,
-        w: 70,
-        h: 11,
-        z: 3,
-        style: {
-          fontFamily: 'Playfair Display, serif',
-          fontSizePt: 36,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#0f172a',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-for-04',
-        kind: 'static-text',
-        text: 'For successfully demonstrating operational mastery, ethical excellence and fulfilling all requirements of',
-        x: 15,
-        y: 50,
-        w: 70,
-        h: 5,
-        z: 4,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 12,
-          bold: false,
-          italic: false,
-          underline: false,
-          color: '#475569',
-          align: 'center',
-          overflow: 'wrap'
-        }
-      },
-      {
-        id: 'el-course-05',
-        kind: 'placeholder',
-        token: '{{course_name}}',
-        x: 12,
-        y: 57,
-        w: 76,
-        h: 9,
-        z: 5,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 20,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#0369a1',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-grade-06',
-        kind: 'placeholder',
-        token: '{{grade}}',
-        x: 35,
-        y: 69,
-        w: 30,
-        h: 5,
-        z: 6,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 13,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#059669',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-date-07',
-        kind: 'placeholder',
-        token: '{{issue_date}}',
-        x: 10,
-        y: 82,
-        w: 25,
-        h: 6,
-        z: 7,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 12,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#334155',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-date-label',
-        kind: 'static-text',
-        text: 'DATE OF ISSUANCE',
-        x: 10,
-        y: 88,
-        w: 25,
-        h: 4,
-        z: 8,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 9,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#94a3b8',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-sig-08',
-        kind: 'placeholder',
-        token: '{{signatory_name}}',
-        x: 65,
-        y: 82,
-        w: 25,
-        h: 6,
-        z: 9,
-        style: {
-          fontFamily: 'Playfair Display, serif',
-          fontSizePt: 13,
-          bold: true,
-          italic: true,
-          underline: false,
-          color: '#334155',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-sig-label',
-        kind: 'static-text',
-        text: 'EXECUTIVE REGISTRAR',
-        x: 65,
-        y: 88,
-        w: 25,
-        h: 4,
-        z: 10,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 9,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#94a3b8',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-serial-09',
-        kind: 'placeholder',
-        token: '{{certificate_serial}}',
-        x: 35,
-        y: 88,
-        w: 30,
-        h: 4,
-        z: 11,
-        style: {
-          fontFamily: 'Courier Prime, monospace',
-          fontSizePt: 9,
-          bold: false,
-          italic: false,
-          underline: false,
-          color: '#64748b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'el-qr-10',
-        kind: 'placeholder',
-        token: '{{verification_qr}}',
-        x: 46,
-        y: 77,
-        w: 8,
-        h: 9,
-        z: 12,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 8,
-          bold: false,
-          italic: false,
-          underline: false,
-          color: '#0f172a',
-          align: 'center',
-          overflow: 'fit'
-        }
-      }
-    ],
-    sharing: {
-      level: 'organization',
-      organizationId: 'tenant-brac',
-      organizationName: 'BRAC',
-      lmsId: 'LMS-1972-01',
-      lmsName: 'BRAC Microfinance Operations & Enterprise Academy'
-    },
+    slotLayout: slotLayout01,
+    elements: buildCanvasElementsFromSlots(slotLayout01),
     status: 'published',
     version: 1,
     creationStatus: 'saved',
@@ -590,14 +791,13 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
     createdById: 'usr-brac-1',
     createdAt: '15/01/2026 10:30:00',
     updatedAt: '12/02/2026 14:20:00',
-    usageCount: 6,
+    usageCount: 3,
     previewThumbnail: 'https://images.unsplash.com/photo-1589330694653-ded6df03f754?auto=format&fit=crop&w=600&q=80'
   },
   {
     id: 'CERT-TMP-1972-02',
-    name: 'Microfinance Field Specialist Phase Milestone',
-    description: 'Clean modern certificate designed for grassroots field branch officers, featuring phase milestone details and mentor sign-off.',
-    type: 'Professional',
+    name: 'Microfinance Field Specialist Milestone',
+    description: 'Clean modern certificate designed for grassroots field branch officers, adaptable across courses, phases, and plans.',
     orientation: 'landscape',
     paperSize: 'A4',
     canvas: { widthPx: 3508, heightPx: 2480, referenceDpi: 300 },
@@ -609,115 +809,8 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
       widthPx: 3508,
       heightPx: 2480
     },
-    elements: [
-      {
-        id: 'm-title-01',
-        kind: 'static-text',
-        text: 'PHASE MILESTONE CREDENTIAL',
-        x: 10,
-        y: 22,
-        w: 80,
-        h: 7,
-        z: 1,
-        style: {
-          fontFamily: 'Montserrat, sans-serif',
-          fontSizePt: 26,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#0369a1',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'm-name-02',
-        kind: 'placeholder',
-        token: '{{trainee_name}}',
-        x: 15,
-        y: 38,
-        w: 70,
-        h: 10,
-        z: 2,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 32,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#0f172a',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'm-phase-03',
-        kind: 'placeholder',
-        token: '{{phase_name}}',
-        x: 15,
-        y: 55,
-        w: 70,
-        h: 8,
-        z: 3,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 18,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#1e293b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'm-trainer-04',
-        kind: 'placeholder',
-        token: '{{trainer_name}}',
-        x: 12,
-        y: 80,
-        w: 30,
-        h: 6,
-        z: 4,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 13,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#334155',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'm-date-05',
-        kind: 'placeholder',
-        token: '{{completion_date}}',
-        x: 58,
-        y: 80,
-        w: 30,
-        h: 6,
-        z: 5,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 13,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#334155',
-          align: 'center',
-          overflow: 'fit'
-        }
-      }
-    ],
-    sharing: {
-      level: 'lms',
-      organizationId: 'tenant-brac',
-      organizationName: 'BRAC',
-      lmsId: 'LMS-1972-01',
-      lmsName: 'BRAC Microfinance Operations & Enterprise Academy'
-    },
+    slotLayout: slotLayout02,
+    elements: buildCanvasElementsFromSlots(slotLayout02),
     status: 'published',
     version: 1,
     creationStatus: 'saved',
@@ -726,94 +819,26 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
     createdById: 'usr-brac-2',
     createdAt: '22/01/2026 14:15:00',
     updatedAt: '18/02/2026 09:40:00',
-    usageCount: 4,
+    usageCount: 2,
     previewThumbnail: 'https://images.unsplash.com/photo-1606326608606-aa0b62935f2b?auto=format&fit=crop&w=600&q=80'
   },
   {
     id: 'CERT-TMP-1972-03',
     name: 'Climate Resilience Emergency Response Certificate',
-    description: 'Emergency response qualification credential with disaster warning verification stamp and instructor endorsement.',
-    type: 'Compliance',
+    description: 'Emergency response qualification credential with instructor endorsement and instant verification QR.',
     orientation: 'landscape',
-    paperSize: 'A4',
-    canvas: { widthPx: 3508, heightPx: 2480, referenceDpi: 300 },
+    paperSize: 'A3',
+    canvas: { widthPx: 4960, heightPx: 3508, referenceDpi: 300 },
     background: {
       fileUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1600&q=80',
       fileName: 'climate_emergency_bg.png',
       mime: 'image/png',
       sizeBytes: 1620000,
-      widthPx: 3508,
-      heightPx: 2480
+      widthPx: 4960,
+      heightPx: 3508
     },
-    elements: [
-      {
-        id: 'c-title-01',
-        kind: 'static-text',
-        text: 'CLIMATE RESILIENCE READINESS CERTIFICATE',
-        x: 10,
-        y: 20,
-        w: 80,
-        h: 7,
-        z: 1,
-        style: {
-          fontFamily: 'Montserrat, sans-serif',
-          fontSizePt: 24,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#047857',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'c-name-02',
-        kind: 'placeholder',
-        token: '{{trainee_name}}',
-        x: 15,
-        y: 38,
-        w: 70,
-        h: 10,
-        z: 2,
-        style: {
-          fontFamily: 'Playfair Display, serif',
-          fontSizePt: 32,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#064e3b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'c-course-03',
-        kind: 'placeholder',
-        token: '{{course_name}}',
-        x: 15,
-        y: 56,
-        w: 70,
-        h: 8,
-        z: 3,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 17,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#1e293b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      }
-    ],
-    sharing: {
-      level: 'lms',
-      organizationId: 'tenant-brac',
-      organizationName: 'BRAC',
-      lmsId: 'LMS-1972-04',
-      lmsName: 'Climate Resilience & Disaster Management Hub'
-    },
+    slotLayout: slotLayout03,
+    elements: buildCanvasElementsFromSlots(slotLayout03),
     status: 'published',
     version: 1,
     creationStatus: 'saved',
@@ -822,74 +847,22 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
     createdById: 'usr-brac-shakil',
     createdAt: '05/02/2026 11:20:00',
     updatedAt: '20/02/2026 16:30:00',
-    usageCount: 2,
+    usageCount: 1,
     previewThumbnail: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=600&q=80'
   },
   {
     id: 'CERT-TMP-1972-04',
     name: 'Ultra-Poor Graduation Coaching Honors (Draft)',
-    description: 'Work-in-progress certificate for master household asset coaching and holistic mentorship training.',
-    type: 'Merit',
+    description: 'Work-in-progress plain-paper certificate for master household asset coaching and mentorship training.',
     orientation: 'landscape',
     paperSize: 'A4',
     canvas: { widthPx: 3508, heightPx: 2480, referenceDpi: 300 },
     background: {
-      fileUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1600&q=80',
-      fileName: 'parchment_draft.png',
-      mime: 'image/png',
-      sizeBytes: 1120000,
-      widthPx: 3508,
-      heightPx: 2480
+      fileUrl: '',
+      fileName: ''
     },
-    elements: [
-      {
-        id: 'd-title-01',
-        kind: 'static-text',
-        text: 'HONORS GRADUATION CERTIFICATE',
-        x: 15,
-        y: 24,
-        w: 70,
-        h: 7,
-        z: 1,
-        style: {
-          fontFamily: 'Cinzel, serif',
-          fontSizePt: 26,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#1e293b',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'd-name-02',
-        kind: 'placeholder',
-        token: '{{trainee_name}}',
-        x: 20,
-        y: 40,
-        w: 60,
-        h: 9,
-        z: 2,
-        style: {
-          fontFamily: 'Playfair Display, serif',
-          fontSizePt: 30,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#0f172a',
-          align: 'center',
-          overflow: 'fit'
-        }
-      }
-    ],
-    sharing: {
-      level: 'private',
-      organizationId: 'tenant-brac',
-      organizationName: 'BRAC',
-      lmsId: 'LMS-1972-01',
-      lmsName: 'BRAC Microfinance Operations & Enterprise Academy'
-    },
+    slotLayout: slotLayout04,
+    elements: buildCanvasElementsFromSlots(slotLayout04),
     status: 'draft',
     version: 1,
     creationStatus: 'draft',
@@ -899,13 +872,12 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
     createdAt: '24/02/2026 16:45:00',
     updatedAt: '26/02/2026 18:10:00',
     usageCount: 0,
-    previewThumbnail: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80'
+    previewThumbnail: ''
   },
   {
     id: 'CERT-TMP-1972-05',
     name: 'Legacy 2024 Branch Accounting Protocol (Archived)',
     description: 'Archived legacy paper certificate template replaced by unified OneLMS digital credentials.',
-    type: 'Participation',
     orientation: 'landscape',
     paperSize: 'Letter',
     canvas: { widthPx: 3300, heightPx: 2550, referenceDpi: 300 },
@@ -917,55 +889,8 @@ export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [
       widthPx: 3300,
       heightPx: 2550
     },
-    elements: [
-      {
-        id: 'arch-title',
-        kind: 'static-text',
-        text: 'CERTIFICATE OF PARTICIPATION',
-        x: 10,
-        y: 25,
-        w: 80,
-        h: 6,
-        z: 1,
-        style: {
-          fontFamily: 'Montserrat, sans-serif',
-          fontSizePt: 22,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#475569',
-          align: 'center',
-          overflow: 'fit'
-        }
-      },
-      {
-        id: 'arch-name',
-        kind: 'placeholder',
-        token: '{{trainee_name}}',
-        x: 15,
-        y: 42,
-        w: 70,
-        h: 9,
-        z: 2,
-        style: {
-          fontFamily: 'Plus Jakarta Sans, sans-serif',
-          fontSizePt: 28,
-          bold: true,
-          italic: false,
-          underline: false,
-          color: '#334155',
-          align: 'center',
-          overflow: 'fit'
-        }
-      }
-    ],
-    sharing: {
-      level: 'lms',
-      organizationId: 'tenant-brac',
-      organizationName: 'BRAC',
-      lmsId: 'LMS-1972-05',
-      lmsName: 'Legacy Procurement & Inventory System LMS'
-    },
+    slotLayout: slotLayout05,
+    elements: buildCanvasElementsFromSlots(slotLayout05),
     status: 'archived',
     version: 1,
     creationStatus: 'saved',
@@ -989,18 +914,10 @@ export const DEFAULT_CERTIFICATE_DASHBOARD_WIDGETS: CertificateDashboardWidget[]
     rowSpan: 2
   },
   {
-    id: 'w-cert-sharing-3',
-    type: 'sharing_breakdown',
-    title: 'Sharing Policy Distribution',
-    subtitle: 'Private vs LMS vs Organization-shared assets',
-    colSpan: 2,
-    rowSpan: 2
-  },
-  {
     id: 'w-cert-most-used-4',
     type: 'most_used_templates',
     title: 'Most-Used Templates (Top Ranked)',
-    subtitle: 'Published templates ranked by active Phase curriculum references',
+    subtitle: 'Published templates ranked by active curriculum references',
     colSpan: 2,
     rowSpan: 2
   },
@@ -1025,7 +942,7 @@ export const DEFAULT_CERTIFICATE_DASHBOARD_WIDGETS: CertificateDashboardWidget[]
     type: 'templates_snapshot',
     title: 'Templates Snapshot',
     subtitle: 'Quick visual inspection cards of top templates',
-    colSpan: 2,
+    colSpan: 4,
     rowSpan: 2
   }
 ];
@@ -1051,11 +968,11 @@ export const INITIAL_CERTIFICATE_ACTIVITIES: CertificateActivityEvent[] = [
   {
     id: 'act-02',
     templateId: 'CERT-TMP-1972-02',
-    templateName: 'Microfinance Field Specialist Phase Milestone',
+    templateName: 'Microfinance Field Specialist Milestone',
     eventType: 'published',
     actorName: 'Tanvir Hossain',
     timestamp: '18/02/2026 09:40:00',
-    message: 'Microfinance Field Specialist Phase Milestone has been published successfully'
+    message: 'Microfinance Field Specialist Milestone has been published successfully'
   },
   {
     id: 'act-03',
@@ -1077,7 +994,8 @@ export const INITIAL_CERTIFICATE_ACTIVITIES: CertificateActivityEvent[] = [
   }
 ];
 
-export type CertificateTargetType = 'content' | 'class' | 'course' | 'phase' | 'plan';
+// CT-10: Mapping levels (course, phase, plan; legacy content/class kept optional in union for type compatibility)
+export type CertificateTargetType = 'course' | 'phase' | 'plan' | 'content' | 'class';
 
 export interface CertificateMapping {
   mappingId: string;
@@ -1086,9 +1004,10 @@ export interface CertificateMapping {
   targetType: CertificateTargetType;
   targetId: string;
   targetName?: string;
+  lmsName?: string;
   achievementRule?: string;
   mappedBy: string;
-  mappedAt: string;
+  mappedAt: string; // DD/MM/YYYY
   id?: string;
   createdAt?: string;
 }
@@ -1101,6 +1020,7 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
     targetType: 'course',
     targetId: 'crs-101',
     targetName: 'Advanced SQL for Financial Analysts (CRS-101)',
+    lmsName: 'BRAC Microfinance Operations & Enterprise Academy',
     achievementRule: 'Score >= 80% on Final Exam',
     mappedBy: 'Farhana Ahmed',
     mappedAt: '16/01/2026'
@@ -1112,6 +1032,7 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
     targetType: 'plan',
     targetId: 'plan-001',
     targetName: 'Field Credit Operations & Data Analytics Certification 2026',
+    lmsName: 'BRAC Microfinance Operations & Enterprise Academy',
     achievementRule: 'Complete all Plan curriculum phases',
     mappedBy: 'Farhana Ahmed',
     mappedAt: '18/01/2026'
@@ -1123,6 +1044,7 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
     targetType: 'phase',
     targetId: 'phs-001',
     targetName: 'Phase 1: Field Ethics & Client Protection Foundation',
+    lmsName: 'BRAC Microfinance Operations & Enterprise Academy',
     achievementRule: 'Complete Phase with distinction >= 85%',
     mappedBy: 'Tanvir Hossain',
     mappedAt: '20/01/2026'
@@ -1130,10 +1052,11 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
   {
     mappingId: 'cert-map-004',
     templateId: 'CERT-TMP-1972-02',
-    templateName: 'Microfinance Field Specialist Phase Milestone',
+    templateName: 'Microfinance Field Specialist Milestone',
     targetType: 'phase',
     targetId: 'phs-001',
     targetName: 'Phase 1: Field Ethics & Client Protection Foundation',
+    lmsName: 'BRAC Microfinance Operations & Enterprise Academy',
     achievementRule: 'Award upon phase milestone completion',
     mappedBy: 'Tanvir Hossain',
     mappedAt: '24/01/2026'
@@ -1141,10 +1064,11 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
   {
     mappingId: 'cert-map-005',
     templateId: 'CERT-TMP-1972-02',
-    templateName: 'Microfinance Field Specialist Phase Milestone',
+    templateName: 'Microfinance Field Specialist Milestone',
     targetType: 'course',
     targetId: 'crs-102',
     targetName: 'Client Protection Principles & Ethical Microfinance',
+    lmsName: 'BRAC Microfinance Operations & Enterprise Academy',
     achievementRule: '100% attendance & pass final quiz',
     mappedBy: 'Tanvir Hossain',
     mappedAt: '28/01/2026'
@@ -1156,6 +1080,7 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
     targetType: 'course',
     targetId: 'crs-103',
     targetName: 'Disaster Risk Reduction & Community Preparedness',
+    lmsName: 'Climate Resilience & Disaster Management Hub',
     achievementRule: 'Complete disaster drill simulation',
     mappedBy: 'Shakil Anwar',
     mappedAt: '08/02/2026'
@@ -1163,13 +1088,13 @@ export const INITIAL_CERTIFICATE_MAPPINGS: CertificateMapping[] = [
   {
     mappingId: 'cert-map-007',
     templateId: 'CERT-TMP-1972-05',
-    templateName: 'Legacy 2024 Branch Accounting Protocol',
+    templateName: 'Legacy 2024 Branch Accounting Protocol (Archived)',
     targetType: 'course',
     targetId: 'crs-104',
     targetName: 'Financial Accounting Fundamentals for Field Operations',
+    lmsName: 'Legacy Procurement & Inventory System LMS',
     achievementRule: 'Archived historical mapping',
     mappedBy: 'System Admin',
     mappedAt: '12/06/2024'
   }
 ];
-

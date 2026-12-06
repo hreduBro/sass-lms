@@ -34,6 +34,13 @@
 
         <!-- Active Rule Indicators -->
         <div class="flex items-center gap-2 flex-wrap shrink-0">
+          @if (hasManualGrading()) {
+            <span class="px-3 py-1.5 rounded-xl text-xs font-bold border bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm">rate_review</span>
+              <span>Has Manual Grading</span>
+            </span>
+          }
+
           <span
             class="px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5"
             [class]="attendanceEnabled()
@@ -54,13 +61,44 @@
             @if (!quizScoreEnabled()) {
               <span>No Quiz Rule</span>
             } @else if (isSystemGradedOnly()) {
-              <span>Auto-Graded Quiz (Results Only)</span>
+              <span>System-Based Marking (Results Only)</span>
             } @else {
               <span>Manual Mark Sheet Active ({{ t.passingRule?.passMarkPercent }}% Pass)</span>
             }
           </span>
         </div>
       </div>
+
+      <!-- OT-14: Venue / Session Scope Selector -->
+      @if (sessionRowOptions().length > 0) {
+        @let curSession = activeSessionRow();
+        <div class="pt-3 border-t border-base-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-text-secondary flex-wrap">
+            <span class="material-symbols-outlined text-base text-tenant-600">location_on</span>
+            <span class="font-bold text-text-primary">Active Session / Venue Scope:</span>
+            @if (curSession?.contentOverride) {
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
+                Own Content
+              </span>
+            } @else {
+              <span class="px-2 py-0.5 rounded-md bg-base-200 text-text-secondary border border-base-300 text-[10px] font-bold uppercase tracking-wider">
+                Shared Content
+              </span>
+            }
+          </div>
+          <select
+            [value]="selectedSessionRowKey()"
+            (change)="onSessionRowChange($event)"
+            aria-label="Select assigned venue session"
+            class="px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 text-xs font-semibold text-text-primary min-w-[260px]">
+            @for (opt of sessionRowOptions(); track opt.key) {
+              <option [value]="opt.key">
+                Day {{ opt.dayNumber }} ({{ opt.date }}) · {{ opt.venueName }}{{ opt.roomName ? ' — ' + opt.roomName : '' }} [{{ opt.contentOverride ? 'Own' : 'Shared' }}]
+              </option>
+            }
+          </select>
+        </div>
+      }
     </div>
 
     <!-- ========================================================================= -->
@@ -124,7 +162,7 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- ACTION 1: DOWNLOAD CONTENT (Offline venue use)                            -->
+    <!-- ACTION 1: DOWNLOAD CONTENT (OT-14 Scoped to Active Venue/Session Row)     -->
     <!-- ========================================================================= -->
     @if (activeAction() === 'download') {
       <div class="p-6 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-4">
@@ -132,19 +170,23 @@
           <div>
             <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
               <span class="material-symbols-outlined text-tenant-600">download_for_offline</span>
-              <span>Download Attached Courseware for Venue Use</span>
+              <span>Download Session Courseware for Offline Venue Use</span>
             </h2>
             <p class="text-xs text-text-secondary mt-0.5">
-              Download shared and venue-overridden materials to deliver offline where connectivity is limited.
+              @if (activeSessionRow()?.contentOverride) {
+                Showing <strong class="text-amber-700 dark:text-amber-300">Own</strong> materials attached specifically to <strong>{{ activeSessionRow()?.venueName }}</strong> (other venues' files are hidden).
+              } @else {
+                Showing <strong class="text-text-primary">Shared</strong> materials for this training (this session uses the shared default).
+              }
             </p>
           </div>
-          @if (downloadableMaterials().length > 0) {
+          @if (downloadablePackCount() > 0) {
             <button
               type="button"
               (click)="downloadAllMaterials()"
               class="px-4 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
               <span class="material-symbols-outlined text-base">folder_zip</span>
-              <span>Download All Pack</span>
+              <span>Download All Pack ({{ downloadablePackCount() }})</span>
             </button>
           }
         </div>
@@ -155,28 +197,51 @@
               <div class="p-4 bg-base-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="w-10 h-10 rounded-xl bg-tenant-50 dark:bg-tenant-500/20 text-tenant-600 flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-xl">description</span>
+                    <span class="material-symbols-outlined text-xl">{{ mat.icon }}</span>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-sm font-bold text-text-primary truncate">{{ mat.title }}</div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-bold text-text-primary truncate">{{ mat.title }}</span>
+                      <span
+                        class="px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                        [class]="mat.source === 'uploaded'
+                          ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                          : 'bg-base-200 text-text-secondary border-base-300'">
+                        {{ mat.source === 'uploaded' ? 'Uploaded' : 'From Repository' }}
+                      </span>
+                      <span
+                        class="px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase"
+                        [class]="mat.isOwn
+                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300'
+                          : 'bg-base-200 text-text-secondary border-base-300'">
+                        {{ mat.isOwn ? 'Own' : 'Shared' }}
+                      </span>
+                    </div>
                     <div class="text-xs text-text-secondary mt-0.5">
                       {{ mat.type }} • <span class="font-mono">{{ mat.size }}</span> • <strong class="text-text-primary">{{ mat.scope }}</strong>
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  (click)="downloadMaterial(mat)"
-                  class="px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary flex items-center gap-1.5 shrink-0 cursor-pointer self-end sm:self-auto">
-                  <span class="material-symbols-outlined text-base text-tenant-600">download</span>
-                  <span>Download</span>
-                </button>
+                @if (mat.downloadable) {
+                  <button
+                    type="button"
+                    (click)="downloadMaterial(mat)"
+                    class="px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary flex items-center gap-1.5 shrink-0 cursor-pointer self-end sm:self-auto">
+                    <span class="material-symbols-outlined text-base text-tenant-600">download</span>
+                    <span>Download</span>
+                  </button>
+                } @else {
+                  <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300 text-[11px] font-bold text-text-secondary flex items-center gap-1 shrink-0 self-end sm:self-auto">
+                    <span class="material-symbols-outlined text-sm">visibility</span>
+                    <span>View-Only</span>
+                  </span>
+                }
               </div>
             }
           </div>
         } @else {
           <div class="p-8 rounded-xl border border-dashed border-base-300 text-center text-xs text-text-secondary">
-            No repository materials were attached to this training.
+            No learning materials are attached to this session's content scope.
           </div>
         }
       </div>
@@ -281,7 +346,7 @@
                     <div class="min-w-0">
                       <div class="text-xs font-bold text-text-primary truncate">{{ u.title }}</div>
                       <div class="text-[11px] text-text-secondary">
-                        {{ u.fileName }} • {{ u.fileSize }} • {{ u.dayDate || 'Session' }} • Uploaded by {{ u.uploadedBy }}
+                        {{ u.fileName }} • {{ u.fileSize }} • {{ u.dayDate || 'Session' }}@if (u.venueName) { • <strong class="text-text-primary">{{ u.venueName }}</strong> } • Uploaded by {{ u.uploadedBy }}
                       </div>
                     </div>
                   </div>
@@ -547,7 +612,7 @@
           <div class="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800 flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200">
             <span class="material-symbols-outlined text-base shrink-0 mt-0.5">auto_awesome</span>
             <span>
-              <strong>System-graded assessment:</strong> Marks post automatically from the LMS grading engine. Manual mark sheet upload is disabled; review trainee results below.
+              <strong>System-based marking:</strong> Marks post automatically from the LMS grading engine. Manual mark sheet upload is disabled; review trainee results below.
             </span>
           </div>
         }

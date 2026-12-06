@@ -400,31 +400,159 @@
   @if (currentStep() === 2) {
     <div class="space-y-6">
 
-      <!-- Shared Content Attachment Bar (applies to every day/venue/batch by default) -->
-      <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <!-- OT-15: Shared Training Content (Applies to every day/venue/batch by default) -->
+      <div class="p-5 rounded-2xl bg-base-100 border border-base-300 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-sm font-bold text-text-primary flex items-center gap-2">
-              <span class="material-symbols-outlined text-tenant-600 text-lg">folder_shared</span>
-              <span>Shared Training Content (Optional)</span>
-            </h2>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm font-bold text-text-primary flex items-center gap-2">
+                <span class="material-symbols-outlined text-tenant-600 text-lg">folder_shared</span>
+                <span>Shared Training Content (Optional)</span>
+              </h2>
+              <span class="px-2 py-0.5 rounded-md bg-base-200 text-text-secondary border border-base-300 text-[10px] font-bold uppercase tracking-wider">
+                Shared Default
+              </span>
+              @if (hasStep2ManualGrading()) {
+                <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-xs">rate_review</span>
+                  <span>Has Manual Grading</span>
+                </span>
+              }
+            </div>
             <p class="text-xs text-text-secondary mt-0.5">
-              Applies by default to every day, venue, and batch below. Any venue row can override with its own materials.
+              Applies to every day, venue, and batch below unless a session row sets its own content. Add learning files (upload or from repository) and published assessments here.
             </p>
           </div>
-          <span class="text-xs font-mono font-bold text-text-secondary tabular-nums">
-            {{ sharedContentIds().length }} repository item{{ sharedContentIds().length === 1 ? '' : 's' }}
-          </span>
+          <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+            <button
+              type="button"
+              (click)="openAddContentModal({ scope: 'shared' }, 'learning')"
+              class="px-3.5 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer">
+              <span class="material-symbols-outlined text-base">add_circle</span>
+              <span>Add Content</span>
+            </button>
+          </div>
         </div>
 
-        <app-custom-select
-          [options]="learningContentOptions()"
-          [value]="sharedContentIds()"
-          (valueChange)="onSharedContentChange($event)"
-          [multiple]="true"
-          [searchable]="true"
-          placeholder="Select optional shared courseware from Content Repository...">
-        </app-custom-select>
+        @if (sharedContentEntries().length > 0) {
+          <div class="divide-y divide-base-200 rounded-xl border border-base-300 overflow-hidden bg-base-100">
+            @for (entry of sharedContentEntries(); track entry.id) {
+              <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-base-200/30 transition-colors">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div
+                    class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
+                    [class]="entry.kind === 'assessment'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-tenant-50 dark:bg-tenant-500/15 text-tenant-600 dark:text-tenant-400 border-tenant-500/25'">
+                    <span class="material-symbols-outlined text-lg">{{ getEntryIcon(entry) }}</span>
+                  </div>
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-xs font-bold text-text-primary truncate">{{ entry.title }}</span>
+                      @if (entry.kind === 'assessment') {
+                        <span class="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-[10px] font-bold">
+                          Assessment
+                        </span>
+                        <span
+                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                          [class]="entry.gradingMode === 'manual'
+                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
+                          {{ entry.gradingLabel || (entry.gradingMode === 'manual' ? 'Manual grading' : 'System-based marking') }}
+                        </span>
+                      } @else {
+                        <span
+                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                          [class]="entry.source === 'uploaded'
+                            ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                            : 'bg-base-200 text-text-secondary border-base-300'">
+                          {{ entry.source === 'uploaded' ? 'Uploaded' : 'From Repository' }}
+                        </span>
+                        @if (entry.downloadable === false) {
+                          <span class="px-1.5 py-0.5 rounded bg-base-200 text-text-secondary border border-base-300 text-[10px] font-semibold">
+                            View-only
+                          </span>
+                        } @else {
+                          <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-semibold">
+                            Downloadable
+                          </span>
+                        }
+                        @if (entry.savedToRepository) {
+                          <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[12px]">check</span>
+                            <span>Saved to Repo</span>
+                          </span>
+                        }
+                      }
+                    </div>
+                    <div class="text-[11px] text-text-secondary flex items-center gap-2 flex-wrap">
+                      @if (entry.kind === 'assessment') {
+                        <span>{{ entry.assessmentType || 'Assessment' }}</span>
+                        @if (entry.questionCount) {
+                          <span>•</span>
+                          <span class="font-mono">{{ entry.questionCount }} Qs</span>
+                        }
+                        <span>•</span>
+                        <span>Available in Step 3 Passing Rule</span>
+                      } @else {
+                        @if (entry.fileName) {
+                          <span class="font-mono truncate max-w-[220px]">{{ entry.fileName }}</span>
+                          <span>•</span>
+                        }
+                        @if (entry.fileSizeLabel) {
+                          <span class="font-mono">{{ entry.fileSizeLabel }}</span>
+                        }
+                        @if (entry.description) {
+                          <span>•</span>
+                          <span class="truncate max-w-sm">{{ entry.description }}</span>
+                        }
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                  @if (entry.kind === 'learning' && entry.source === 'uploaded') {
+                    @if (!entry.savedToRepository) {
+                      <button
+                        type="button"
+                        (click)="saveEntryToRepository({ scope: 'shared' }, entry)"
+                        title="Save a copy to Content Repository for reuse"
+                        class="px-2.5 py-1 rounded-lg border border-base-300 bg-base-100 hover:bg-base-200 text-[11px] font-bold text-text-primary flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-sm text-tenant-600">library_add</span>
+                        <span>Save to Repo</span>
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      (click)="openReplaceFileModal({ scope: 'shared' }, entry)"
+                      title="Replace uploaded file"
+                      class="p-1.5 rounded-lg border border-base-300 bg-base-100 hover:bg-base-200 text-text-secondary hover:text-tenant-600 cursor-pointer">
+                      <span class="material-symbols-outlined text-sm">swap_horiz</span>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    (click)="removeContentEntry({ scope: 'shared' }, entry.id)"
+                    title="Remove content"
+                    class="p-1.5 rounded-lg text-text-secondary hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">delete</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="p-4 rounded-xl border border-dashed border-base-300 bg-base-200/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary">
+            <span>No shared content added yet (optional). Upload files, pick from Content Repository, or attach published assessments.</span>
+            <button
+              type="button"
+              (click)="openAddContentModal({ scope: 'shared' }, 'assessment')"
+              class="text-xs font-bold text-tenant-600 hover:underline shrink-0 cursor-pointer self-start sm:self-auto">
+              + Attach Published Assessment
+            </button>
+          </div>
+        }
       </div>
 
       <!-- OT-07: Day -> Time Slot -> Instructor -> Venue -> Batch -> Content Structure -->
@@ -499,8 +627,12 @@
                           </span>
                         }
                         @if (vRow.contentOverride) {
-                          <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
-                            Content Overridden
+                          <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-extrabold uppercase tracking-wider">
+                            Own Content
+                          </span>
+                        } @else {
+                          <span class="px-2 py-0.5 rounded-md bg-base-200 text-text-secondary border border-base-300 text-[10px] font-bold uppercase tracking-wider">
+                            Shared
                           </span>
                         }
                       </div>
@@ -703,44 +835,131 @@
                       }
                     </div>
 
-                    <!-- Content Attachment (Inherits Shared OR Per-Row Override) -->
-                    <div class="p-3.5 rounded-xl bg-base-200/30 border border-base-200 space-y-2.5">
+                    <!-- OT-15: Content Attachment (Inherits Shared OR Per-Row Own Override) -->
+                    <div
+                      class="p-3.5 rounded-xl border space-y-3"
+                      [class]="vRow.contentOverride
+                        ? 'bg-amber-50/35 dark:bg-amber-950/15 border-amber-300/70 dark:border-amber-800/70'
+                        : 'bg-base-200/30 border-base-200'">
                       <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-2 text-xs">
+                        <div class="flex items-center gap-2 text-xs flex-wrap">
                           <span class="material-symbols-outlined text-base text-text-secondary">menu_book</span>
                           @if (vRow.contentOverride) {
-                            <span class="font-bold text-text-primary">Custom Content Override</span>
-                            <span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
-                              Overridden
+                            <span class="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-extrabold uppercase tracking-wider">
+                              Own
                             </span>
+                            <span class="font-bold text-text-primary">
+                              Session-Specific Content ({{ getRowContentEntries(vRow).length }})
+                            </span>
+                            <span class="text-[11px] text-text-secondary">— overrides shared content for this session only</span>
                           } @else {
+                            <span class="px-2 py-0.5 rounded-md bg-base-200 text-text-secondary border border-base-300 text-[10px] font-bold uppercase tracking-wider">
+                              Shared
+                            </span>
                             <span class="font-semibold text-text-secondary">
-                              @if (sharedContentIds().length > 0) {
-                                Inheriting {{ sharedContentIds().length }} shared content item{{ sharedContentIds().length === 1 ? '' : 's' }}
+                              @if (sharedContentEntries().length > 0) {
+                                Inheriting {{ sharedContentEntries().length }} shared item{{ sharedContentEntries().length === 1 ? '' : 's' }}
                               } @else {
-                                No content attached (optional)
+                                Using shared default (no content attached yet)
                               }
                             </span>
                           }
                         </div>
 
-                        <button
-                          type="button"
-                          (click)="toggleRowContentOverride(day.date, vRow.id)"
-                          class="px-2.5 py-1 rounded-lg border border-base-300 bg-base-100 hover:bg-base-200 text-[11px] font-bold text-text-primary cursor-pointer">
-                          {{ vRow.contentOverride ? 'Revert to Shared Default' : 'Override Content for Venue' }}
-                        </button>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            (click)="openAddContentModal({ scope: 'row', dayDate: day.date, rowId: vRow.id, label: 'Day ' + day.dayNumber + ' · ' + (vRow.venueName || ('Session ' + (vIdx + 1))) }, 'learning')"
+                            class="px-2.5 py-1 rounded-lg bg-base-100 hover:bg-tenant-50 dark:hover:bg-tenant-500/15 border border-base-300 hover:border-tenant-500/40 text-[11px] font-bold text-tenant-700 dark:text-tenant-300 flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-sm">add_circle</span>
+                            <span>{{ vRow.contentOverride ? 'Add Content' : 'Add Own Content' }}</span>
+                          </button>
+
+                          @if (vRow.contentOverride) {
+                            <button
+                              type="button"
+                              (click)="clearRowOwnContent(day.date, vRow.id)"
+                              class="px-2.5 py-1 rounded-lg border border-base-300 bg-base-100 hover:bg-base-200 text-[11px] font-bold text-text-secondary hover:text-text-primary cursor-pointer">
+                              Return to Shared
+                            </button>
+                          }
+                        </div>
                       </div>
 
                       @if (vRow.contentOverride) {
-                        <app-custom-select
-                          [options]="learningContentOptions()"
-                          [value]="vRow.contentItemIds"
-                          (valueChange)="onRowContentChange(day.date, vRow.id, $event)"
-                          [multiple]="true"
-                          [searchable]="true"
-                          placeholder="Choose venue-specific repository content...">
-                        </app-custom-select>
+                        @if (getRowContentEntries(vRow).length > 0) {
+                          <div class="divide-y divide-base-200 rounded-xl border border-base-300 bg-base-100 overflow-hidden">
+                            @for (entry of getRowContentEntries(vRow); track entry.id) {
+                              <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    class="material-symbols-outlined text-base shrink-0"
+                                    [class]="entry.kind === 'assessment' ? 'text-amber-600' : 'text-tenant-600'">
+                                    {{ getEntryIcon(entry) }}
+                                  </span>
+                                  <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                      <span class="text-xs font-bold text-text-primary truncate">{{ entry.title }}</span>
+                                      @if (entry.kind === 'assessment') {
+                                        <span class="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 text-[10px] font-bold">
+                                          Assessment
+                                        </span>
+                                        <span
+                                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                                          [class]="entry.gradingMode === 'manual'
+                                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200'
+                                            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200'">
+                                          {{ entry.gradingLabel || (entry.gradingMode === 'manual' ? 'Manual grading' : 'System-based marking') }}
+                                        </span>
+                                      } @else {
+                                        <span class="px-1.5 py-0.5 rounded bg-base-200 text-text-secondary border border-base-300 text-[10px] font-semibold">
+                                          {{ entry.source === 'uploaded' ? 'Uploaded' : 'From Repository' }}
+                                        </span>
+                                        @if (entry.fileSizeLabel) {
+                                          <span class="text-[10px] font-mono text-text-secondary">{{ entry.fileSizeLabel }}</span>
+                                        }
+                                        @if (entry.savedToRepository) {
+                                          <span class="text-[10px] font-bold text-emerald-600">• Saved to Repo</span>
+                                        }
+                                      }
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div class="flex items-center gap-1 shrink-0 self-end sm:self-center">
+                                  @if (entry.kind === 'learning' && entry.source === 'uploaded') {
+                                    @if (!entry.savedToRepository) {
+                                      <button
+                                        type="button"
+                                        (click)="saveEntryToRepository({ scope: 'row', dayDate: day.date, rowId: vRow.id }, entry)"
+                                        class="px-2 py-0.5 rounded-md border border-base-300 bg-base-100 hover:bg-base-200 text-[10px] font-bold text-text-primary cursor-pointer">
+                                        Save to Repo
+                                      </button>
+                                    }
+                                    <button
+                                      type="button"
+                                      (click)="openReplaceFileModal({ scope: 'row', dayDate: day.date, rowId: vRow.id, label: 'Day ' + day.dayNumber + ' · ' + (vRow.venueName || ('Session ' + (vIdx + 1))) }, entry)"
+                                      title="Replace file"
+                                      class="p-1 rounded-md text-text-secondary hover:text-tenant-600 hover:bg-base-200 cursor-pointer">
+                                      <span class="material-symbols-outlined text-sm">swap_horiz</span>
+                                    </button>
+                                  }
+                                  <button
+                                    type="button"
+                                    (click)="removeContentEntry({ scope: 'row', dayDate: day.date, rowId: vRow.id }, entry.id)"
+                                    title="Remove item"
+                                    class="p-1 rounded-md text-text-secondary hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">
+                                    <span class="material-symbols-outlined text-sm">delete</span>
+                                  </button>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        } @else {
+                          <p class="text-[11px] text-amber-800 dark:text-amber-300">
+                            No custom items added to this row yet. Click <strong>Add Content</strong> above or <strong>Return to Shared</strong>.
+                          </p>
+                        }
                       }
                     </div>
                   </div>
@@ -901,7 +1120,7 @@
                   }
                 </div>
                 <p class="text-xs text-text-secondary leading-relaxed">
-                  Select scored assessment content from the Content Repository and define the pass mark percentage. Grading mode (Auto vs Manual) is inherited directly from each assessment.
+                  Choose from the published assessments attached in Step 2 and define the minimum pass mark percentage. Grading mode (System-based marking vs Manual grading) is inherited read-only from each assessment.
                 </p>
               </div>
             </label>
@@ -926,54 +1145,85 @@
                   </div>
                 </div>
 
-                <!-- Assessment Picker from Content Repository -->
+                <!-- OT-10: Assessment Picker drawn strictly from Step 2 (OT-15) -->
                 <div class="space-y-2">
-                  <label class="block text-xs font-bold text-text-primary">
-                    Select Assessment Content (Content Repository) <span class="text-rose-500">*</span>
-                  </label>
-                  <div class="space-y-2">
-                    @for (item of scoredAssessmentItems(); track item.id) {
-                      @let picked = isAssessmentSelected(item.id);
-                      @let grading = getAssessmentGradingBadge(item);
-                      <button
-                        type="button"
-                        (click)="toggleAssessmentSelection(item.id)"
-                        class="w-full p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer"
-                        [class]="picked
-                          ? 'bg-base-100 border-tenant-600 ring-2 ring-tenant-500/15'
-                          : 'bg-base-100 border-base-300 hover:bg-base-200/50'">
-                        <div class="flex items-center gap-3 min-w-0">
-                          <span class="material-symbols-outlined text-lg shrink-0"
-                            [class]="picked ? 'text-tenant-600' : 'text-text-secondary/60'">
-                            {{ picked ? 'check_box' : 'check_box_outline_blank' }}
-                          </span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-bold text-text-primary truncate">{{ item.title }}</div>
-                            <div class="text-[11px] text-text-secondary mt-0.5 flex items-center gap-2">
-                              <span>{{ item.type }}</span>
-                              <span>•</span>
-                              <span class="font-mono">{{ getAssessmentQuestionCount(item) }} Qs</span>
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <label class="block text-xs font-bold text-text-primary">
+                      Select Assessment(s) from Step 2 Content <span class="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      (click)="goToStep(2)"
+                      class="text-[11px] font-bold text-tenant-600 hover:underline flex items-center gap-1 cursor-pointer">
+                      <span class="material-symbols-outlined text-sm">add_circle</span>
+                      <span>Manage Assessments in Step 2</span>
+                    </button>
+                  </div>
+
+                  @if (step2Assessments().length > 0) {
+                    <div class="space-y-2">
+                      @for (asm of step2Assessments(); track asm.assessmentId) {
+                        @let picked = isAssessmentSelected(asm.assessmentId);
+                        <button
+                          type="button"
+                          (click)="toggleAssessmentSelection(asm.assessmentId)"
+                          class="w-full p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer"
+                          [class]="picked
+                            ? 'bg-base-100 border-tenant-600 ring-2 ring-tenant-500/15'
+                            : 'bg-base-100 border-base-300 hover:bg-base-200/50'">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <span class="material-symbols-outlined text-lg shrink-0"
+                              [class]="picked ? 'text-tenant-600' : 'text-text-secondary/60'">
+                              {{ picked ? 'check_box' : 'check_box_outline_blank' }}
+                            </span>
+                            <div class="min-w-0">
+                              <div class="text-xs font-bold text-text-primary truncate">{{ asm.title }}</div>
+                              <div class="text-[11px] text-text-secondary mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>{{ asm.assessmentType }}</span>
+                                <span>•</span>
+                                <span class="font-mono">{{ asm.questionCount }} Qs</span>
+                                <span>•</span>
+                                <span class="text-tenant-700 dark:text-tenant-300 font-semibold">{{ asm.scopes.join(', ') }}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <span
-                          class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border"
-                          [class]="grading.isManual
-                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
-                          {{ grading.label }}
-                        </span>
+                          <span
+                            class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border"
+                            [class]="asm.isManual
+                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'">
+                            {{ asm.gradingLabel }}
+                          </span>
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+                        <span class="material-symbols-outlined text-base shrink-0 mt-0.5">warning</span>
+                        <div>
+                          <div class="font-bold">No assessment content added in Step 2</div>
+                          <p class="text-[11px] mt-0.5 opacity-90">
+                            Assessments are attached under Training Structure (Step 2) — either as Shared Content or on individual session rows. Add at least one published assessment in Step 2 to enable Minimum Quiz Score.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="goToStep(2)"
+                        class="px-3.5 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold shrink-0 cursor-pointer self-start sm:self-center">
+                        Go to Step 2
                       </button>
-                    }
-                  </div>
+                    </div>
+                  }
                 </div>
 
                 @if (hasManualGradingAssessment()) {
                   <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
                     <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-lg shrink-0">info</span>
                     <div class="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                      <strong>Has manual grading:</strong> At least one selected assessment requires manual evaluation. Final results will not post automatically until the assigned instructor submits scores or uploads the mark sheet.
+                      <strong>Has manual grading:</strong> At least one attached assessment requires manual grading. Final results will not post automatically until the assigned instructor submits scores or uploads the mark sheet.
                     </div>
                   </div>
                 }
@@ -1223,7 +1473,7 @@
                         </div>
 
                         <div class="md:col-span-3 space-y-1">
-                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Assigned Batches</div>
+                          <div class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Assigned Batches &amp; Content</div>
                           @if (vRow.batchIds.length > 0) {
                             <div class="flex flex-wrap gap-1">
                               @for (bId of vRow.batchIds; track bId) {
@@ -1235,6 +1485,17 @@
                           } @else {
                             <span class="text-rose-600 dark:text-rose-400 font-semibold">No batch assigned</span>
                           }
+                          <div class="pt-1 flex items-center gap-1.5 flex-wrap">
+                            @if (vRow.contentOverride) {
+                              <span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 text-[10px] font-bold uppercase">
+                                Own ({{ getRowContentEntries(vRow).length }})
+                              </span>
+                            } @else {
+                              <span class="px-1.5 py-0.5 rounded bg-base-200 text-text-secondary border border-base-300 text-[10px] font-bold uppercase">
+                                Shared ({{ sharedContentEntries().length }})
+                              </span>
+                            }
+                          </div>
                         </div>
                       </div>
                     } @empty {
@@ -1248,17 +1509,28 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-base-200">
             <div class="space-y-1.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Shared Content ({{ sharedContentIds().length }})</div>
-              @if (sharedContentIds().length > 0) {
+              <div class="flex items-center gap-2 flex-wrap">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Shared Content ({{ sharedContentEntries().length }})</div>
+                @if (hasStep2ManualGrading()) {
+                  <span class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 text-[10px] font-bold">
+                    Has Manual Grading
+                  </span>
+                }
+              </div>
+              @if (sharedContentEntries().length > 0) {
                 <div class="flex flex-wrap gap-1.5">
-                  @for (cId of sharedContentIds(); track cId) {
-                    <span class="px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-xs font-medium text-text-primary">
-                      {{ getContentItemTitle(cId) }}
+                  @for (entry of sharedContentEntries(); track entry.id) {
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-base-200 border border-base-300 text-xs font-medium text-text-primary">
+                      <span class="material-symbols-outlined text-sm text-tenant-600">{{ getEntryIcon(entry) }}</span>
+                      <span>{{ entry.title }}</span>
+                      <span class="text-[10px] text-text-secondary">
+                        ({{ entry.kind === 'assessment' ? (entry.gradingLabel || 'Assessment') : (entry.source === 'uploaded' ? 'Uploaded' : 'Repo') }})
+                      </span>
                     </span>
                   }
                 </div>
               } @else {
-                <p class="text-xs text-text-secondary">No shared repository content attached (optional).</p>
+                <p class="text-xs text-text-secondary">No shared content attached (optional).</p>
               }
             </div>
 
@@ -1331,9 +1603,12 @@
                 Selected Assessments ({{ selectedAssessmentDetails().length }})
               </div>
               <div class="space-y-1.5">
-                @for (a of selectedAssessmentDetails(); track a.item.id) {
+                @for (a of selectedAssessmentDetails(); track a.assessmentId) {
                   <div class="px-3.5 py-2 rounded-xl bg-base-200/40 border border-base-300 flex items-center justify-between gap-2 text-xs">
-                    <span class="font-semibold text-text-primary truncate">{{ a.item.title }}</span>
+                    <div class="min-w-0">
+                      <span class="font-semibold text-text-primary truncate">{{ a.title }}</span>
+                      <span class="text-[10px] text-text-secondary ml-2">({{ a.scopes.join(', ') }})</span>
+                    </div>
                     <span
                       class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 border"
                       [class]="a.isManual
@@ -1429,7 +1704,7 @@
             </span>
             <div>
               <div class="text-sm font-bold text-text-primary">Recurring cycle</div>
-              <p class="text-xs text-text-secondary mt-0.5">Repeat the entire Step 2 structure on a regular schedule; each occurrence tracks its own attendance and results.</p>
+              <p class="text-xs text-text-secondary mt-0.5">Repeat the entire Step 2 day, venue, batch &amp; content structure on a regular schedule; each occurrence tracks its own attendance and results.</p>
             </div>
           </button>
         </div>
@@ -1516,7 +1791,7 @@
                   [checked]="carryForwardVenuesInstructors()"
                   (change)="carryForwardVenuesInstructors.set(!carryForwardVenuesInstructors())"
                   class="w-4 h-4 rounded accent-tenant-600 cursor-pointer" />
-                <span>Carry forward venues &amp; instructors to future occurrences</span>
+                <span>Carry forward venues, instructors &amp; content to future occurrences</span>
               </label>
               <label class="inline-flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer">
                 <input
@@ -1715,4 +1990,366 @@
     (closed)="isBatchModalOpen.set(false)"
     (saved)="onBatchSaved($event)">
   </app-batch-assignment-modal>
+}
+
+<!-- OT-15: Add / Replace Content Modal (Upload New Content OR Select from Content Repository) -->
+@if (isContentModalOpen()) {
+  <div
+    class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-[999999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
+    (click)="closeContentModal()">
+    <div
+      class="w-full max-w-2xl bg-base-100 rounded-3xl shadow-2xl border border-base-300 overflow-hidden animate-modal-card flex flex-col max-h-[88vh]"
+      (click)="$event.stopPropagation()">
+
+      <!-- Modal Header -->
+      <div class="p-5 sm:p-6 border-b border-base-300 bg-base-200/50 space-y-4 shrink-0">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-xl">
+                {{ contentModalLearningRoute() === 'upload' ? 'cloud_upload' : 'folder_special' }}
+              </span>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-text-primary">
+                {{ replacingEntryId() ? 'Edit / Replace Uploaded Content' : 'Add Content to Training' }}
+              </h2>
+              <p class="text-xs text-text-secondary">
+                @if (contentModalTarget().scope === 'row') {
+                  <span class="font-semibold text-amber-700 dark:text-amber-300">Own Content ({{ contentModalTargetLabel() }})</span>
+                  &bull;
+                }
+                Upload learning content directly inside this training, or select existing learning assets and assessments from the Content Repository.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="closeContentModal()"
+            class="p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-300 cursor-pointer">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+
+        <!-- Dual-Route Switcher -->
+        @if (!replacingEntryId()) {
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-base-200 border border-base-300">
+            <button
+              type="button"
+              (click)="contentModalLearningRoute.set('upload')"
+              class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              [class]="contentModalLearningRoute() === 'upload' ? 'bg-base-100 text-tenant-700 dark:text-tenant-300 shadow-xs border border-tenant-500/30' : 'text-text-secondary hover:text-text-primary'">
+              <span class="material-symbols-outlined text-base">cloud_upload</span>
+              <span>Upload New Content</span>
+            </button>
+            <button
+              type="button"
+              (click)="contentModalLearningRoute.set('repository')"
+              class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              [class]="contentModalLearningRoute() === 'repository' ? 'bg-base-100 text-tenant-700 dark:text-tenant-300 shadow-xs border border-tenant-500/30' : 'text-text-secondary hover:text-text-primary'">
+              <span class="material-symbols-outlined text-base">folder_special</span>
+              <span>Select from Content Repository</span>
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- ROUTE 1: UPLOAD NEW LEARNING CONTENT -->
+      @if (contentModalLearningRoute() === 'upload') {
+        <div class="p-6 space-y-4 overflow-y-auto flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div class="sm:col-span-7 space-y-1.5">
+              <label class="block text-xs font-bold text-text-primary">
+                Content Title <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                [value]="uploadTitle()"
+                (input)="onInputString(uploadTitle, $event)"
+                placeholder="e.g. Client Protection Field Handbook"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-base-200/50 border border-base-300 text-xs font-semibold text-text-primary focus:outline-none focus:border-tenant-500" />
+            </div>
+
+            <div class="sm:col-span-5">
+              <app-custom-select
+                label="Content Type *"
+                [options]="uploadContentTypeOptions"
+                [value]="uploadContentType()"
+                (valueChange)="onUploadContentTypeSelect($event)"
+                placeholder="Select type...">
+              </app-custom-select>
+            </div>
+          </div>
+
+          <!-- File Upload Dropzone with Progress & Replace Support -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-bold text-text-primary">
+                {{ replacingEntryId() ? 'File (Replace existing file in place)' : 'Upload File' }} <span class="text-rose-500">*</span>
+              </label>
+              <span class="text-[11px] font-mono text-text-secondary">
+                {{ activeUploadRule().extensionsLabel }} &bull; Max {{ activeUploadRule().maxSizeMB }} MB
+              </span>
+            </div>
+
+            <label class="block p-5 rounded-2xl border-2 border-dashed border-base-300 hover:border-tenant-500/60 bg-base-200/30 text-center cursor-pointer transition-colors">
+              <input
+                type="file"
+                class="hidden"
+                [accept]="activeUploadRule().accept"
+                (change)="onContentFileSelected($event)" />
+              <div class="flex flex-col items-center gap-1.5">
+                <div class="w-10 h-10 rounded-xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined text-xl">{{ activeUploadRule().icon }}</span>
+                </div>
+                @if (uploadFileName()) {
+                  <div class="text-xs font-bold text-text-primary">{{ uploadFileName() }}</div>
+                  <div class="text-[11px] font-mono text-text-secondary">
+                    {{ uploadFileSizeLabel() }} &bull; Click to replace file
+                  </div>
+                } @else {
+                  <div class="text-xs font-bold text-text-primary">
+                    Click to select {{ activeUploadRule().label }} file
+                  </div>
+                  <div class="text-[11px] text-text-secondary">
+                    Accepted: {{ activeUploadRule().extensionsLabel }} (up to {{ activeUploadRule().maxSizeMB }} MB)
+                  </div>
+                }
+              </div>
+            </label>
+
+            <!-- Live Upload Progress Bar -->
+            @if (uploadStatus() === 'uploading') {
+              <div class="p-3 rounded-xl bg-base-200/60 border border-base-300 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold text-text-primary">
+                  <span>Uploading file...</span>
+                  <span class="font-mono tabular-nums">{{ uploadProgress() }}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-base-300 overflow-hidden">
+                  <div class="h-full bg-tenant-500 transition-all duration-200" [style.width.%]="uploadProgress()"></div>
+                </div>
+              </div>
+            }
+
+            @if (uploadStatus() === 'ready' && uploadFileName()) {
+              <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="material-symbols-outlined text-sm shrink-0">check_circle</span>
+                  <span class="truncate font-semibold">File ready: {{ uploadFileName() }} ({{ uploadFileSizeLabel() }})</span>
+                </div>
+                <span class="text-[10px] font-mono font-bold shrink-0">100%</span>
+              </div>
+            }
+
+            @if (uploadExceedsFieldWarning()) {
+              <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-300">
+                <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">warning</span>
+                <span>This file exceeds {{ activeUploadRule().fieldWarnMB }} MB ({{ uploadFileSizeLabel() }}) and may be slow for instructors to download in the field.</span>
+              </div>
+            }
+
+            @if (uploadError()) {
+              <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">error</span>
+                <span>{{ uploadError() }}</span>
+              </div>
+            }
+          </div>
+
+          <!-- Description (Optional) -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-bold text-text-primary">
+              Description <span class="text-[11px] font-normal text-text-secondary">(Optional)</span>
+            </label>
+            <textarea
+              rows="2"
+              [value]="uploadDescription()"
+              (input)="onInputString(uploadDescription, $event)"
+              placeholder="Brief context or study guidance for trainees..."
+              class="w-full px-3.5 py-2 rounded-xl bg-base-200/50 border border-base-300 text-xs text-text-primary focus:outline-none focus:border-tenant-500"></textarea>
+          </div>
+
+          <!-- Downloadable Toggle (Optional) -->
+          <label class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-bold text-text-primary">Allow trainees to download this file</div>
+              <div class="text-[11px] text-text-secondary">When off, trainees and instructors can view this content online only.</div>
+            </div>
+            <input
+              type="checkbox"
+              [checked]="uploadDownloadable()"
+              (change)="uploadDownloadable.set(!uploadDownloadable())"
+              class="w-4 h-4 rounded accent-tenant-600 cursor-pointer shrink-0" />
+          </label>
+
+          <div class="p-3 rounded-xl bg-base-200/40 border border-base-300 flex items-start gap-2 text-[11px] text-text-secondary">
+            <span class="material-symbols-outlined text-sm text-tenant-600 shrink-0 mt-0.5">info</span>
+            <span>
+              Uploaded files stay local and version-locked to this training by default. You can deliberately copy any uploaded item into the Content Repository using its <strong>Save to Repo</strong> button.
+            </span>
+          </div>
+        </div>
+
+        <!-- Modal Footer (Upload Route) -->
+        <div class="p-4 border-t border-base-300 bg-base-200/50 flex items-center justify-between gap-3 shrink-0">
+          <button
+            type="button"
+            (click)="closeContentModal()"
+            class="px-4 py-2 rounded-xl text-xs text-text-secondary hover:text-text-primary font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="commitUploadedLearningContent(false)"
+            [disabled]="!canSaveUploadedContent()"
+            class="px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <span class="material-symbols-outlined text-sm">{{ replacingEntryId() ? 'save' : 'cloud_done' }}</span>
+            <span>{{ replacingEntryId() ? 'Save Changes' : 'Add Uploaded Content' }}</span>
+          </button>
+        </div>
+      }
+
+      <!-- ROUTE 2: SELECT FROM CONTENT REPOSITORY -->
+      @if (contentModalLearningRoute() === 'repository') {
+        <!-- Search & Filter Controls -->
+        <div class="p-4 border-b border-base-300 bg-base-100 space-y-3 shrink-0">
+          <div class="relative">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-sm pointer-events-none">
+              search
+            </span>
+            <input
+              type="text"
+              [value]="repoSearchQuery()"
+              (input)="onInputString(repoSearchQuery, $event)"
+              placeholder="Search repository by title, author, or tags..."
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-base-200 border border-base-300 text-xs text-text-primary focus:outline-none focus:border-tenant-500 font-sans" />
+            @if (repoSearchQuery()) {
+              <button
+                type="button"
+                (click)="repoSearchQuery.set('')"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary p-0.5 cursor-pointer">
+                <span class="material-symbols-outlined text-xs">close</span>
+              </button>
+            }
+          </div>
+
+          <!-- Family Filter Tabs -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-0.5 text-xs">
+            <span class="text-[11px] text-text-secondary font-semibold shrink-0">Family:</span>
+            <button
+              type="button"
+              (click)="repoFamilyFilter.set('all')"
+              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap"
+              [class]="repoFamilyFilter() === 'all' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+              All Assets
+            </button>
+            <button
+              type="button"
+              (click)="repoFamilyFilter.set('learning')"
+              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
+              [class]="repoFamilyFilter() === 'learning' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+              <span class="material-symbols-outlined text-xs">play_lesson</span>
+              <span>Learning</span>
+            </button>
+            <button
+              type="button"
+              (click)="repoFamilyFilter.set('assessment')"
+              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
+              [class]="repoFamilyFilter() === 'assessment' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+              <span class="material-symbols-outlined text-xs">quiz</span>
+              <span>Assessments</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Repository Items List -->
+        <div class="p-6 space-y-3 overflow-y-auto flex-1">
+          @if (availableRepoItems().length === 0) {
+            <div class="p-8 text-center rounded-2xl bg-base-200/50 border border-dashed border-base-300 space-y-2">
+              <span class="material-symbols-outlined text-3xl text-text-secondary/60">folder_open</span>
+              <p class="text-xs font-bold text-text-primary">No repository content found</p>
+              <p class="text-[11px] text-text-secondary max-w-sm mx-auto">
+                No active repository items match your query. Switch to "Upload New Content" to upload a file directly into this training.
+              </p>
+            </div>
+          } @else {
+            <div class="space-y-2.5">
+              @for (item of availableRepoItems(); track item.id) {
+                @let alreadyAdded = isRepoItemAlreadyAttachedInTarget(item.id);
+                @let gBadge = item.family === 'Assessment' ? getAssessmentGradingBadge(item) : null;
+                <div class="p-4 rounded-2xl bg-base-200/40 hover:bg-base-200/70 border border-base-300 flex items-center justify-between gap-4 transition-all group shadow-2xs">
+                  <div class="space-y-1 min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="material-symbols-outlined text-base" [class]="item.family === 'Learning' ? 'text-emerald-500' : 'text-indigo-500'">
+                        {{ item.family === 'Learning' ? 'play_lesson' : 'quiz' }}
+                      </span>
+                      <span class="text-xs font-bold text-text-primary truncate">{{ item.title }}</span>
+                      <span
+                        class="px-2 py-0.2 rounded-md text-[10px] font-semibold"
+                        [class]="item.family === 'Learning' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'">
+                        {{ item.type }}
+                      </span>
+                      @if (gBadge) {
+                        <span
+                          class="px-2 py-0.2 rounded-md text-[10px] font-bold"
+                          [class]="gBadge.isManual ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300'">
+                          {{ gBadge.label }}
+                        </span>
+                      }
+                      @if (item.owningLmsName) {
+                        <span class="text-[10px] font-mono text-text-secondary">
+                          • {{ item.owningLmsName }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (item.description) {
+                      <p class="text-[11px] text-text-secondary line-clamp-1">
+                        {{ item.description }}
+                      </p>
+                    }
+
+                    <div class="flex items-center gap-3 text-[10px] text-text-secondary font-mono pt-0.5">
+                      <span>Author: {{ item.authorNames?.[0] || 'Instructional Lead' }}</span>
+                      <span>•</span>
+                      <span>Format: {{ item.type }}</span>
+                    </div>
+                  </div>
+
+                  @if (alreadyAdded) {
+                    <span class="px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 shrink-0">
+                      <span class="material-symbols-outlined text-sm">check_circle</span>
+                      <span>Attached</span>
+                    </span>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="attachRepositoryItem(item)"
+                      class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer active:scale-95">
+                      <span class="material-symbols-outlined text-sm">add_link</span>
+                      <span>Attach</span>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Modal Footer (Repository Route) -->
+        <div class="p-4 border-t border-base-300 bg-base-200/50 flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            (click)="closeContentModal()"
+            class="px-4 py-2 rounded-xl text-xs text-text-secondary hover:text-text-primary font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <span class="text-[11px] text-text-secondary">
+            Showing {{ availableRepoItems().length }} available repository items
+          </span>
+        </div>
+      }
+
+    </div>
+  </div>
 }

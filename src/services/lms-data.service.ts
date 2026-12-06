@@ -2795,14 +2795,20 @@ export class LmsDataService {
    * Learning items and surveys intentionally return an empty label.
    */
   getRepositoryItemGradingLabel(item: RepositoryItem): AssessmentGradingLabel | '' {
-    if (item.family !== 'Assessment' || item.type === 'Survey') {
+    if (item.family !== 'Assessment' || item.type === 'Survey' || item.contentKind === 'question_bank' || item.type === 'Question Bank / Question Set') {
       return '';
+    }
+    const config = item.contentConfig as any;
+    if (config?.markingMethod === 'manual') {
+      return 'Needs manual grading';
+    }
+    if (config?.markingMethod === 'system') {
+      return 'Auto';
     }
     if (item.type === 'Assignment') {
       return 'Needs manual grading';
     }
 
-    const config = item.contentConfig as any;
     if (config?.assessmentId) {
       const linked = this.assessments().find(
         a => a.assessmentId === config.assessmentId || a.code === config.assessmentCode
@@ -2832,6 +2838,7 @@ export class LmsDataService {
       id: `repo-item-${Date.now()}`,
       title: data.title || 'Untitled Repository Item',
       titleBangla: data.titleBangla || '',
+      contentKind: data.contentKind,
       family: data.family || 'Learning',
       type: data.type || 'PDF / Document',
       authorIds: data.authorIds || [],
@@ -2840,8 +2847,6 @@ export class LmsDataService {
       expiryDate: expDate,
       hasNoExpiry: !!data.hasNoExpiry,
       description: data.description || '',
-      thumbnailUrl: data.thumbnailUrl,
-      altText: data.altText,
       owningLmsId: activeLms ? activeLms.id : this.activeLmsId(),
       owningLmsName: activeLms ? activeLms.basicInfo.lmsName : 'Current LMS',
       owningOrganizationId: activeOrg ? activeOrg.id : this.activeTenantId(),
@@ -2851,7 +2856,7 @@ export class LmsDataService {
       createdAt: formattedNow,
       updatedAt: formattedNow,
       createdBy: this.activeRole(),
-      contentConfig: data.contentConfig || { fileCategory: 'PDF', fileName: 'sample.pdf', fileSize: '1.0 MB' } as any,
+      contentConfig: data.contentConfig || { fileCategory: 'PDF', fileName: '', fileSize: '' } as any,
       referencedInPlansCount: 0,
       referencedInCoursesCount: 0,
       referencedEntities: []
@@ -6595,49 +6600,12 @@ export class LmsDataService {
     };
   });
 
-  // Scoped certificate templates based on sharing level and current scope
+  // CT-03: Template Visibility removed — every template is accessible to users with module role access
   scopedCertificateTemplates = computed<CertificateTemplate[]>(() => {
-    const all = this.certificateTemplates();
-    const role = this.activeRole();
-    const tenantId = this.activeTenantId();
-    const lmsId = this.activeLmsId();
-    const user = this.activeUser();
-
-    // System Admins see all templates
-    if (role === 'system_admin' || (role as any) === 'super_admin') {
-      return all;
-    }
-
-    return all.filter(t => {
-      // 1. Organization-shared templates in the same organization
-      if (t.sharing.level === 'organization') {
-        return !t.sharing.organizationId || t.sharing.organizationId === tenantId;
-      }
-
-      // 2. LMS-shared templates in the same LMS workspace
-      if (t.sharing.level === 'lms') {
-        return (t.sharing.organizationId === tenantId) && (!t.sharing.lmsId || t.sharing.lmsId === lmsId);
-      }
-
-      // 3. Private templates: only the creator or Org/LMS admin in the same workspace
-      if (t.sharing.level === 'private') {
-        if (t.createdById === user.id || t.createdBy === user.name || t.createdBy === user.email) {
-          return true;
-        }
-        if (role === 'tenant_admin' && t.sharing.organizationId === tenantId) {
-          return true;
-        }
-        if (role === 'lms_admin' && t.sharing.lmsId === lmsId) {
-          return true;
-        }
-        return false;
-      }
-
-      return true;
-    });
+    return this.certificateTemplates();
   });
 
-  // Published Certificate Templates (For Phase Outputs Selector and Published Views)
+  // Published Certificate Templates (For Course, Phase, and Plan Output Selectors)
   publishedCertificateTemplates = computed<CertificateTemplate[]>(() => {
     return this.scopedCertificateTemplates().filter(t => t.status === 'published');
   });
@@ -6655,19 +6623,19 @@ export class LmsDataService {
     const draft = templates.filter(t => t.status === 'draft').length;
     const archived = templates.filter(t => t.status === 'archived').length;
 
-    const privateCount = templates.filter(t => t.sharing.level === 'private').length;
-    const lmsCount = templates.filter(t => t.sharing.level === 'lms').length;
-    const orgCount = templates.filter(t => t.sharing.level === 'organization').length;
+    const curriculumMappings = this.certificateMappings().filter(
+      m => m.targetType === 'course' || m.targetType === 'phase' || m.targetType === 'plan'
+    );
 
     return {
       total,
       published,
       draft,
       archived,
-      privateCount,
-      lmsCount,
-      orgCount,
-      totalMappings: this.certificateMappings().length,
+      privateCount: 0,
+      lmsCount: total,
+      orgCount: 0,
+      totalMappings: curriculumMappings.length,
       publishedPct: total > 0 ? Math.round((published / total) * 100) : 0,
       draftPct: total > 0 ? Math.round((draft / total) * 100) : 0,
       archivedPct: total > 0 ? Math.round((archived / total) * 100) : 0
@@ -6686,7 +6654,6 @@ export class LmsDataService {
     const timestamp = `${dateStr} ${timeStr}`;
 
     const tenant = this.activeTenant();
-    const lms = this.activeLms();
     const user = this.activeUser();
 
     const numericId = Math.floor(1000 + Math.random() * 9000);
@@ -6696,23 +6663,15 @@ export class LmsDataService {
       id,
       name: data.name || 'Untitled Certificate Template',
       description: data.description || '',
-      type: data.type || 'Achievement',
       orientation: data.orientation || 'landscape',
       paperSize: data.paperSize || 'A4',
       canvas: data.canvas || { widthPx: 3508, heightPx: 2480, referenceDpi: 300 },
       background: data.background || {
-        fileUrl: 'https://images.unsplash.com/photo-1589330694653-ded6df03f754?auto=format&fit=crop&w=1600&q=80',
-        fileName: 'certificate-background.png',
-        mime: 'image/png'
+        fileUrl: '',
+        fileName: ''
       },
+      slotLayout: data.slotLayout,
       elements: data.elements || [],
-      sharing: data.sharing || {
-        level: 'lms',
-        organizationId: tenant.id,
-        organizationName: tenant.name,
-        lmsId: lms?.id || 'LMS-1972-01',
-        lmsName: lms?.basicInfo.lmsName || 'Main LMS Workspace'
-      },
       status: data.status || 'draft',
       version: 1,
       creationStatus: data.creationStatus || 'saved',
@@ -6722,7 +6681,7 @@ export class LmsDataService {
       createdAt: timestamp,
       updatedAt: timestamp,
       usageCount: 0,
-      previewThumbnail: data.previewThumbnail || data.background?.fileUrl
+      previewThumbnail: data.previewThumbnail ?? data.background?.fileUrl ?? ''
     };
 
     this.certificateTemplates.update(list => [newTemplate, ...list]);
@@ -6862,12 +6821,12 @@ export class LmsDataService {
 
     const activeMappings = this.certificateMappings().filter(m => m.templateId === id);
     if (activeMappings.length > 0) {
-      this.showToast(`"${template.name}" is mapped to ${activeMappings.length} curriculum element(s) and cannot be deleted until unmapped.`, 'error', 4500, 'Delete Blocked');
+      this.showToast(`"${template.name}" is mapped to ${activeMappings.length} curriculum target(s) and cannot be deleted until detached.`, 'error', 4500, 'Delete Blocked');
       return { success: false, error: 'Cannot delete template with active curriculum mappings.' };
     }
 
     if (template.usageCount > 0) {
-      this.showToast(`"${template.name}" is referenced by ${template.usageCount} Phase(s) and cannot be deleted. Archive it instead.`, 'error', 4500, 'Delete Blocked');
+      this.showToast(`"${template.name}" is referenced by ${template.usageCount} target(s) and cannot be deleted. Archive it instead.`, 'error', 4500, 'Delete Blocked');
       return { success: false, error: 'Cannot delete template in active use.' };
     }
 
@@ -6885,7 +6844,6 @@ export class LmsDataService {
   duplicateCertificateTemplate(id: string): CertificateTemplate {
     const original = this.getCertificateTemplateById(id);
     const tenant = this.activeTenant();
-    const lms = this.activeLms();
     const user = this.activeUser();
 
     const today = new Date();
@@ -6965,8 +6923,9 @@ export class LmsDataService {
       return;
     }
 
-    const today = new Date().toLocaleDateString('en-GB');
+    const today = formatDateDDMMYYYY(new Date());
     const user = this.activeUser();
+    const lmsName = this.activeLms()?.basicInfo?.lmsName || 'Main LMS Workspace';
 
     const newMapping: CertificateMapping = {
       mappingId: `cert-map-${Date.now()}`,
@@ -6975,6 +6934,7 @@ export class LmsDataService {
       targetType,
       targetId,
       targetName: targetName || `${targetType.toUpperCase()} #${targetId}`,
+      lmsName,
       achievementRule: achievementRule || `Award upon ${targetType} completion`,
       mappedBy: user?.name || 'LMS Admin',
       mappedAt: today

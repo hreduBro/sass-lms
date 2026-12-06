@@ -947,25 +947,52 @@
                 <div class="pl-4 border-l-2 border-tenant-500/20 space-y-2">
                   @for (item of node1.content || []; track item.contentId) {
                     <div class="p-3 rounded-2xl bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-2 flex-wrap min-w-0">
                         <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                          {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
+                          {{ getContentItemIcon(item) }}
                         </span>
                         <span class="font-bold text-text-primary">{{ item.title }}</span>
-                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                          {{ item.family | uppercase }}
-                        </span>
-                        @if (item.assessment?.gradingMode === 'manual') {
-                          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
+                        @if (item.contentSource === 'uploaded') {
+                          <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-tenant-500/10 text-tenant-700 dark:text-tenant-300 border border-tenant-500/25">
+                            <span class="material-symbols-outlined text-[11px]">cloud_done</span>
+                            <span>Uploaded</span>
+                          </span>
+                          @if (item.learning?.fileName) {
+                            <span class="text-[10px] font-mono text-text-secondary truncate max-w-[160px]" [title]="item.learning?.fileName">
+                              {{ item.learning?.fileName }}@if (item.learning?.fileSizeLabel) { ({{ item.learning?.fileSizeLabel }}) }
+                            </span>
+                          }
+                          @if (item.learning?.downloadable) {
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-base-200 text-text-secondary border border-base-300">Downloadable</span>
+                          }
+                          @if (item.savedToRepository) {
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Saved to Repo</span>
+                          }
+                        } @else {
+                          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-base-200 text-text-secondary border border-base-300">
+                            <span class="material-symbols-outlined text-[11px]">folder_special</span>
+                            <span>From Repository</span>
+                          </span>
+                        }
+                        @if (item.family === 'assessment') {
+                          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" [class]="item.assessment?.gradingMode === 'manual' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'">
+                            {{ getCourseGradingModeDisplay(item) }}
+                          </span>
                         }
                       </div>
 
-                      <div class="flex items-center gap-1.5">
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        @if (item.contentSource === 'uploaded' && !item.savedToRepository) {
+                          <button type="button" (click)="saveUploadedItemToRepository(item)" class="px-2 py-1 rounded-lg bg-base-200 hover:bg-tenant-500/10 text-text-secondary hover:text-tenant-700 dark:hover:text-tenant-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer" title="Save a copy to Content Repository">
+                            <span class="material-symbols-outlined text-xs">library_add</span>
+                            <span>Save to Repo</span>
+                          </button>
+                        }
                         <span class="text-[10px] font-mono text-text-secondary mr-1">
                           {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
                         </span>
-                        <button type="button" (click)="openEditContentModal(node1.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                          <span class="material-symbols-outlined text-sm">edit</span>
+                        <button type="button" (click)="openEditContentModal(node1.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" [title]="item.contentSource === 'uploaded' ? 'Edit or replace file' : 'Edit content'">
+                          <span class="material-symbols-outlined text-sm">{{ item.contentSource === 'uploaded' ? 'swap_horiz' : 'edit' }}</span>
                         </button>
                         <button type="button" (click)="deleteContentItem(node1.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
                           <span class="material-symbols-outlined text-sm">delete</span>
@@ -1036,25 +1063,49 @@
                         <div class="space-y-1.5 pl-2">
                           @for (item of node2.content || []; track item.contentId) {
                             <div class="p-2.5 rounded-xl bg-base-200/50 border border-base-300/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <div class="flex items-center gap-2">
+                              <div class="flex items-center gap-2 flex-wrap min-w-0">
                                 <span class="material-symbols-outlined text-sm" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                                  {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
+                                  {{ getContentItemIcon(item) }}
                                 </span>
                                 <span class="font-medium text-text-primary">{{ item.title }}</span>
-                                <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                                  {{ item.family | uppercase }}
-                                </span>
-                                @if (item.assessment?.gradingMode === 'manual') {
-                                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual Graded</span>
+                                @if (item.contentSource === 'uploaded') {
+                                  <span class="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-tenant-500/10 text-tenant-700 dark:text-tenant-300 border border-tenant-500/25">
+                                    <span class="material-symbols-outlined text-[10px]">cloud_done</span>
+                                    <span>Uploaded</span>
+                                  </span>
+                                  @if (item.learning?.fileName) {
+                                    <span class="text-[10px] font-mono text-text-secondary truncate max-w-[140px]" [title]="item.learning?.fileName">
+                                      {{ item.learning?.fileName }}
+                                    </span>
+                                  }
+                                  @if (item.savedToRepository) {
+                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Saved to Repo</span>
+                                  }
+                                } @else {
+                                  <span class="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-base-100 text-text-secondary border border-base-300">
+                                    <span class="material-symbols-outlined text-[10px]">folder_special</span>
+                                    <span>From Repository</span>
+                                  </span>
+                                }
+                                @if (item.family === 'assessment') {
+                                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded" [class]="item.assessment?.gradingMode === 'manual' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'">
+                                    {{ getCourseGradingModeDisplay(item) }}
+                                  </span>
                                 }
                               </div>
 
-                              <div class="flex items-center gap-1.5">
+                              <div class="flex items-center gap-1.5 shrink-0">
+                                @if (item.contentSource === 'uploaded' && !item.savedToRepository) {
+                                  <button type="button" (click)="saveUploadedItemToRepository(item)" class="px-2 py-0.5 rounded-md bg-base-100 hover:bg-tenant-500/10 border border-base-300 text-[10px] font-bold text-text-secondary hover:text-tenant-700 flex items-center gap-1 cursor-pointer" title="Save to Content Repository">
+                                    <span class="material-symbols-outlined text-[11px]">library_add</span>
+                                    <span>Save to Repo</span>
+                                  </button>
+                                }
                                 <span class="text-[10px] font-mono text-text-secondary mr-1">
                                   {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
                                 </span>
-                                <button type="button" (click)="openEditContentModal(node2.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                                  <span class="material-symbols-outlined text-xs">edit</span>
+                                <button type="button" (click)="openEditContentModal(node2.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" [title]="item.contentSource === 'uploaded' ? 'Edit or replace file' : 'Edit content'">
+                                  <span class="material-symbols-outlined text-xs">{{ item.contentSource === 'uploaded' ? 'swap_horiz' : 'edit' }}</span>
                                 </button>
                                 <button type="button" (click)="deleteContentItem(node2.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
                                   <span class="material-symbols-outlined text-xs">delete</span>
@@ -1113,25 +1164,52 @@
                               <div class="space-y-1 pl-2">
                                 @for (item of node3.content || []; track item.contentId) {
                                   <div class="p-2 rounded-lg bg-base-100 border border-base-300 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-1.5 flex-wrap min-w-0">
                                       <span class="material-symbols-outlined text-xs" [class]="item.family === 'learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                                        {{ item.family === 'learning' ? 'play_lesson' : 'quiz' }}
+                                        {{ getContentItemIcon(item) }}
                                       </span>
                                       <span class="font-medium text-text-primary">{{ item.title }}</span>
-                                      <span class="text-[9px] font-semibold px-1 py-0.2 rounded" [class]="item.family === 'learning' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600'">
-                                        {{ item.family | uppercase }}
-                                      </span>
-                                      @if (item.assessment?.gradingMode === 'manual') {
-                                        <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Manual</span>
+                                      @if (item.contentSource === 'uploaded') {
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded bg-tenant-500/10 text-tenant-700 dark:text-tenant-300 border border-tenant-500/25">
+                                          <span class="material-symbols-outlined text-[10px]">cloud_done</span>
+                                          <span>Uploaded</span>
+                                        </span>
+                                        @if (item.learning?.fileName) {
+                                          <span class="text-[10px] font-mono text-text-secondary truncate max-w-[140px]" [title]="item.learning?.fileName">
+                                            {{ item.learning?.fileName }}@if (item.learning?.fileSizeLabel) { ({{ item.learning?.fileSizeLabel }}) }
+                                          </span>
+                                        }
+                                        @if (item.learning?.downloadable) {
+                                          <span class="text-[9px] font-semibold px-1 py-0.2 rounded bg-base-200 text-text-secondary">Downloadable</span>
+                                        }
+                                        @if (item.savedToRepository) {
+                                          <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Saved to Repo</span>
+                                        }
+                                      } @else {
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.2 rounded bg-base-200 text-text-secondary border border-base-300">
+                                          <span class="material-symbols-outlined text-[10px]">folder_special</span>
+                                          <span>From Repository</span>
+                                        </span>
+                                      }
+                                      @if (item.family === 'assessment') {
+                                        <span class="text-[9px] font-bold px-1.5 py-0.2 rounded" [class]="item.assessment?.gradingMode === 'manual' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'">
+                                          {{ getCourseGradingModeDisplay(item) }}
+                                        </span>
                                       }
                                     </div>
 
-                                    <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                      @if (item.contentSource === 'uploaded' && !item.savedToRepository) {
+                                        <button type="button" (click)="saveUploadedItemToRepository(item)" class="px-1.5 py-0.5 rounded bg-base-200 hover:bg-tenant-500/10 text-[10px] font-bold text-text-secondary hover:text-tenant-700 flex items-center gap-0.5 cursor-pointer" title="Save a copy to Content Repository">
+                                          <span class="material-symbols-outlined text-[11px]">library_add</span>
+                                          <span>Save to Repo</span>
+                                        </button>
+                                      }
                                       <span class="text-[10px] font-mono text-text-secondary mr-1">
                                         {{ formatDuration(item.learning?.durationMinutes || item.assessment?.durationMinutes || 0) }}
                                       </span>
-                                      <button type="button" (click)="openEditContentModal(node3.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" title="Edit content">
-                                        <span class="material-symbols-outlined text-xs">edit</span>
+                                      <button type="button" (click)="openEditContentModal(node3.nodeId, item)" class="p-1 text-text-secondary hover:text-tenant-600 cursor-pointer" [title]="item.contentSource === 'uploaded' ? 'Edit or replace file' : 'Edit content'">
+                                        <span class="material-symbols-outlined text-xs">{{ item.contentSource === 'uploaded' ? 'swap_horiz' : 'edit' }}</span>
                                       </button>
                                       <button type="button" (click)="deleteContentItem(node3.nodeId, item.contentId)" class="p-1 text-text-secondary hover:text-rose-500 cursor-pointer" title="Delete content">
                                         <span class="material-symbols-outlined text-xs">delete</span>
@@ -2370,155 +2448,335 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: Attach Content Item from Repository (Single Source of Truth §4.3)  -->
+  <!-- MODAL: Add Content (C-18: Upload New Content OR Select from Repository)   -->
   <!-- ========================================================================= -->
   @if (showContentModal()) {
-    <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-      <div class="w-full max-w-2xl bg-base-100 rounded-3xl shadow-2xl border border-base-300 overflow-hidden animate-scale-up flex flex-col max-h-[85vh]">
+    <div
+      class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-[999999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
+      (click)="showContentModal.set(false)">
+      <div
+        class="w-full max-w-2xl bg-base-100 rounded-3xl shadow-2xl border border-base-300 overflow-hidden animate-modal-card flex flex-col max-h-[88vh]"
+        (click)="$event.stopPropagation()">
         
         <!-- Modal Header -->
-        <div class="p-6 border-b border-base-300 bg-base-200/50 flex items-center justify-between shrink-0">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center">
-              <span class="material-symbols-outlined text-xl">folder_special</span>
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-base font-bold text-text-primary">Attach Content from Repository</h2>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-tenant-50 text-tenant-700 dark:bg-tenant-950 dark:text-tenant-300 border border-tenant-200 dark:border-tenant-800">
-                  Single Source of Truth
+        <div class="p-5 sm:p-6 border-b border-base-300 bg-base-200/50 space-y-4 shrink-0">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-xl">
+                  {{ contentModalRoute() === 'upload' ? 'cloud_upload' : 'folder_special' }}
                 </span>
               </div>
-              <p class="text-xs text-text-secondary">
-                Select verified learning assets or assessments already authored in the Content Repository.
-              </p>
+              <div>
+                <h2 class="text-base font-bold text-text-primary">
+                  {{ activeEditContentId() && contentModalRoute() === 'upload' ? 'Edit / Replace Uploaded Content' : 'Add Content to Course' }}
+                </h2>
+                <p class="text-xs text-text-secondary">
+                  Upload learning content directly inside this course, or select existing learning assets and assessments from the Content Repository.
+                </p>
+              </div>
             </div>
+            <button type="button" (click)="showContentModal.set(false)" class="p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-300 cursor-pointer">
+              <span class="material-symbols-outlined text-xl">close</span>
+            </button>
           </div>
-          <button (click)="showContentModal.set(false)" class="p-2 rounded-xl text-text-secondary hover:text-text-primary hover:bg-base-300 cursor-pointer">
-            <span class="material-symbols-outlined text-xl">close</span>
-          </button>
-        </div>
 
-        <!-- Search & Filter Controls -->
-        <div class="p-4 border-b border-base-300 bg-base-100 space-y-3 shrink-0">
-          <div class="relative">
-            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-sm pointer-events-none">
-              search
-            </span>
-            <input 
-              type="text" 
-              [ngModel]="repoSearchQuery()"
-              (ngModelChange)="repoSearchQuery.set($event)"
-              placeholder="Search repository by title, author, or tags..."
-              class="w-full pl-9 pr-8 py-2 rounded-xl bg-base-200 border border-base-300 text-xs text-text-primary focus:outline-none focus:border-tenant-500 font-sans" />
-            @if (repoSearchQuery()) {
-              <button (click)="repoSearchQuery.set('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary p-0.5 cursor-pointer">
-                <span class="material-symbols-outlined text-xs">close</span>
+          <!-- Dual-Route Switcher (C-18) -->
+          @if (!activeEditContentId()) {
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-base-200 border border-base-300">
+              <button
+                type="button"
+                (click)="contentModalRoute.set('upload')"
+                class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                [class]="contentModalRoute() === 'upload' ? 'bg-base-100 text-tenant-700 dark:text-tenant-300 shadow-xs border border-tenant-500/30' : 'text-text-secondary hover:text-text-primary'">
+                <span class="material-symbols-outlined text-base">cloud_upload</span>
+                <span>Upload New Content</span>
               </button>
-            }
-          </div>
-
-          <!-- Family Filter Tabs -->
-          <div class="flex items-center gap-2 overflow-x-auto pb-0.5 text-xs">
-            <span class="text-[11px] text-text-secondary font-semibold shrink-0">Family:</span>
-            <button 
-              type="button" 
-              (click)="repoFamilyFilter.set('all')"
-              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap"
-              [class]="repoFamilyFilter() === 'all' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
-              All Assets
-            </button>
-            <button 
-              type="button" 
-              (click)="repoFamilyFilter.set('learning')"
-              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
-              [class]="repoFamilyFilter() === 'learning' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
-              <span class="material-symbols-outlined text-xs">play_lesson</span>
-              <span>Learning</span>
-            </button>
-            <button 
-              type="button" 
-              (click)="repoFamilyFilter.set('assessment')"
-              class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
-              [class]="repoFamilyFilter() === 'assessment' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
-              <span class="material-symbols-outlined text-xs">quiz</span>
-              <span>Assessments</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Repository Items List -->
-        <div class="p-6 space-y-3 overflow-y-auto flex-1">
-          @if (availableRepoItems().length === 0) {
-            <div class="p-8 text-center rounded-2xl bg-base-200/50 border border-dashed border-base-300 space-y-2">
-              <span class="material-symbols-outlined text-3xl text-text-secondary/60">folder_open</span>
-              <p class="text-xs font-bold text-text-primary">No repository content found</p>
-              <p class="text-[11px] text-text-secondary max-w-sm mx-auto">
-                No active repository items match your query. Author content in the Content Repository first to attach it here.
-              </p>
-            </div>
-          } @else {
-            <div class="space-y-2.5">
-              @for (item of availableRepoItems(); track item.id) {
-                <div class="p-4 rounded-2xl bg-base-200/40 hover:bg-base-200/70 border border-base-300 flex items-center justify-between gap-4 transition-all group shadow-2xs">
-                  <div class="space-y-1 min-w-0 flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="material-symbols-outlined text-base" [class]="item.family === 'Learning' ? 'text-emerald-500' : 'text-indigo-500'">
-                        {{ item.family === 'Learning' ? 'play_lesson' : 'quiz' }}
-                      </span>
-                      <span class="text-xs font-bold text-text-primary truncate">{{ item.title }}</span>
-                      <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold"
-                        [ngClass]="item.family === 'Learning' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'">
-                        {{ item.type }}
-                      </span>
-                      @if (getItemGradingLabel(item); as gLabel) {
-                        <span class="px-2 py-0.2 rounded-md text-[10px] font-bold"
-                          [ngClass]="gLabel === 'Auto' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300'">
-                          {{ gLabel }}
-                        </span>
-                      }
-                      @if (item.owningLmsName) {
-                        <span class="text-[10px] font-mono text-text-secondary">
-                          • {{ item.owningLmsName }}
-                        </span>
-                      }
-                    </div>
-
-                    @if (item.description) {
-                      <p class="text-[11px] text-text-secondary line-clamp-1">
-                        {{ item.description }}
-                      </p>
-                    }
-
-                    <div class="flex items-center gap-3 text-[10px] text-text-secondary font-mono pt-0.5">
-                      <span>Author: {{ item.authorNames?.[0] || 'Instructional Lead' }}</span>
-                      <span>•</span>
-                      <span>Format: {{ item.type }}</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    (click)="attachRepositoryItem(item)"
-                    class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer active:scale-95">
-                    <span class="material-symbols-outlined text-sm">add_link</span>
-                    <span>Attach</span>
-                  </button>
-                </div>
-              }
+              <button
+                type="button"
+                (click)="contentModalRoute.set('repository')"
+                class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                [class]="contentModalRoute() === 'repository' ? 'bg-base-100 text-tenant-700 dark:text-tenant-300 shadow-xs border border-tenant-500/30' : 'text-text-secondary hover:text-text-primary'">
+                <span class="material-symbols-outlined text-base">folder_special</span>
+                <span>Select from Content Repository</span>
+              </button>
             </div>
           }
         </div>
 
-        <!-- Modal Footer -->
-        <div class="p-4 border-t border-base-300 bg-base-200/50 flex items-center justify-between shrink-0">
-          <button (click)="showContentModal.set(false)" class="px-4 py-2 rounded-xl text-xs text-text-secondary hover:text-text-primary font-semibold cursor-pointer">
-            Cancel
-          </button>
-          <span class="text-[11px] text-text-secondary">
-            Showing {{ availableRepoItems().length }} available repository items
-          </span>
-        </div>
+        <!-- ROUTE 1: UPLOAD NEW LEARNING CONTENT (C-18) -->
+        @if (contentModalRoute() === 'upload') {
+          <div class="p-6 space-y-4 overflow-y-auto flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div class="sm:col-span-7 space-y-1.5">
+                <label class="block text-xs font-bold text-text-primary">
+                  Content Title <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  [value]="uploadContentTitle()"
+                  (input)="uploadContentTitle.set($any($event.target).value)"
+                  placeholder="e.g. Client Protection Field Handbook"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-base-200/50 border border-base-300 text-xs font-semibold text-text-primary focus:outline-none focus:border-tenant-500" />
+              </div>
+
+              <div class="sm:col-span-5">
+                <app-custom-select
+                  label="Content Type *"
+                  [options]="uploadContentTypeOptions"
+                  [value]="uploadContentType()"
+                  (valueChange)="onUploadContentTypeChange($event)"
+                  placeholder="Select type...">
+                </app-custom-select>
+              </div>
+            </div>
+
+            <!-- File Upload Dropzone with Progress & Replace Support -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="block text-xs font-bold text-text-primary">
+                  {{ isReplacingUploadedFile() ? 'File (Replace existing file while keeping tree position)' : 'Upload File' }} <span class="text-rose-500">*</span>
+                </label>
+                <span class="text-[11px] font-mono text-text-secondary">
+                  {{ activeUploadTypeRule().extensionsLabel }} &bull; Max {{ activeUploadTypeRule().maxSizeMB }} MB
+                </span>
+              </div>
+
+              <label class="block p-5 rounded-2xl border-2 border-dashed border-base-300 hover:border-tenant-500/60 bg-base-200/30 text-center cursor-pointer transition-colors">
+                <input
+                  type="file"
+                  class="hidden"
+                  [accept]="activeUploadTypeRule().accept"
+                  (change)="onLearningFileSelected($event)" />
+                <div class="flex flex-col items-center gap-1.5">
+                  <div class="w-10 h-10 rounded-xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-xl">{{ activeUploadTypeRule().icon }}</span>
+                  </div>
+                  @if (uploadFileName()) {
+                    <div class="text-xs font-bold text-text-primary">{{ uploadFileName() }}</div>
+                    <div class="text-[11px] font-mono text-text-secondary">
+                      {{ uploadFileSizeLabel() }} &bull; Click to replace file
+                    </div>
+                  } @else {
+                    <div class="text-xs font-bold text-text-primary">
+                      Click to select {{ activeUploadTypeRule().label }} file
+                    </div>
+                    <div class="text-[11px] text-text-secondary">
+                      Accepted: {{ activeUploadTypeRule().extensionsLabel }} (up to {{ activeUploadTypeRule().maxSizeMB }} MB)
+                    </div>
+                  }
+                </div>
+              </label>
+
+              <!-- Live Upload Progress Bar -->
+              @if (uploadStatus() === 'uploading') {
+                <div class="p-3 rounded-xl bg-base-200/60 border border-base-300 space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-bold text-text-primary">
+                    <span>Uploading file...</span>
+                    <span class="font-mono tabular-nums">{{ uploadProgress() }}%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-base-300 overflow-hidden">
+                    <div class="h-full bg-tenant-500 transition-all duration-200" [style.width.%]="uploadProgress()"></div>
+                  </div>
+                </div>
+              }
+
+              @if (uploadStatus() === 'ready' && uploadFileName()) {
+                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-300">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="material-symbols-outlined text-sm shrink-0">check_circle</span>
+                    <span class="truncate font-semibold">File ready: {{ uploadFileName() }} ({{ uploadFileSizeLabel() }})</span>
+                  </div>
+                  <span class="text-[10px] font-mono font-bold shrink-0">100%</span>
+                </div>
+              }
+
+              @if (isUploadedFileLargeWarning()) {
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-300">
+                  <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">warning</span>
+                  <span>This file exceeds {{ activeUploadTypeRule().mobileWarnMB }} MB and may load slowly for trainees on mobile data.</span>
+                </div>
+              }
+
+              @if (uploadError()) {
+                <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                  <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">error</span>
+                  <span>{{ uploadError() }}</span>
+                </div>
+              }
+            </div>
+
+            <!-- Description (Optional) -->
+            <div class="space-y-1.5">
+              <label class="block text-xs font-bold text-text-primary">Description <span class="text-[11px] font-normal text-text-secondary">(Optional)</span></label>
+              <textarea
+                rows="2"
+                [value]="uploadDescription()"
+                (input)="uploadDescription.set($any($event.target).value)"
+                placeholder="Brief context or study guidance for trainees..."
+                class="w-full px-3.5 py-2 rounded-xl bg-base-200/50 border border-base-300 text-xs text-text-primary focus:outline-none focus:border-tenant-500"></textarea>
+            </div>
+
+            <!-- Downloadable Toggle (Optional) -->
+            <label class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-text-primary">Allow trainees to download this file</div>
+                <div class="text-[11px] text-text-secondary">When off, trainees can view this content online only.</div>
+              </div>
+              <input
+                type="checkbox"
+                [checked]="uploadDownloadable()"
+                (change)="uploadDownloadable.set(!uploadDownloadable())"
+                class="w-4 h-4 rounded accent-tenant-600 cursor-pointer shrink-0" />
+            </label>
+
+            <div class="p-3 rounded-xl bg-base-200/40 border border-base-300 flex items-start gap-2 text-[11px] text-text-secondary">
+              <span class="material-symbols-outlined text-sm text-tenant-600 shrink-0 mt-0.5">info</span>
+              <span>
+                Uploaded files stay local and version-locked to this course by default. You can deliberately copy any uploaded item into the Content Repository using its <strong>Save to Repo</strong> button.
+              </span>
+            </div>
+          </div>
+
+          <!-- Modal Footer (Upload Route) -->
+          <div class="p-4 border-t border-base-300 bg-base-200/50 flex items-center justify-between gap-3 shrink-0">
+            <button type="button" (click)="showContentModal.set(false)" class="px-4 py-2 rounded-xl text-xs text-text-secondary hover:text-text-primary font-semibold cursor-pointer">
+              Cancel
+            </button>
+            <button
+              type="button"
+              (click)="saveUploadedContentItem()"
+              [disabled]="!canSaveUploadedContent()"
+              class="px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer">
+              <span class="material-symbols-outlined text-sm">{{ activeEditContentId() ? 'save' : 'cloud_done' }}</span>
+              <span>{{ activeEditContentId() ? 'Save Changes' : 'Add Uploaded Content' }}</span>
+            </button>
+          </div>
+        }
+
+        <!-- ROUTE 2: SELECT FROM CONTENT REPOSITORY (Existing Behavior) -->
+        @if (contentModalRoute() === 'repository') {
+          <!-- Search & Filter Controls -->
+          <div class="p-4 border-b border-base-300 bg-base-100 space-y-3 shrink-0">
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-sm pointer-events-none">
+                search
+              </span>
+              <input 
+                type="text" 
+                [ngModel]="repoSearchQuery()"
+                (ngModelChange)="repoSearchQuery.set($event)"
+                placeholder="Search repository by title, author, or tags..."
+                class="w-full pl-9 pr-8 py-2 rounded-xl bg-base-200 border border-base-300 text-xs text-text-primary focus:outline-none focus:border-tenant-500 font-sans" />
+              @if (repoSearchQuery()) {
+                <button type="button" (click)="repoSearchQuery.set('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary p-0.5 cursor-pointer">
+                  <span class="material-symbols-outlined text-xs">close</span>
+                </button>
+              }
+            </div>
+
+            <!-- Family Filter Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-0.5 text-xs">
+              <span class="text-[11px] text-text-secondary font-semibold shrink-0">Family:</span>
+              <button 
+                type="button" 
+                (click)="repoFamilyFilter.set('all')"
+                class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap"
+                [class]="repoFamilyFilter() === 'all' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+                All Assets
+              </button>
+              <button 
+                type="button" 
+                (click)="repoFamilyFilter.set('learning')"
+                class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
+                [class]="repoFamilyFilter() === 'learning' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+                <span class="material-symbols-outlined text-xs">play_lesson</span>
+                <span>Learning</span>
+              </button>
+              <button 
+                type="button" 
+                (click)="repoFamilyFilter.set('assessment')"
+                class="px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
+                [class]="repoFamilyFilter() === 'assessment' ? 'bg-tenant-500 text-white shadow-xs' : 'bg-base-200 text-text-secondary hover:text-text-primary'">
+                <span class="material-symbols-outlined text-xs">quiz</span>
+                <span>Assessments</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Repository Items List -->
+          <div class="p-6 space-y-3 overflow-y-auto flex-1">
+            @if (availableRepoItems().length === 0) {
+              <div class="p-8 text-center rounded-2xl bg-base-200/50 border border-dashed border-base-300 space-y-2">
+                <span class="material-symbols-outlined text-3xl text-text-secondary/60">folder_open</span>
+                <p class="text-xs font-bold text-text-primary">No repository content found</p>
+                <p class="text-[11px] text-text-secondary max-w-sm mx-auto">
+                  No active repository items match your query. Switch to "Upload New Content" to upload a file directly into this course.
+                </p>
+              </div>
+            } @else {
+              <div class="space-y-2.5">
+                @for (item of availableRepoItems(); track item.id) {
+                  <div class="p-4 rounded-2xl bg-base-200/40 hover:bg-base-200/70 border border-base-300 flex items-center justify-between gap-4 transition-all group shadow-2xs">
+                    <div class="space-y-1 min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="material-symbols-outlined text-base" [class]="item.family === 'Learning' ? 'text-emerald-500' : 'text-indigo-500'">
+                          {{ item.family === 'Learning' ? 'play_lesson' : 'quiz' }}
+                        </span>
+                        <span class="text-xs font-bold text-text-primary truncate">{{ item.title }}</span>
+                        <span class="px-2 py-0.2 rounded-md text-[10px] font-semibold"
+                          [class]="item.family === 'Learning' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'">
+                          {{ item.type }}
+                        </span>
+                        @if (getItemGradingLabel(item); as gLabel) {
+                          <span class="px-2 py-0.2 rounded-md text-[10px] font-bold"
+                            [class]="gLabel === 'Auto' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300'">
+                            {{ gLabel === 'Auto' ? 'System-based marking' : 'Manual grading' }}
+                          </span>
+                        }
+                        @if (item.owningLmsName) {
+                          <span class="text-[10px] font-mono text-text-secondary">
+                            • {{ item.owningLmsName }}
+                          </span>
+                        }
+                      </div>
+
+                      @if (item.description) {
+                        <p class="text-[11px] text-text-secondary line-clamp-1">
+                          {{ item.description }}
+                        </p>
+                      }
+
+                      <div class="flex items-center gap-3 text-[10px] text-text-secondary font-mono pt-0.5">
+                        <span>Author: {{ item.authorNames?.[0] || 'Instructional Lead' }}</span>
+                        <span>•</span>
+                        <span>Format: {{ item.type }}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      (click)="attachRepositoryItem(item)"
+                      class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer active:scale-95">
+                      <span class="material-symbols-outlined text-sm">add_link</span>
+                      <span>Attach</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Modal Footer (Repository Route) -->
+          <div class="p-4 border-t border-base-300 bg-base-200/50 flex items-center justify-between shrink-0">
+            <button type="button" (click)="showContentModal.set(false)" class="px-4 py-2 rounded-xl text-xs text-text-secondary hover:text-text-primary font-semibold cursor-pointer">
+              Cancel
+            </button>
+            <span class="text-[11px] text-text-secondary">
+              Showing {{ availableRepoItems().length }} available repository items
+            </span>
+          </div>
+        }
 
       </div>
     </div>
@@ -2528,8 +2786,12 @@
   <!-- MODAL: Save as Blueprint Template Modal (with Custom Select) -->
   <!-- ========================================================================= -->
   @if (showSaveAsTemplateModal()) {
-    <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-      <div class="w-full max-w-md bg-base-100 rounded-3xl shadow-2xl border border-base-300 animate-scale-up">
+    <div
+      class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-[999999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-modal-backdrop"
+      (click)="showSaveAsTemplateModal.set(false)">
+      <div
+        class="w-full max-w-md bg-base-100 rounded-3xl shadow-2xl border border-base-300 animate-modal-card"
+        (click)="$event.stopPropagation()">
         <div class="p-6 border-b border-base-300 bg-base-200/50 rounded-t-3xl flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-2xl bg-tenant-500/10 text-tenant-600 flex items-center justify-center">

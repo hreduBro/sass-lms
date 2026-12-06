@@ -2,6 +2,62 @@ import { UserRole } from './lms.model';
 
 export type ContentFamily = 'Learning' | 'Assessment';
 
+export type ContentKind =
+  | 'audio'
+  | 'video'
+  | 'reading'
+  | 'embedded_link'
+  | 'assessment'
+  | 'question_bank';
+
+export type AssessmentMarkingMethod = 'system' | 'manual';
+export type ManualAssessmentLocation = 'within_system' | 'outside_system';
+
+export type QuestionBankQuestionType =
+  | 'Multiple choice'
+  | 'True / False'
+  | 'Short answer'
+  | 'Descriptive';
+
+export interface QuestionBankOption {
+  id: string;
+  text: string;
+  isCorrect: boolean;
+}
+
+export interface QuestionBankQuestion {
+  id: string;
+  text: string;
+  type: QuestionBankQuestionType;
+  options: QuestionBankOption[];
+  correctAnswerText?: string;
+  marks: number;
+  difficulty: V3AssessmentDifficulty;
+}
+
+export interface QuestionBankConfig {
+  questions: QuestionBankQuestion[];
+  sourceMode?: 'single' | 'bulk' | 'mixed';
+}
+
+export interface ContentKindDefinition {
+  kind: ContentKind;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  description: string;
+  family: ContentFamily;
+  defaultType: ContentType;
+  allowedTypes: ContentType[];
+  accept?: string;
+  allowedExtensions?: string[];
+  allowedFormatsLabel?: string;
+  maxBytes?: number;
+  maxSizeLabel?: string;
+  largeFileWarningBytes?: number;
+  largeFileWarningLabel?: string;
+}
+
 export type LearningContentType =
   | 'Video'
   | 'Audio'
@@ -71,21 +127,30 @@ export interface VideoContentConfig {
   videoUrl?: string;
   fileName?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
   durationMinutes?: number;
+  downloadable?: boolean;
 }
 
 export interface AudioContentConfig {
   audioUrl?: string;
   fileName?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
   durationMinutes?: number;
+  downloadable?: boolean;
 }
 
 export interface DocumentContentConfig {
-  fileCategory: 'PDF' | 'DOC' | 'DOCX' | 'XLS' | 'XLSX' | 'PPT' | 'TXT';
+  fileCategory: 'PDF' | 'DOC' | 'DOCX' | 'XLS' | 'XLSX' | 'PPT' | 'PPTX' | 'TXT' | 'EPUB';
   fileName?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
   fileUrl?: string;
+  downloadable?: boolean;
 }
 
 export interface SlidesContentConfig {
@@ -93,13 +158,21 @@ export interface SlidesContentConfig {
   slideCount: number;
   fileName?: string;
   fileSize?: string;
+  fileSizeBytes?: number;
   fileUrl?: string;
+  downloadable?: boolean;
 }
 
 export interface ReadingContentConfig {
-  contentHtml: string;
-  wordCount: number;
-  estimatedReadMinutes: number;
+  contentHtml?: string;
+  wordCount?: number;
+  estimatedReadMinutes?: number;
+  fileName?: string;
+  fileSize?: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
+  fileUrl?: string;
+  downloadable?: boolean;
 }
 
 export interface RecordedClassContentConfig {
@@ -109,6 +182,9 @@ export interface RecordedClassContentConfig {
   sessionDate: string; // DD/MM/YYYY
   durationMinutes: number;
   instructorName?: string;
+  fileName?: string;
+  fileSize?: string;
+  downloadable?: boolean;
 }
 
 export interface BookContentConfig {
@@ -119,6 +195,7 @@ export interface BookContentConfig {
   fileName?: string;
   fileSize?: string;
   fileUrl?: string;
+  downloadable?: boolean;
 }
 
 export interface ExternalLinkContentConfig {
@@ -134,6 +211,10 @@ export interface QuestionSetConfig {
   assessmentCode?: string;
   questionCount: number;
   scoringMode: 'scored' | 'unscored';
+  markingMethod?: AssessmentMarkingMethod;
+  manualLocation?: ManualAssessmentLocation;
+  allowPrintPaper?: boolean;
+  includeAnswerSheetOnPrint?: boolean;
   passMarkPercent?: number;
   totalMarks?: number;
   randomization?: V3RandomizationMode;
@@ -142,6 +223,15 @@ export interface QuestionSetConfig {
   categoryTags?: string[];
   attemptsAllowed?: number;
   timeLimitMinutes?: number;
+  questionsSnapshot?: Array<{
+    questionId: string;
+    text: string;
+    type: string;
+    points: number;
+    difficulty?: V3AssessmentDifficulty;
+    options?: Array<{ optionId: string; text: string; correct?: boolean }>;
+    acceptedBlankAnswers?: string[];
+  }>;
 }
 
 export type ContentPayloadConfig =
@@ -153,7 +243,8 @@ export type ContentPayloadConfig =
   | RecordedClassContentConfig
   | BookContentConfig
   | ExternalLinkContentConfig
-  | QuestionSetConfig;
+  | QuestionSetConfig
+  | QuestionBankConfig;
 
 export interface RepositoryItemReference {
   id: string;
@@ -166,6 +257,7 @@ export interface RepositoryItem {
   id: string;
   title: string; // Max 199 characters (English)
   titleBangla?: string; // Max 199 characters (Bangla)
+  contentKind?: ContentKind;
   family: ContentFamily;
   type: ContentType;
   authorIds: string[];
@@ -175,7 +267,7 @@ export interface RepositoryItem {
   hasNoExpiry: boolean;
   description?: string;
   thumbnailUrl?: string;
-  altText?: string; // Only shown if thumbnail is set
+  altText?: string; // Deprecated per CR-02 (kept optional only for legacy compatibility)
   owningLmsId: string;
   owningLmsName: string;
   owningOrganizationId: string;
@@ -189,6 +281,108 @@ export interface RepositoryItem {
   referencedInPlansCount: number;
   referencedInCoursesCount: number;
   referencedEntities?: RepositoryItemReference[];
+}
+
+export const CONTENT_KIND_DEFINITIONS: ContentKindDefinition[] = [
+  {
+    kind: 'audio',
+    label: 'Audio',
+    shortLabel: 'Audio',
+    icon: 'graphic_eq',
+    description: 'Upload audio lecture, podcast, or field briefing',
+    family: 'Learning',
+    defaultType: 'Audio',
+    allowedTypes: ['Audio'],
+    accept: '.mp3,.wav,.aac,.m4a,.ogg',
+    allowedExtensions: ['mp3', 'wav', 'aac', 'm4a', 'ogg'],
+    allowedFormatsLabel: 'MP3, WAV, AAC, M4A, OGG',
+    maxBytes: 100 * 1024 * 1024,
+    maxSizeLabel: '100 MB',
+    largeFileWarningBytes: 25 * 1024 * 1024,
+    largeFileWarningLabel: '25 MB'
+  },
+  {
+    kind: 'video',
+    label: 'Video',
+    shortLabel: 'Video',
+    icon: 'smart_display',
+    description: 'Upload video lesson or recorded session file',
+    family: 'Learning',
+    defaultType: 'Video',
+    allowedTypes: ['Video', 'Recorded Class'],
+    accept: '.mp4,.webm,.mov,.m4v',
+    allowedExtensions: ['mp4', 'webm', 'mov', 'm4v'],
+    allowedFormatsLabel: 'MP4, WebM, MOV',
+    maxBytes: 250 * 1024 * 1024,
+    maxSizeLabel: '250 MB',
+    largeFileWarningBytes: 100 * 1024 * 1024,
+    largeFileWarningLabel: '100 MB'
+  },
+  {
+    kind: 'reading',
+    label: 'Reading content',
+    shortLabel: 'Reading',
+    icon: 'article',
+    description: 'Upload PDF, document, slide deck, or e-book',
+    family: 'Learning',
+    defaultType: 'PDF / Document',
+    allowedTypes: ['PDF / Document', 'Reading', 'Slides / Presentation', 'Book / E-book'],
+    accept: '.pdf,.doc,.docx,.ppt,.pptx,.odp,.txt,.epub',
+    allowedExtensions: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'odp', 'txt', 'epub'],
+    allowedFormatsLabel: 'PDF, DOC, DOCX, PPT, PPTX, ODP, TXT, EPUB',
+    maxBytes: 50 * 1024 * 1024,
+    maxSizeLabel: '50 MB',
+    largeFileWarningBytes: 20 * 1024 * 1024,
+    largeFileWarningLabel: '20 MB'
+  },
+  {
+    kind: 'embedded_link',
+    label: 'Embedded link',
+    shortLabel: 'Embedded link',
+    icon: 'link',
+    description: 'Attach a validated external web URL or embedded resource',
+    family: 'Learning',
+    defaultType: 'External Link',
+    allowedTypes: ['External Link']
+  },
+  {
+    kind: 'assessment',
+    label: 'Assessment',
+    shortLabel: 'Assessment',
+    icon: 'quiz',
+    description: 'System-marked or manually marked assessment (in-system or printable paper)',
+    family: 'Assessment',
+    defaultType: 'Quiz',
+    allowedTypes: ['Quiz', 'Exam', 'Assignment', 'Pre-Test', 'Post-Test', 'Survey']
+  },
+  {
+    kind: 'question_bank',
+    label: 'Question Bank',
+    shortLabel: 'Question Bank',
+    icon: 'library_books',
+    description: 'Author reusable questions via single entry or bulk CSV upload',
+    family: 'Assessment',
+    defaultType: 'Question Bank / Question Set',
+    allowedTypes: ['Question Bank / Question Set']
+  }
+];
+
+export function getContentKindDefinition(kind: ContentKind): ContentKindDefinition {
+  return CONTENT_KIND_DEFINITIONS.find(d => d.kind === kind) || CONTENT_KIND_DEFINITIONS[2];
+}
+
+export function getContentKindForItem(item: Pick<RepositoryItem, 'contentKind' | 'family' | 'type'>): ContentKind {
+  if (item.contentKind) return item.contentKind;
+  if (item.type === 'Question Bank / Question Set') return 'question_bank';
+  if (item.family === 'Assessment') return 'assessment';
+  if (item.type === 'Audio') return 'audio';
+  if (item.type === 'Video' || item.type === 'Recorded Class') return 'video';
+  if (item.type === 'External Link') return 'embedded_link';
+  return 'reading';
+}
+
+export function isValidContentKind(value: string | null | undefined): value is ContentKind {
+  return !!value && CONTENT_KIND_DEFINITIONS.some(d => d.kind === value);
 }
 
 export const AUTHORITATIVE_LEARNING_CONTENT_TYPES: { type: LearningContentType; icon: string; description: string; formats: string }[] = [
@@ -1007,6 +1201,180 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
       scoringMode: 'scored',
       passMarkPercent: 75,
       totalMarks: 20
+    },
+    referencedInPlansCount: 0,
+    referencedInCoursesCount: 0,
+    referencedEntities: []
+  },
+  {
+    id: 'repo-item-17',
+    title: 'Branch Audit & Cash Handling Classroom Written Exam (Paper)',
+    titleBangla: 'শাখা নিরীক্ষা ও নগদ ব্যবস্থাপনা লিখিত পরীক্ষা (পেপার)',
+    contentKind: 'assessment',
+    family: 'Assessment',
+    type: 'Exam',
+    authorIds: ['usr-brac-auth-1'],
+    authorNames: ['Tanvir Hossain'],
+    publishDate: '12/02/2026',
+    expiryDate: null,
+    hasNoExpiry: true,
+    description: 'Manual-marked paper examination administered in physical branch classrooms. Printable question paper with optional answer key; marks are recorded afterward via manual entry or bulk mark-sheet upload.',
+    owningLmsId: 'LMS-1972-01',
+    owningLmsName: 'Microfinance Academy',
+    owningOrganizationId: 'tenant-brac',
+    sharingMode: 'Organization-wide',
+    status: 'Active',
+    createdAt: '10/02/2026',
+    updatedAt: '12/02/2026',
+    createdBy: 'Tanvir Hossain',
+    contentConfig: {
+      assessmentId: 'asm-paper-01',
+      assessmentTitle: 'Branch Audit & Cash Handling Classroom Written Exam',
+      assessmentCode: 'PAPER-AUD-2026',
+      questionCount: 4,
+      scoringMode: 'scored',
+      markingMethod: 'manual',
+      manualLocation: 'outside_system',
+      allowPrintPaper: true,
+      includeAnswerSheetOnPrint: true,
+      passMarkPercent: 70,
+      totalMarks: 20,
+      randomization: 'None',
+      timeLimitMinutes: 45,
+      traineeInstructions: 'Write your full name and Staff ID clearly at the top of this sheet. Answer all four questions in blue or black ink.',
+      questionsSnapshot: [
+        {
+          questionId: 'pq-1',
+          text: 'Which dual-custody safeguard is mandatory before closing the branch vault at end of day?',
+          type: 'mcq',
+          points: 4,
+          difficulty: 'Beginner',
+          options: [
+            { optionId: 'o1', text: 'Branch Manager and Accountant independently verify the cash tally and co-sign the vault register', correct: true },
+            { optionId: 'o2', text: 'Only the junior cashier locks the safe and texts the closing balance', correct: false },
+            { optionId: 'o3', text: 'Cash reconciliation is postponed until Monday morning', correct: false }
+          ]
+        },
+        {
+          questionId: 'pq-2',
+          text: 'What is the maximum permissible reporting window for an unexplained cash variance exceeding BDT 1,000?',
+          type: 'mcq',
+          points: 4,
+          difficulty: 'Advanced',
+          options: [
+            { optionId: 'o1', text: 'Immediately on the same business day via the Area Manager escalation log', correct: true },
+            { optionId: 'o2', text: 'Within 14 calendar days during monthly review', correct: false },
+            { optionId: 'o3', text: 'Only if requested by external auditors', correct: false }
+          ]
+        },
+        {
+          questionId: 'pq-3',
+          text: 'Describe three concrete steps a Branch Manager must take when a Village Organization passbook entry does not match the digital collection sheet.',
+          type: 'essay',
+          points: 6,
+          difficulty: 'Advanced'
+        },
+        {
+          questionId: 'pq-4',
+          text: 'Explain how zero-coercion client protection principles apply during overdue loan follow-up visits.',
+          type: 'essay',
+          points: 6,
+          difficulty: 'Expert'
+        }
+      ]
+    },
+    referencedInPlansCount: 0,
+    referencedInCoursesCount: 0,
+    referencedEntities: []
+  },
+  {
+    id: 'repo-item-18',
+    title: 'Microfinance Client Protection & Compliance Master Question Bank',
+    titleBangla: 'ক্ষুদ্রঋণ গ্রাহক সুরক্ষা ও কমপ্লায়েন্স মাস্টার প্রশ্নব্যাংক',
+    contentKind: 'question_bank',
+    family: 'Assessment',
+    type: 'Question Bank / Question Set',
+    authorIds: ['usr-brac-auth-2'],
+    authorNames: ['Farhana Ahmed'],
+    publishDate: '18/02/2026',
+    expiryDate: null,
+    hasNoExpiry: true,
+    description: 'Reusable question bank covering Smart Campaign client protection standards, KYC verification, and ethical repayment practices for branch officer assessments.',
+    owningLmsId: 'LMS-1972-01',
+    owningLmsName: 'Microfinance Academy',
+    owningOrganizationId: 'tenant-brac',
+    sharingMode: 'Organization-wide',
+    status: 'Active',
+    createdAt: '16/02/2026',
+    updatedAt: '18/02/2026',
+    createdBy: 'Farhana Ahmed',
+    contentConfig: {
+      sourceMode: 'mixed',
+      questions: [
+        {
+          id: 'qb-1',
+          text: 'Which document must always be verified before activating a new borrower profile on the tablet POS?',
+          type: 'Multiple choice',
+          marks: 2,
+          difficulty: 'Beginner',
+          options: [
+            { id: 'a', text: 'Original National ID (NID) matched with live biometric capture', isCorrect: true },
+            { id: 'b', text: 'Verbal confirmation from a neighbor only', isCorrect: false },
+            { id: 'c', text: 'An unsigned photocopy without date of birth', isCorrect: false }
+          ]
+        },
+        {
+          id: 'qb-2',
+          text: 'Field officers are permitted to retain a borrower’s original NID card as informal collateral until final installment.',
+          type: 'True / False',
+          marks: 1,
+          difficulty: 'Beginner',
+          options: [
+            { id: 't', text: 'True', isCorrect: false },
+            { id: 'f', text: 'False', isCorrect: true }
+          ]
+        },
+        {
+          id: 'qb-3',
+          text: 'What is the primary purpose of transparent pricing disclosure prior to loan disbursement?',
+          type: 'Multiple choice',
+          marks: 2,
+          difficulty: 'Beginner',
+          options: [
+            { id: 'a', text: 'Ensuring clients fully understand total interest, fees, and repayment schedule before signing', isCorrect: true },
+            { id: 'b', text: 'Reducing branch printing costs', isCorrect: false },
+            { id: 'c', text: 'Bypassing supervisor review', isCorrect: false }
+          ]
+        },
+        {
+          id: 'qb-4',
+          text: 'If a client raises a grievance about respectful treatment, the field officer must log it in the independent grievance channel without retaliation.',
+          type: 'True / False',
+          marks: 1,
+          difficulty: 'Advanced',
+          options: [
+            { id: 't', text: 'True', isCorrect: true },
+            { id: 'f', text: 'False', isCorrect: false }
+          ]
+        },
+        {
+          id: 'qb-5',
+          text: 'State the two required steps when connectivity drops during a Village Organization cash collection sync.',
+          type: 'Short answer',
+          marks: 3,
+          difficulty: 'Advanced',
+          options: [],
+          correctAnswerText: 'Store transactions in encrypted offline buffer and sync immediately once signal returns with supervisor verification.'
+        },
+        {
+          id: 'qb-6',
+          text: 'How should a branch team assess household repayment capacity to prevent over-indebtedness?',
+          type: 'Descriptive',
+          marks: 5,
+          difficulty: 'Expert',
+          options: []
+        }
+      ]
     },
     referencedInPlansCount: 0,
     referencedInCoursesCount: 0,

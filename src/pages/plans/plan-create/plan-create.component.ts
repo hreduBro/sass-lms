@@ -381,7 +381,7 @@ export class PlanCreateComponent implements OnInit {
     ...this.lmsData.certificateTemplates().map(c => ({
       value: c.id,
       label: c.name,
-      sublabel: `Template: ${c.type || 'Standard'}`
+      sublabel: `${c.paperSize} • ${c.orientation}`
     }))
   ]);
 
