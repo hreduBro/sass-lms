@@ -39,9 +39,10 @@
               "outputHashing": "all"
             },
             "development": {
+              "aot": false,
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": false
             }
           },
           "defaultConfiguration": "production"
@@ -59,7 +60,10 @@
           "defaultConfiguration": "development",
           "options": {
             "host": "0.0.0.0",
-            "port": 3100
+            "port": 3000,
+            "allowedHosts": true,
+            "hmr": false,
+            "liveReload": false
           }
         }
       }

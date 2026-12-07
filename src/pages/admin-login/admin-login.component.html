@@ -58,11 +58,39 @@
   </section>
 
   <section class="signin-panel-container" aria-labelledby="admin-signin-title">
-    <header class="signin-panel-header">
+    <header class="signin-panel-header flex items-center justify-between gap-3">
       <span class="portal-badge">
         <span class="material-symbols-outlined" aria-hidden="true">shield_person</span>
         Administrator Portal
       </span>
+      <div class="relative">
+        <button
+          type="button"
+          (click)="toggleLanguageDropdown($event)"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+          title="Switch Display Language">
+          <span class="material-symbols-outlined text-sm text-slate-500">language</span>
+          <span data-no-translate class="text-[11px] font-bold">{{ languageService.shortCode() }}</span>
+          <span class="material-symbols-outlined text-xs text-slate-400">expand_more</span>
+        </button>
+        @if (languageDropdownOpen()) {
+          <div class="absolute right-0 top-full mt-2 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50">
+            @for (option of languageService.availableLanguages; track option.code) {
+              <button
+                type="button"
+                (click)="selectLanguage(option.code)"
+                class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 flex items-center justify-between transition-colors cursor-pointer"
+                [class.text-pink-600]="languageService.lang() === option.code"
+                [class.text-slate-700]="languageService.lang() !== option.code">
+                <span data-no-translate>{{ option.label }}</span>
+                @if (languageService.lang() === option.code) {
+                  <span class="material-symbols-outlined text-xs text-pink-600 font-bold">check</span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
     </header>
 
     <div class="signin-panel-body">

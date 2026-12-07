@@ -91,21 +91,26 @@
         <div class="relative hidden sm:block">
           <button 
             type="button"
-            (click)="toggleLanguageDropdown()"
-            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100/70 hover:bg-slate-200/70 border border-slate-200/60 transition-colors flex items-center gap-1 cursor-pointer">
+            (click)="toggleLanguageDropdown($event)"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100/70 hover:bg-slate-200/70 border border-slate-200/60 transition-colors flex items-center gap-1 cursor-pointer"
+            title="Switch display language">
             <span class="material-symbols-outlined text-sm text-slate-500">language</span>
-            <span class="text-[11px] font-bold">{{ currentLanguage() === 'English' ? 'EN' : 'BN' }}</span>
+            <span class="text-[11px] font-bold" data-no-translate>{{ languageService.shortCode() }}</span>
             <span class="material-symbols-outlined text-xs text-slate-400">expand_more</span>
           </button>
 
           @if (languageDropdownOpen()) {
-            <div class="absolute right-0 top-full mt-2 w-40 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 animate-fadeIn">
+            <div 
+              data-no-translate
+              (click)="$event.stopPropagation()"
+              class="absolute right-0 top-full mt-2 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 animate-fadeIn">
               @for (lang of publishedLanguages(); track lang) {
                 <button 
                   type="button" 
                   (click)="switchLanguage(lang)"
-                  class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 flex items-center justify-between transition-colors"
+                  class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 flex items-center justify-between transition-colors cursor-pointer"
                   [class.text-pink-600]="currentLanguage() === lang"
+                  [class.bg-pink-50]="currentLanguage() === lang"
                   [class.font-bold]="currentLanguage() === lang">
                   <span>{{ lang }}</span>
                   @if (currentLanguage() === lang) {
@@ -153,7 +158,27 @@
         </a>
       }
 
-      <div class="pt-3 border-t border-slate-100 flex flex-col gap-2">
+      <div class="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
+        @if (publishedLanguages().length > 1) {
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm text-slate-500">language</span>
+              <span>Language</span>
+            </span>
+            <div class="flex items-center gap-1" data-no-translate>
+              @for (lang of publishedLanguages(); track lang) {
+                <button
+                  type="button"
+                  (click)="switchLanguage(lang)"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                  [class]="currentLanguage() === lang ? 'bg-pink-600 text-white shadow-2xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'">
+                  {{ lang === 'English' ? 'EN' : 'বাংলা' }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
         <a 
           routerLink="/login"
           id="mobile-landing-login-btn"

@@ -1,9 +1,10 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../services/lms-data.service';
 import { LocalPersistenceRepository } from '../../services/local-persistence.repository';
+import { LanguageService, AppLanguage } from '../../services/language.service';
 
 @Component({
   selector: 'app-admin-login',
@@ -15,6 +16,7 @@ import { LocalPersistenceRepository } from '../../services/local-persistence.rep
 })
 export class AdminLoginComponent {
   lms = inject(LmsDataService);
+  languageService = inject(LanguageService);
   router = inject(Router);
 
   // Credentials signals initialized empty
@@ -25,6 +27,24 @@ export class AdminLoginComponent {
   isSubmitting = signal<boolean>(false);
   errorMessage = signal<string>('');
   showRecoveryInfo = signal<boolean>(false);
+  languageDropdownOpen = signal<boolean>(false);
+
+  toggleLanguageDropdown(event?: Event) {
+    event?.stopPropagation();
+    this.languageDropdownOpen.update(v => !v);
+  }
+
+  selectLanguage(code: AppLanguage) {
+    this.languageService.setLanguage(code);
+    this.languageDropdownOpen.set(false);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick() {
+    if (this.languageDropdownOpen()) {
+      this.languageDropdownOpen.set(false);
+    }
+  }
 
   readonly bracLogoIcon = 'https://freelogopng.com/images/all_img/1679820004brac-icon.png';
   readonly bracLogoTextLight = 'assets/bracit-logo-light.png';

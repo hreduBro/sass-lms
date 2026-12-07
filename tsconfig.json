@@ -19,11 +19,15 @@
     "lib": ["ES2022", "dom"]
   },
   "files": [
-    "index.tsx",
-    "server.ts"
+    "index.tsx"
   ],
   "include": [
     "src/**/*"
+  ],
+  "exclude": [
+    "server.ts",
+    "api/**/*",
+    "scripts/**/*"
   ],
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

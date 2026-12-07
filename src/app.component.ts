@@ -14,6 +14,7 @@ import { NotificationDialogComponent } from './components/notification-dialog/no
 import { FooterComponent } from './components/footer/footer.component';
 import { ThemeService } from './services/theme.service';
 import { LmsDataService } from './services/lms-data.service';
+import { LanguageService } from './services/language.service';
 
 @Component({
   selector: 'app-root',
@@ -38,6 +39,7 @@ export class AppComponent implements OnInit {
 
   themeService = inject(ThemeService);
   lms = inject(LmsDataService);
+  languageService = inject(LanguageService);
   router = inject(Router);
   isSidebarOpen = signal(false);
   isFullScreenError = signal(false);
@@ -81,6 +83,7 @@ export class AppComponent implements OnInit {
       this.isFullScreenMode.set(isFullScreen);
       this.isFullScreenError.set(isFullScreen);
       this.resetScrollPosition();
+      this.languageService.refresh();
     });
   }
 
@@ -103,6 +106,7 @@ export class AppComponent implements OnInit {
       this.isFullScreenError.set(true);
     }
     this.resetScrollPosition();
+    this.languageService.refresh();
   }
 
   private resetScrollPosition() {

@@ -2,49 +2,6 @@ import { Routes } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
 import { authGuard } from './guards/auth.guard';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
-import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { OrganizationDashboardComponent } from './pages/organization-dashboard/organization-dashboard.component';
-import { TenantsComponent } from './pages/tenants/tenants.component';
-import { OrganizationCreateComponent } from './pages/organization-create/organization-create.component';
-import { LmsListComponent } from './pages/lms-list/lms-list.component';
-import { LmsDashboardComponent } from './pages/lms-dashboard/lms-dashboard.component';
-import { LmsCreateComponent } from './pages/lms-create/lms-create.component';
-import { PlanGridComponent } from './pages/plans/plan-grid/plan-grid.component';
-import { PlanDashboardComponent } from './pages/plans/plan-dashboard/plan-dashboard.component';
-import { PlanCreateComponent } from './pages/plans/plan-create/plan-create.component';
-import { PlanDetailsComponent } from './pages/plans/plan-details/plan-details.component';
-import { CoursesComponent } from './pages/courses/courses.component';
-import { CourseTemplateGridComponent } from './pages/course-templates/template-grid/course-template-grid.component';
-import { CourseTemplateDashboardComponent } from './pages/course-templates/template-dashboard/course-template-dashboard.component';
-import { UsersComponent } from './pages/users/users.component';
-import { AnalyticsComponent } from './pages/analytics/analytics.component';
-import { CertificatesComponent } from './pages/certificates/certificates.component';
-import { CertificateTemplateGridComponent } from './pages/certificate-templates/template-grid/template-grid.component';
-import { CertificateTemplateDashboardComponent } from './pages/certificate-templates/template-dashboard/template-dashboard.component';
-import { CertificateTemplateCreateComponent } from './pages/certificate-templates/template-create/template-create.component';
-import { CertificatesVaultComponent } from './pages/certificate-templates/certificates-vault/certificates-vault.component';
-import { SignatoryGridComponent } from './pages/signatories/signatory-grid/signatory-grid.component';
-import { SignatoryDashboardComponent } from './pages/signatories/signatory-dashboard/signatory-dashboard.component';
-import { VenueGridComponent } from './pages/venues/venue-grid/venue-grid.component';
-import { VenueDashboardComponent } from './pages/venues/venue-dashboard/venue-dashboard.component';
-import { VenueCreateComponent } from './pages/venues/venue-create/venue-create.component';
-import { VenueViewComponent } from './pages/venues/venue-view/venue-view.component';
-import { OfflineTrainingGridComponent } from './pages/offline-trainings/offline-training-grid/offline-training-grid.component';
-import { OfflineTrainingDashboardComponent } from './pages/offline-trainings/offline-training-dashboard/offline-training-dashboard.component';
-import { OfflineTrainingCreateComponent } from './pages/offline-trainings/offline-training-create/offline-training-create.component';
-import { OfflineTrainingViewComponent } from './pages/offline-trainings/offline-training-view/offline-training-view.component';
-import { OfflineTrainingResultsComponent } from './pages/offline-trainings/offline-training-results/offline-training-results.component';
-import { BadgeGridComponent } from './pages/badge-templates/badge-grid/badge-grid.component';
-import { BadgeDashboardComponent } from './pages/badge-templates/badge-dashboard/badge-dashboard.component';
-import { BadgeCreateComponent } from './pages/badge-templates/badge-create/badge-create.component';
-import { WebinarsComponent } from './pages/webinars/webinars.component';
-import { SettingsComponent } from './pages/settings/settings.component';
-import { ProfileComponent } from './pages/profile/profile.component';
-import { LoginBrandingPreviewComponent } from './pages/login-branding/login-branding-preview/login-branding-preview.component';
-import { LoginBrandingEditComponent } from './pages/login-branding/login-branding-edit/login-branding-edit.component';
-import { LoginComponent } from './pages/login/login.component';
-import { AdminLoginComponent } from './pages/admin-login/admin-login.component';
-import { LandingBuilderComponent } from './pages/landing-builder/landing-builder.component';
 import { LandingComponent } from './pages/landing/landing.component';
 
 export const routes: Routes = [
@@ -75,14 +32,14 @@ export const routes: Routes = [
   // Multi-Tenant LMS Landing Page Builder Studio (WordPress-Style Full Screen)
   {
     path: 'landing-builder',
-    component: LandingBuilderComponent,
+    loadComponent: () => import('./pages/landing-builder/landing-builder.component').then(m => m.LandingBuilderComponent),
     title: 'Landing Page Builder | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
   },
   {
     path: 'landing-builder/:id',
-    component: LandingBuilderComponent,
+    loadComponent: () => import('./pages/landing-builder/landing-builder.component').then(m => m.LandingBuilderComponent),
     title: 'Landing Page Builder | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
@@ -91,14 +48,14 @@ export const routes: Routes = [
   // Dashboard & Profile: Accessible to authenticated users with permitted roles
   { 
     path: 'dashboard', 
-    component: DashboardComponent, 
+    loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent), 
     title: 'Dashboard | Multi-Tenant LMS',
     canActivate: [authGuard, roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
   },
   { 
     path: 'profile', 
-    component: ProfileComponent, 
+    loadComponent: () => import('./pages/profile/profile.component').then(m => m.ProfileComponent), 
     title: 'User Profile | Multi-Tenant LMS',
     canActivate: [authGuard, roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'instructor', 'learner'] }
@@ -109,7 +66,7 @@ export const routes: Routes = [
   // - Organization Grid & Organization Creation: Strictly System Admin
   { 
     path: 'organization/dashboard', 
-    component: OrganizationDashboardComponent, 
+    loadComponent: () => import('./pages/organization-dashboard/organization-dashboard.component').then(m => m.OrganizationDashboardComponent), 
     title: 'Organization Dashboard | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin'] }
@@ -117,14 +74,14 @@ export const routes: Routes = [
   { path: 'tenants/dashboard', redirectTo: 'organization/dashboard', pathMatch: 'full' },
   { 
     path: 'tenants', 
-    component: TenantsComponent, 
+    loadComponent: () => import('./pages/tenants/tenants.component').then(m => m.TenantsComponent), 
     title: 'Organizations | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin'] }
   },
   { 
     path: 'tenants/create', 
-    component: OrganizationCreateComponent, 
+    loadComponent: () => import('./pages/organization-create/organization-create.component').then(m => m.OrganizationCreateComponent), 
     title: 'Create Organization | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin'] }
@@ -136,28 +93,28 @@ export const routes: Routes = [
   // - LMS Creation & Edit: System Admin & Org Admin (Org Admin provisions LMS under their Org)
   { 
     path: 'lms', 
-    component: LmsListComponent, 
+    loadComponent: () => import('./pages/lms-list/lms-list.component').then(m => m.LmsListComponent), 
     title: 'LMS Instances | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
   },
   { 
     path: 'lms/dashboard', 
-    component: LmsDashboardComponent, 
+    loadComponent: () => import('./pages/lms-dashboard/lms-dashboard.component').then(m => m.LmsDashboardComponent), 
     title: 'LMS Dashboard | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
   },
   { 
     path: 'lms/create', 
-    component: LmsCreateComponent, 
+    loadComponent: () => import('./pages/lms-create/lms-create.component').then(m => m.LmsCreateComponent), 
     title: 'Create LMS Instance | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin'] }
   },
   { 
     path: 'lms/edit/:id', 
-    component: LmsCreateComponent, 
+    loadComponent: () => import('./pages/lms-create/lms-create.component').then(m => m.LmsCreateComponent), 
     title: 'Edit LMS Instance | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin'] }
@@ -166,35 +123,35 @@ export const routes: Routes = [
   // Plan Management: System Admin, Org Admin, LMS Admin, and Instructor
   { 
     path: 'plans', 
-    component: PlanGridComponent, 
+    loadComponent: () => import('./pages/plans/plan-grid/plan-grid.component').then(m => m.PlanGridComponent), 
     title: 'Plan Grid | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'plans/dashboard', 
-    component: PlanDashboardComponent, 
+    loadComponent: () => import('./pages/plans/plan-dashboard/plan-dashboard.component').then(m => m.PlanDashboardComponent), 
     title: 'Plan Dashboard | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'plans/create', 
-    component: PlanCreateComponent, 
+    loadComponent: () => import('./pages/plans/plan-create/plan-create.component').then(m => m.PlanCreateComponent), 
     title: 'Create Plan | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'plans/edit/:id', 
-    component: PlanCreateComponent, 
+    loadComponent: () => import('./pages/plans/plan-create/plan-create.component').then(m => m.PlanCreateComponent), 
     title: 'Edit Plan | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'plans/details/:id', 
-    component: PlanDetailsComponent, 
+    loadComponent: () => import('./pages/plans/plan-details/plan-details.component').then(m => m.PlanDetailsComponent), 
     title: 'Plan Details | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -365,7 +322,7 @@ export const routes: Routes = [
   },
   { 
     path: 'courses/templates', 
-    component: CourseTemplateGridComponent, 
+    loadComponent: () => import('./pages/course-templates/template-grid/course-template-grid.component').then(m => m.CourseTemplateGridComponent), 
     title: 'Course Templates | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -390,7 +347,7 @@ export const routes: Routes = [
   },
   { 
     path: 'courses', 
-    component: CoursesComponent, 
+    loadComponent: () => import('./pages/courses/courses.component').then(m => m.CoursesComponent), 
     title: 'Courses | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
@@ -406,7 +363,7 @@ export const routes: Routes = [
   // Personnel & Directory
   { 
     path: 'users', 
-    component: UsersComponent, 
+    loadComponent: () => import('./pages/users/users.component').then(m => m.UsersComponent), 
     title: 'Personnel Directory | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -479,7 +436,7 @@ export const routes: Routes = [
   // Compliance Analytics & Audit
   { 
     path: 'analytics', 
-    component: AnalyticsComponent, 
+    loadComponent: () => import('./pages/analytics/analytics.component').then(m => m.AnalyticsComponent), 
     title: 'Compliance Analytics | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
@@ -488,7 +445,7 @@ export const routes: Routes = [
   // Certificate Templates & Studio Module
   { 
     path: 'certificates/templates', 
-    component: CertificateTemplateGridComponent, 
+    loadComponent: () => import('./pages/certificate-templates/template-grid/template-grid.component').then(m => m.CertificateTemplateGridComponent), 
     title: 'Certificate Templates | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -500,21 +457,21 @@ export const routes: Routes = [
   },
   { 
     path: 'certificates/templates/create', 
-    component: CertificateTemplateCreateComponent, 
+    loadComponent: () => import('./pages/certificate-templates/template-create/template-create.component').then(m => m.CertificateTemplateCreateComponent), 
     title: 'Create Certificate Template | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'certificates/templates/edit/:id', 
-    component: CertificateTemplateCreateComponent, 
+    loadComponent: () => import('./pages/certificate-templates/template-create/template-create.component').then(m => m.CertificateTemplateCreateComponent), 
     title: 'Edit Certificate Template | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
     path: 'certificates/vault', 
-    component: CertificatesVaultComponent, 
+    loadComponent: () => import('./pages/certificate-templates/certificates-vault/certificates-vault.component').then(m => m.CertificatesVaultComponent), 
     title: 'Issued Certificates Vault | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
@@ -523,7 +480,7 @@ export const routes: Routes = [
   // Signatory Management (§4.8.1)
   {
     path: 'certificates/signatories',
-    component: SignatoryGridComponent,
+    loadComponent: () => import('./pages/signatories/signatory-grid/signatory-grid.component').then(m => m.SignatoryGridComponent),
     title: 'Signatories Repository | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -539,7 +496,7 @@ export const routes: Routes = [
   // Badge Template Management (§4.8.2)
   {
     path: 'certificates/badges',
-    component: BadgeGridComponent,
+    loadComponent: () => import('./pages/badge-templates/badge-grid/badge-grid.component').then(m => m.BadgeGridComponent),
     title: 'Badge Repository | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -551,7 +508,7 @@ export const routes: Routes = [
   },
   {
     path: 'certificates/badges/create',
-    component: BadgeCreateComponent,
+    loadComponent: () => import('./pages/badge-templates/badge-create/badge-create.component').then(m => m.BadgeCreateComponent),
     title: 'Create Badge Template | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -563,7 +520,7 @@ export const routes: Routes = [
   // Certificates Vault (Legacy / Root)
   { 
     path: 'certificates', 
-    component: CertificatesComponent, 
+    loadComponent: () => import('./pages/certificates/certificates.component').then(m => m.CertificatesComponent), 
     title: 'Certificates Vault | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
@@ -572,7 +529,7 @@ export const routes: Routes = [
   // Live Virtual Classrooms & Webinars
   { 
     path: 'webinars', 
-    component: WebinarsComponent, 
+    loadComponent: () => import('./pages/webinars/webinars.component').then(m => m.WebinarsComponent), 
     title: 'Live Virtual Classrooms | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
@@ -645,7 +602,7 @@ export const routes: Routes = [
   // Venues & Physical Facilities Management (BRD §4.11 / Spec 2)
   {
     path: 'venues',
-    component: VenueGridComponent,
+    loadComponent: () => import('./pages/venues/venue-grid/venue-grid.component').then(m => m.VenueGridComponent),
     title: 'Venues & Facilities | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -657,21 +614,21 @@ export const routes: Routes = [
   },
   {
     path: 'venues/create',
-    component: VenueCreateComponent,
+    loadComponent: () => import('./pages/venues/venue-create/venue-create.component').then(m => m.VenueCreateComponent),
     title: 'Register Venue | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
   },
   {
     path: 'venues/edit/:id',
-    component: VenueCreateComponent,
+    loadComponent: () => import('./pages/venues/venue-create/venue-create.component').then(m => m.VenueCreateComponent),
     title: 'Edit Venue | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin'] }
   },
   {
     path: 'venues/view/:id',
-    component: VenueViewComponent,
+    loadComponent: () => import('./pages/venues/venue-view/venue-view.component').then(m => m.VenueViewComponent),
     title: 'Venue Details & Room Directory | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -680,7 +637,7 @@ export const routes: Routes = [
   // Offline Training & In-Person Classroom Delivery (BRD §4.11 / Spec 2)
   {
     path: 'offline-trainings',
-    component: OfflineTrainingGridComponent,
+    loadComponent: () => import('./pages/offline-trainings/offline-training-grid/offline-training-grid.component').then(m => m.OfflineTrainingGridComponent),
     title: 'In-Person Workshops | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
@@ -692,28 +649,28 @@ export const routes: Routes = [
   },
   {
     path: 'offline-trainings/create',
-    component: OfflineTrainingCreateComponent,
+    loadComponent: () => import('./pages/offline-trainings/offline-training-create/offline-training-create.component').then(m => m.OfflineTrainingCreateComponent),
     title: 'Design Offline Training | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   {
     path: 'offline-trainings/edit/:id',
-    component: OfflineTrainingCreateComponent,
+    loadComponent: () => import('./pages/offline-trainings/offline-training-create/offline-training-create.component').then(m => m.OfflineTrainingCreateComponent),
     title: 'Edit Offline Training | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   {
     path: 'offline-trainings/view/:id',
-    component: OfflineTrainingViewComponent,
+    loadComponent: () => import('./pages/offline-trainings/offline-training-view/offline-training-view.component').then(m => m.OfflineTrainingViewComponent),
     title: 'Offline Training Details & Cohorts | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
   },
   {
     path: 'offline-trainings/results',
-    component: OfflineTrainingResultsComponent,
+    loadComponent: () => import('./pages/offline-trainings/offline-training-results/offline-training-results.component').then(m => m.OfflineTrainingResultsComponent),
     title: 'Trainee Gradebook & Manual Marks | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
@@ -738,7 +695,7 @@ export const routes: Routes = [
   // Theming, Layout & Branding Setup (Org Admin, System Admin)
   { 
     path: 'settings', 
-    component: SettingsComponent, 
+    loadComponent: () => import('./pages/settings/settings.component').then(m => m.SettingsComponent), 
     title: 'LMS Theming & Settings | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin'] }
@@ -747,21 +704,21 @@ export const routes: Routes = [
   // Login Branding Management (System Admin Scope)
   {
     path: 'login-branding',
-    component: LoginBrandingPreviewComponent,
+    loadComponent: () => import('./pages/login-branding/login-branding-preview/login-branding-preview.component').then(m => m.LoginBrandingPreviewComponent),
     title: 'Login Branding Preview | System Administration',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin'] }
   },
   {
     path: 'login-branding/preview',
-    component: LoginBrandingPreviewComponent,
+    loadComponent: () => import('./pages/login-branding/login-branding-preview/login-branding-preview.component').then(m => m.LoginBrandingPreviewComponent),
     title: 'Login Branding Preview | System Administration',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin'] }
   },
   {
     path: 'login-branding/edit',
-    component: LoginBrandingEditComponent,
+    loadComponent: () => import('./pages/login-branding/login-branding-edit/login-branding-edit.component').then(m => m.LoginBrandingEditComponent),
     title: 'Edit Login Branding Studio | System Administration',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin'] }
@@ -770,14 +727,14 @@ export const routes: Routes = [
   // Standalone Live Authentication Portal
   {
     path: 'login',
-    component: LoginComponent,
+    loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent),
     title: 'Sign In | Multi-Tenant Learning Portal'
   },
 
   // Dedicated BRAC Admin Live Authentication Portal (System Admin & Org Admin)
   {
     path: 'login/admin',
-    component: AdminLoginComponent,
+    loadComponent: () => import('./pages/admin-login/admin-login.component').then(m => m.AdminLoginComponent),
     title: 'BRAC Admin Portal Sign In | OneLMS'
   },
   {

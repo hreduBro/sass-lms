@@ -6,6 +6,7 @@ import { filter } from 'rxjs';
 import { LmsDataService } from '../../services/lms-data.service';
 import { LmsApiService } from '../../services/lms-api.service';
 import { ThemeService } from '../../services/theme.service';
+import { LanguageService, AppLanguage } from '../../services/language.service';
 import { UserRole } from '../../models/lms.model';
 import { CustomAvatarComponent } from '../custom-avatar/custom-avatar.component';
 import { CustomSelectComponent, SelectOption } from '../custom-select/custom-select.component';
@@ -20,6 +21,7 @@ export class HeaderComponent {
   lms = inject(LmsDataService);
   api = inject(LmsApiService);
   themeService = inject(ThemeService);
+  languageService = inject(LanguageService);
   router = inject(Router);
   elementRef = inject(ElementRef);
   toggleSidebar = output<void>();
@@ -35,6 +37,7 @@ export class HeaderComponent {
   showUserDropdown = computed(() => this.lms.isNavDropdownOpen('header-user'));
   showNotificationMenu = computed(() => this.lms.isNavDropdownOpen('header-notifications'));
   showThemeMenu = computed(() => this.lms.isNavDropdownOpen('header-theme'));
+  showLanguageMenu = computed(() => this.lms.isNavDropdownOpen('header-language'));
 
   showNewTenantModal = signal(false);
 
@@ -120,6 +123,20 @@ export class HeaderComponent {
   toggleThemeMenu(event?: Event) {
     event?.stopPropagation();
     this.lms.toggleNavDropdown('header-theme');
+  }
+
+  toggleLanguageMenu(event?: Event) {
+    event?.stopPropagation();
+    this.lms.toggleNavDropdown('header-language');
+  }
+
+  setLanguage(code: AppLanguage) {
+    this.languageService.setLanguage(code);
+    this.lms.closeNavDropdown('header-language');
+    const msg = code === 'bn'
+      ? 'প্রদর্শনের ভাষা বাংলা (Bangla) নির্ধারণ করা হয়েছে'
+      : 'Display language switched to English';
+    this.lms.showToast(msg, 'info', 2200);
   }
 
   setTheme(mode: 'system' | 'light' | 'dark') {

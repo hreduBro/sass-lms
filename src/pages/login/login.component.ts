@@ -1,9 +1,10 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../services/lms-data.service';
 import { LocalPersistenceRepository } from '../../services/local-persistence.repository';
+import { LanguageService, AppLanguage } from '../../services/language.service';
 import { UserRole } from '../../models/lms.model';
 import { LoginBrandingConfig } from '../../models/login-branding.model';
 import { SsoLogoComponent } from '../../components/sso-logo/sso-logo.component';
@@ -36,6 +37,7 @@ export interface MarketedProgramItem {
 })
 export class LoginComponent implements OnInit {
   lms = inject(LmsDataService);
+  languageService = inject(LanguageService);
   router = inject(Router);
   route = inject(ActivatedRoute);
 
@@ -44,9 +46,27 @@ export class LoginComponent implements OnInit {
   password = signal<string>('Rubeas@Dum123');
   rememberMe = signal<boolean>(true);
   showPassword = signal<boolean>(false);
-  selectedLang = signal<string>('English');
+  selectedLang = computed(() => this.languageService.currentLanguageLabel());
+  languageDropdownOpen = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
   errorMessage = signal<string>('');
+
+  toggleLanguageDropdown(event?: Event) {
+    event?.stopPropagation();
+    this.languageDropdownOpen.update(v => !v);
+  }
+
+  selectLanguage(code: AppLanguage) {
+    this.languageService.setLanguage(code);
+    this.languageDropdownOpen.set(false);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick() {
+    if (this.languageDropdownOpen()) {
+      this.languageDropdownOpen.set(false);
+    }
+  }
 
   // =========================================================================
   // PUBLIC MARKETING & TRAINEE INTAKE ENROLLMENT STATE (§ Requirements)

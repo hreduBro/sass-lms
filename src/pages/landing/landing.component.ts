@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../services/lms-data.service';
 import { LmsApiService } from '../../services/lms-api.service';
 import { SeoService } from '../../services/seo.service';
+import { LanguageService } from '../../services/language.service';
 import {
   LandingPageConfig,
   createDefaultLandingPage,
@@ -36,6 +37,7 @@ export class LandingComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   lms = inject(LmsDataService);
+  languageService = inject(LanguageService);
   private api = inject(LmsApiService);
   private seo = inject(SeoService);
 
@@ -70,7 +72,7 @@ export class LandingComponent implements OnInit, OnDestroy {
   languageDropdownOpen = signal<boolean>(false);
   searchOverlayOpen = signal<boolean>(false);
   headerSearchQuery = signal<string>('');
-  currentLanguage = signal<string>('English');
+  currentLanguage = computed(() => this.languageService.currentLanguageLabel());
   publishedLanguages = signal<string[]>(['English', 'বাংলা (Bangla)']);
 
   // Program Card Detail Modal (§3.4)
@@ -482,6 +484,13 @@ export class LandingComponent implements OnInit, OnDestroy {
     }
   }
 
+  @HostListener('document:click')
+  handleDocumentClick(): void {
+    if (this.languageDropdownOpen()) {
+      this.languageDropdownOpen.set(false);
+    }
+  }
+
   // --- Course Enrollment Modal ---
   openEnrollModal(course: any): void {
     this.handleCourseEnroll(course);
@@ -793,15 +802,21 @@ export class LandingComponent implements OnInit, OnDestroy {
     this.languageDropdownOpen.set(false);
   }
 
-  toggleLanguageDropdown(): void {
+  toggleLanguageDropdown(event?: Event): void {
+    event?.stopPropagation();
     this.languageDropdownOpen.update(v => !v);
     this.exploreDropdownOpen.set(false);
   }
 
   switchLanguage(lang: string): void {
-    this.currentLanguage.set(lang);
+    this.languageService.setLanguage(lang);
     this.languageDropdownOpen.set(false);
-    this.lms.showToast(`Display language updated to ${lang}`, 'info', 2000);
+    const isBn = this.languageService.isBangla();
+    this.lms.showToast(
+      isBn ? 'ভাষা বাংলা (Bangla)-তে পরিবর্তন করা হয়েছে' : 'Display language updated to English',
+      'info',
+      2200
+    );
   }
 
   openSearchOverlay(): void {
