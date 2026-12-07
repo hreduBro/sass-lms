@@ -1783,10 +1783,12 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   res.status(500).json({ success: false, error: err.message || 'Internal Server Error' });
 });
 
-// Start Server
-app.listen(PORT, () => {
-  console.log(`🚀 Multi-Tenant LMS Express Backend running on http://localhost:${PORT}`);
-  console.log(`📡 Health endpoint available at http://localhost:${PORT}/api/health`);
-});
+// Start Server (only when not running as a Vercel serverless function)
+if (!process.env['VERCEL']) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Multi-Tenant LMS Express Backend running on http://localhost:${PORT}`);
+    console.log(`📡 Health endpoint available at http://localhost:${PORT}/api/health`);
+  });
+}
 
 export default app;
