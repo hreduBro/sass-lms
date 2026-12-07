@@ -43,6 +43,7 @@ import { ProfileComponent } from './pages/profile/profile.component';
 import { LoginBrandingPreviewComponent } from './pages/login-branding/login-branding-preview/login-branding-preview.component';
 import { LoginBrandingEditComponent } from './pages/login-branding/login-branding-edit/login-branding-edit.component';
 import { LoginComponent } from './pages/login/login.component';
+import { AdminLoginComponent } from './pages/admin-login/admin-login.component';
 import { LandingBuilderComponent } from './pages/landing-builder/landing-builder.component';
 import { LandingComponent } from './pages/landing/landing.component';
 
@@ -776,7 +777,7 @@ export const routes: Routes = [
   // Dedicated BRAC Admin Live Authentication Portal (System Admin & Org Admin)
   {
     path: 'login/admin',
-    component: LoginComponent,
+    component: AdminLoginComponent,
     title: 'BRAC Admin Portal Sign In | OneLMS'
   },
   {
