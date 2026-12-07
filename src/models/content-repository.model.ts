@@ -14,10 +14,9 @@ export type AssessmentMarkingMethod = 'system' | 'manual';
 export type ManualAssessmentLocation = 'within_system' | 'outside_system';
 
 export type QuestionBankQuestionType =
+  | 'Single choice'
   | 'Multiple choice'
-  | 'True / False'
-  | 'Short answer'
-  | 'Descriptive';
+  | 'Fill in the blank';
 
 export interface QuestionBankOption {
   id: string;
@@ -30,6 +29,7 @@ export interface QuestionBankQuestion {
   text: string;
   type: QuestionBankQuestionType;
   options: QuestionBankOption[];
+  acceptedAnswers?: string[];
   correctAnswerText?: string;
   marks: number;
   difficulty: V3AssessmentDifficulty;
@@ -38,6 +38,12 @@ export interface QuestionBankQuestion {
 export interface QuestionBankConfig {
   questions: QuestionBankQuestion[];
   sourceMode?: 'single' | 'bulk' | 'mixed';
+}
+
+export function isOutsideSystemPaperAssessment(item: RepositoryItem | null | undefined): boolean {
+  if (!item || item.family !== 'Assessment') return false;
+  const cfg = item.contentConfig as QuestionSetConfig | undefined;
+  return cfg?.markingMethod === 'manual' && cfg?.manualLocation === 'outside_system';
 }
 
 export interface ContentKindDefinition {
@@ -1238,6 +1244,7 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
       allowPrintPaper: true,
       includeAnswerSheetOnPrint: true,
       passMarkPercent: 70,
+      attemptsAllowed: 1,
       totalMarks: 20,
       randomization: 'None',
       timeLimitMinutes: 45,
@@ -1246,7 +1253,7 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
         {
           questionId: 'pq-1',
           text: 'Which dual-custody safeguard is mandatory before closing the branch vault at end of day?',
-          type: 'mcq',
+          type: 'singleSelect',
           points: 4,
           difficulty: 'Beginner',
           options: [
@@ -1257,29 +1264,35 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
         },
         {
           questionId: 'pq-2',
-          text: 'What is the maximum permissible reporting window for an unexplained cash variance exceeding BDT 1,000?',
-          type: 'mcq',
-          points: 4,
+          text: 'Select ALL actions required immediately when an unexplained cash variance exceeds BDT 1,000:',
+          type: 'multiSelect',
+          points: 6,
           difficulty: 'Advanced',
           options: [
-            { optionId: 'o1', text: 'Immediately on the same business day via the Area Manager escalation log', correct: true },
-            { optionId: 'o2', text: 'Within 14 calendar days during monthly review', correct: false },
-            { optionId: 'o3', text: 'Only if requested by external auditors', correct: false }
+            { optionId: 'o1', text: 'Log the variance in the same-day Area Manager escalation register', correct: true },
+            { optionId: 'o2', text: 'Recount vault cash under dual custody and preserve voucher evidence', correct: true },
+            { optionId: 'o3', text: 'Delay reporting until the quarterly internal audit visit', correct: false }
           ]
         },
         {
           questionId: 'pq-3',
-          text: 'Describe three concrete steps a Branch Manager must take when a Village Organization passbook entry does not match the digital collection sheet.',
-          type: 'essay',
-          points: 6,
-          difficulty: 'Advanced'
+          text: 'The mandatory two-person safeguard used when opening or closing the branch vault is called ________.',
+          type: 'fillBlank',
+          points: 5,
+          difficulty: 'Beginner',
+          acceptedBlankAnswers: ['dual custody', 'dual-custody', 'two-person verification']
         },
         {
           questionId: 'pq-4',
-          text: 'Explain how zero-coercion client protection principles apply during overdue loan follow-up visits.',
-          type: 'essay',
-          points: 6,
-          difficulty: 'Expert'
+          text: 'Which principle prohibits coercive tactics during overdue microfinance loan follow-up visits?',
+          type: 'singleSelect',
+          points: 5,
+          difficulty: 'Expert',
+          options: [
+            { optionId: 'o1', text: 'Zero-coercion client protection and dignified repayment follow-up', correct: true },
+            { optionId: 'o2', text: 'Unannounced late-night asset seizure', correct: false },
+            { optionId: 'o3', text: 'Public posting of overdue borrower names', correct: false }
+          ]
         }
       ]
     },
@@ -1314,7 +1327,7 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
         {
           id: 'qb-1',
           text: 'Which document must always be verified before activating a new borrower profile on the tablet POS?',
-          type: 'Multiple choice',
+          type: 'Single choice',
           marks: 2,
           difficulty: 'Beginner',
           options: [
@@ -1325,54 +1338,58 @@ export const INITIAL_REPOSITORY_ITEMS: RepositoryItem[] = [
         },
         {
           id: 'qb-2',
-          text: 'Field officers are permitted to retain a borrower’s original NID card as informal collateral until final installment.',
-          type: 'True / False',
-          marks: 1,
+          text: 'Select ALL elements that must be disclosed transparently before a borrower signs a loan agreement:',
+          type: 'Multiple choice',
+          marks: 3,
           difficulty: 'Beginner',
           options: [
-            { id: 't', text: 'True', isCorrect: false },
-            { id: 'f', text: 'False', isCorrect: true }
+            { id: 'a', text: 'Effective interest rate and total service charges', isCorrect: true },
+            { id: 'b', text: 'Complete installment repayment schedule', isCorrect: true },
+            { id: 'c', text: 'Branch manager personal mobile balance', isCorrect: false },
+            { id: 'd', text: 'Early settlement terms and grievance helpline', isCorrect: true }
           ]
         },
         {
           id: 'qb-3',
-          text: 'What is the primary purpose of transparent pricing disclosure prior to loan disbursement?',
-          type: 'Multiple choice',
+          text: 'What is the maximum permitted action if a client raises a grievance regarding respectful treatment?',
+          type: 'Single choice',
           marks: 2,
           difficulty: 'Beginner',
           options: [
-            { id: 'a', text: 'Ensuring clients fully understand total interest, fees, and repayment schedule before signing', isCorrect: true },
-            { id: 'b', text: 'Reducing branch printing costs', isCorrect: false },
-            { id: 'c', text: 'Bypassing supervisor review', isCorrect: false }
+            { id: 'a', text: 'Log the complaint immediately in the independent grievance channel without retaliation', isCorrect: true },
+            { id: 'b', text: 'Ask the client to withdraw the complaint verbally', isCorrect: false },
+            { id: 'c', text: 'Suspend the client’s savings account until review ends', isCorrect: false }
           ]
         },
         {
           id: 'qb-4',
-          text: 'If a client raises a grievance about respectful treatment, the field officer must log it in the independent grievance channel without retaliation.',
-          type: 'True / False',
-          marks: 1,
+          text: 'Which safeguards are mandatory during offline Village Organization cash collection sync? (Select all that apply)',
+          type: 'Multiple choice',
+          marks: 3,
           difficulty: 'Advanced',
           options: [
-            { id: 't', text: 'True', isCorrect: true },
-            { id: 'f', text: 'False', isCorrect: false }
+            { id: 'a', text: 'Store entries in the encrypted offline tablet buffer', isCorrect: true },
+            { id: 'b', text: 'Sync immediately once mobile signal returns with supervisor verification', isCorrect: true },
+            { id: 'c', text: 'Share staff login credentials with another officer', isCorrect: false }
           ]
         },
         {
           id: 'qb-5',
-          text: 'State the two required steps when connectivity drops during a Village Organization cash collection sync.',
-          type: 'Short answer',
-          marks: 3,
-          difficulty: 'Advanced',
+          text: 'Retaining a borrower’s original National ID card as informal loan collateral is strictly ________ under client protection policy.',
+          type: 'Fill in the blank',
+          marks: 2,
+          difficulty: 'Beginner',
           options: [],
-          correctAnswerText: 'Store transactions in encrypted offline buffer and sync immediately once signal returns with supervisor verification.'
+          acceptedAnswers: ['prohibited', 'forbidden', 'not allowed', 'banned']
         },
         {
           id: 'qb-6',
-          text: 'How should a branch team assess household repayment capacity to prevent over-indebtedness?',
-          type: 'Descriptive',
-          marks: 5,
+          text: 'Before approving a microfinance loan, the branch team must assess household ________ to prevent over-indebtedness.',
+          type: 'Fill in the blank',
+          marks: 3,
           difficulty: 'Expert',
-          options: []
+          options: [],
+          acceptedAnswers: ['repayment capacity', 'cash flow', 'income capacity']
         }
       ]
     },

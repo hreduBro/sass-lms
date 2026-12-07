@@ -1,0 +1,1150 @@
+<div class="space-y-6 pb-16">
+  @if (!course()) {
+    <div class="p-12 text-center rounded-2xl border border-base-300 bg-base-100">
+      <span class="material-symbols-outlined text-4xl text-text-secondary mb-2">menu_book</span>
+      <h1 class="text-lg font-bold text-text-primary">Course not found</h1>
+      <p class="text-sm text-text-secondary mt-1">We could not locate this self-paced course.</p>
+      <a
+        routerLink="/courses"
+        class="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-tenant-600 text-white text-xs font-bold hover:bg-tenant-700 transition-colors">
+        <span class="material-symbols-outlined text-sm">arrow_back</span>
+        Back to Courses
+      </a>
+    </div>
+  } @else {
+    @let crs = course()!;
+    @let evalState = passingRuleEvaluation();
+    @let creds = earnedCredentialsConfig();
+
+    <!-- Breadcrumb Navigation -->
+    <nav class="flex items-center gap-2 text-xs text-text-secondary flex-wrap" aria-label="Breadcrumb">
+      @if (planContext(); as pCtx) {
+        <a routerLink="/my-plans" class="hover:text-tenant-600 transition-colors">My Plans</a>
+        <span>/</span>
+        <a [routerLink]="['/my-plans', pCtx.plan.id]" class="hover:text-tenant-600 transition-colors truncate max-w-[220px]">
+          {{ pCtx.plan.name }}
+        </a>
+        <span>/</span>
+      } @else {
+        <a routerLink="/courses" class="hover:text-tenant-600 transition-colors">Courses</a>
+        <span>/</span>
+      }
+      <span class="font-semibold text-text-primary truncate">{{ crs.title }}</span>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- 1. COURSE HEADER BAND                                                 -->
+    <!-- ===================================================================== -->
+    <header class="rounded-2xl border border-base-300 bg-base-100 overflow-hidden shadow-xs">
+      <div class="grid grid-cols-1 lg:grid-cols-12">
+        <!-- Cover Image / Placeholder -->
+        <div class="lg:col-span-4 relative min-h-[180px] lg:min-h-[220px] bg-base-200 overflow-hidden">
+          @if (crs.coverImage) {
+            <img
+              [src]="crs.coverImage"
+              [alt]="crs.title"
+              class="w-full h-full object-cover"
+              referrerpolicy="no-referrer" />
+          } @else {
+            <div class="w-full h-full bg-gradient-to-br from-tenant-600/20 via-base-200 to-indigo-500/20 flex flex-col items-center justify-center text-text-secondary gap-2 p-6">
+              <span class="material-symbols-outlined text-5xl text-tenant-600/70">school</span>
+              <span class="text-xs font-medium">{{ crs.category }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Course Title, Metadata, Progress & Primary Action -->
+        <div class="lg:col-span-8 p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div class="space-y-2.5">
+            <!-- Unboxed Metadata Line -->
+            <p class="text-xs font-medium text-text-secondary flex items-center gap-1.5 flex-wrap">
+              <span class="font-semibold text-tenant-600 dark:text-tenant-400">{{ crs.category }}</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>{{ crs.difficulty }}</span>
+              <span aria-hidden="true">&middot;</span>
+              <span class="tabular-nums">{{ formatDuration(crs.durationMinutes) }}</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>{{ isSequentialProgression() ? 'Sequential progression' : 'Open navigation' }}</span>
+            </p>
+
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight leading-tight">
+              {{ crs.title }}
+            </h1>
+
+            @if (evalState.isCoursePassed) {
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span class="material-symbols-outlined text-base">verified</span>
+                  Completed on {{ progressMap().completedAt || 'Today' }}
+                </span>
+
+                @if (creds.certificate) {
+                  <button
+                    type="button"
+                    (click)="openCredentialModal(creds.certificate.credential)"
+                    class="inline-flex items-center gap-1 font-semibold text-tenant-600 dark:text-tenant-400 hover:underline cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">workspace_premium</span>
+                    View certificate
+                  </button>
+                }
+                @if (creds.badge) {
+                  <button
+                    type="button"
+                    (click)="openCredentialModal(creds.badge.credential)"
+                    class="inline-flex items-center gap-1 font-semibold text-tenant-600 dark:text-tenant-400 hover:underline cursor-pointer">
+                    <span class="material-symbols-outlined text-sm">military_tech</span>
+                    View badge
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Progress Bar + Primary CTA -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2 border-t border-base-300/70">
+            <div class="flex-1 space-y-2 max-w-md">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-text-secondary">
+                  <strong class="text-text-primary tabular-nums">{{ completedItemsCount() }}</strong> of
+                  <strong class="text-text-primary tabular-nums">{{ totalItemsCount() }}</strong> items complete
+                </span>
+                <span class="font-bold text-text-primary tabular-nums">{{ overallProgressPercent() }}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-base-200 overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-300"
+                  [class]="evalState.isCoursePassed ? 'bg-emerald-500' : 'bg-tenant-600'"
+                  [style.width.%]="overallProgressPercent()"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 shrink-0">
+              <!-- Mobile Outline Trigger -->
+              <button
+                type="button"
+                (click)="mobileOutlineOpen.set(!mobileOutlineOpen())"
+                class="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-semibold text-text-primary cursor-pointer">
+                <span class="material-symbols-outlined text-base">toc</span>
+                <span>Course outline</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="handleHeaderPrimaryCta()"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-base">
+                  {{ headerCtaLabel() === 'Review' ? 'replay' : 'play_arrow' }}
+                </span>
+                <span>{{ headerCtaLabel() }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 2. MAIN WORKSPACE: STICKY OUTLINE (LEFT) + PLAYER AREA (RIGHT)        -->
+    <!-- ===================================================================== -->
+    <div #playerAnchor class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT: STICKY COURSE OUTLINE (Collapsible Drawer on Mobile) -->
+      <aside
+        class="lg:col-span-4 lg:sticky lg:top-6 lg:block"
+        [class.hidden]="!mobileOutlineOpen()"
+        [class.block]="mobileOutlineOpen()">
+        <div class="rounded-2xl border border-base-300 bg-base-100 overflow-hidden shadow-xs">
+          <div class="px-5 py-4 border-b border-base-300 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-text-primary">Course outline</h2>
+              <p class="text-[11px] text-text-secondary tabular-nums">
+                {{ completedItemsCount() }} / {{ totalItemsCount() }} completed
+              </p>
+            </div>
+            <button
+              type="button"
+              (click)="mobileOutlineOpen.set(false)"
+              class="lg:hidden p-1.5 rounded-lg hover:bg-base-200 text-text-secondary cursor-pointer"
+              aria-label="Close course outline">
+              <span class="material-symbols-outlined text-base">close</span>
+            </button>
+          </div>
+
+          <div class="divide-y divide-base-300/70 max-h-[72vh] overflow-y-auto">
+            @for (l1 of crs.structure; track l1.nodeId; let l1Idx = $index) {
+              @let l1Locked = isSectionLocked(l1.nodeId);
+              @let l1LockReason = getSectionLockReason(l1.nodeId);
+              @let l1Progress = getNodeProgressSummary(l1);
+
+              <div class="bg-base-100">
+                <!-- Layer 1 Section Header -->
+                <button
+                  type="button"
+                  (click)="toggleNodeCollapse(l1.nodeId)"
+                  class="w-full px-4 py-3.5 text-left flex items-start justify-between gap-3 hover:bg-base-200/50 transition-colors cursor-pointer">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+                      <span>{{ getLayerLabel(1) }} {{ l1Idx + 1 }}</span>
+                      @if (l1Locked) {
+                        <span class="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
+                          <span class="material-symbols-outlined text-xs">lock</span>
+                          Locked
+                        </span>
+                      }
+                    </div>
+                    <div class="text-xs font-bold text-text-primary mt-0.5 leading-snug">
+                      {{ l1.title }}
+                    </div>
+                    @if (l1Locked && l1LockReason) {
+                      <p class="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                        {{ l1LockReason }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
+                    <span class="text-[11px] font-semibold text-text-secondary tabular-nums">
+                      {{ l1Progress.completed }}/{{ l1Progress.total }}
+                    </span>
+                    <span class="material-symbols-outlined text-base text-text-secondary">
+                      {{ isNodeCollapsed(l1.nodeId) ? 'expand_more' : 'expand_less' }}
+                    </span>
+                  </div>
+                </button>
+
+                @if (!isNodeCollapsed(l1.nodeId)) {
+                  <div class="pb-2">
+                    <!-- Direct items when layerCount === 1 -->
+                    @if (l1.content && l1.content.length > 0) {
+                      <div class="px-2 space-y-0.5">
+                        @for (item of l1.content; track item.contentId) {
+                          <ng-container
+                            *ngTemplateOutlet="outlineItemRow; context: { item: item, topSectionId: l1.nodeId, indent: 'pl-3' }">
+                          </ng-container>
+                        }
+                      </div>
+                    }
+
+                    <!-- Layer 2 Children -->
+                    @for (l2 of l1.children || []; track l2.nodeId; let l2Idx = $index) {
+                      <div class="mt-1">
+                        <div class="px-4 py-1.5 flex items-center justify-between text-[11px] font-semibold text-text-secondary">
+                          <span class="truncate">{{ getLayerLabel(2) }} {{ l1Idx + 1 }}.{{ l2Idx + 1 }}: {{ l2.title }}</span>
+                        </div>
+
+                        @if (l2.content && l2.content.length > 0) {
+                          <div class="px-2 space-y-0.5">
+                            @for (item of l2.content; track item.contentId) {
+                              <ng-container
+                                *ngTemplateOutlet="outlineItemRow; context: { item: item, topSectionId: l1.nodeId, indent: 'pl-4' }">
+                              </ng-container>
+                            }
+                          </div>
+                        }
+
+                        <!-- Layer 3 Children -->
+                        @for (l3 of l2.children || []; track l3.nodeId; let l3Idx = $index) {
+                          <div class="mt-1">
+                            <div class="pl-6 pr-4 py-1 text-[10px] font-semibold uppercase tracking-wide text-text-secondary/90 truncate">
+                              {{ getLayerLabel(3) }} {{ l3Idx + 1 }}: {{ l3.title }}
+                            </div>
+                            @if (l3.content && l3.content.length > 0) {
+                              <div class="px-2 space-y-0.5">
+                                @for (item of l3.content; track item.contentId) {
+                                  <ng-container
+                                    *ngTemplateOutlet="outlineItemRow; context: { item: item, topSectionId: l1.nodeId, indent: 'pl-6' }">
+                                  </ng-container>
+                                }
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </aside>
+
+      <!-- Reusable Outline Item Row Template -->
+      <ng-template #outlineItemRow let-item="item" let-topSectionId="topSectionId" let-indent="indent">
+        @let status = getItemStatus(item, topSectionId);
+        @let isActive = activeItemId() === item.contentId;
+
+        <button
+          type="button"
+          (click)="selectItemById(item.contentId, topSectionId)"
+          [class]="indent"
+          [class.bg-tenant-50]="isActive"
+          [class.dark:bg-tenant-950/40]="isActive"
+          [class.text-tenant-700]="isActive"
+          [class.dark:text-tenant-300]="isActive"
+          [class.opacity-60]="status === 'locked'"
+          class="w-full pr-3 py-2.5 rounded-xl text-left flex items-start gap-2.5 hover:bg-base-200/70 transition-colors cursor-pointer">
+          <!-- Status Indicator -->
+          <span class="shrink-0 mt-0.5" [attr.aria-label]="status">
+            @if (status === 'complete') {
+              <span class="material-symbols-outlined text-base text-emerald-600 dark:text-emerald-400">check_circle</span>
+            } @else if (status === 'locked') {
+              <span class="material-symbols-outlined text-base text-text-secondary">lock</span>
+            } @else if (status === 'in_progress') {
+              <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">radio_button_checked</span>
+            } @else {
+              <span class="material-symbols-outlined text-base text-text-secondary/70">radio_button_unchecked</span>
+            }
+          </span>
+
+          <!-- Title & Meta -->
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold leading-snug line-clamp-2" [class.text-text-primary]="!isActive">
+              {{ item.title }}
+            </div>
+            <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-secondary">
+              <span class="material-symbols-outlined text-[13px]">{{ getItemIcon(item) }}</span>
+              <span>{{ getItemTypeLabel(item) }}</span>
+              <span aria-hidden="true">&middot;</span>
+              <span class="tabular-nums">{{ formatDuration(getItemDurationMinutes(item)) }}</span>
+            </div>
+          </div>
+        </button>
+      </ng-template>
+
+      <!-- RIGHT: ACTIVE CONTENT / ASSESSMENT PLAYER AREA -->
+      <main class="lg:col-span-8 space-y-4">
+        @if (lockedNotice()) {
+          <div class="px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-base">lock</span>
+              <span>{{ lockedNotice() }}</span>
+            </div>
+            <button
+              type="button"
+              (click)="lockedNotice.set(null)"
+              class="text-amber-700 dark:text-amber-300 hover:underline font-semibold cursor-pointer">
+              Dismiss
+            </button>
+          </div>
+        }
+
+        @if (activeEntry(); as entry) {
+          @let item = entry.item;
+          @let itemProg = activeItemProgress();
+
+          <section class="rounded-2xl border border-base-300 bg-base-100 overflow-hidden shadow-xs">
+            <!-- Player Top Bar -->
+            <div class="px-6 py-4 border-b border-base-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-[11px] font-medium text-text-secondary truncate">
+                  {{ entry.layerBreadcrumb.join(' · ') }}
+                </p>
+                <h2 class="text-lg font-bold text-text-primary mt-0.5">{{ item.title }}</h2>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0 text-xs">
+                <span class="inline-flex items-center gap-1 text-text-secondary font-medium">
+                  <span class="material-symbols-outlined text-base">{{ getItemIcon(item) }}</span>
+                  <span>{{ getItemTypeLabel(item) }}</span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span class="tabular-nums">{{ formatDuration(getItemDurationMinutes(item)) }}</span>
+                </span>
+
+                @if (itemProg.completed) {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-[11px] font-bold">
+                    <span class="material-symbols-outlined text-xs">check</span>
+                    Complete
+                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- LEARNING ITEM PLAYERS                                         -->
+            <!-- ============================================================= -->
+            @if (item.family === 'learning') {
+              <div class="p-6 space-y-5">
+
+                <!-- 1. VIDEO PLAYER -->
+                @if (isVideoItem(item)) {
+                  <div class="space-y-3">
+                    @if (resumedTimestampLabel()) {
+                      <div class="text-xs text-tenant-700 dark:text-tenant-300 bg-tenant-50 dark:bg-tenant-950/40 px-3.5 py-2 rounded-xl flex items-center gap-2">
+                        <span class="material-symbols-outlined text-base">history</span>
+                        <span>Resuming from <strong class="tabular-nums">{{ resumedTimestampLabel() }}</strong></span>
+                      </div>
+                    }
+
+                    @if (!videoErrorFallback()) {
+                      <div class="rounded-xl overflow-hidden bg-slate-950 aspect-video border border-base-300">
+                        <video
+                          #videoPlayerRef
+                          class="w-full h-full"
+                          controls
+                          preload="metadata"
+                          [src]="getVideoSource(item)"
+                          (loadedmetadata)="onVideoLoadedMetadata(videoPlayerRef, item)"
+                          (timeupdate)="onVideoTimeUpdate(videoPlayerRef, item)"
+                          (ended)="onVideoEnded(item)"
+                          (error)="videoErrorFallback.set(true)">
+                        </video>
+                      </div>
+                    } @else {
+                      <!-- Graceful Offline/Sandbox Video Player Fallback -->
+                      <div class="rounded-xl bg-slate-900 text-white p-6 aspect-video flex flex-col justify-between border border-slate-800">
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                          <span class="inline-flex items-center gap-1.5 font-semibold">
+                            <span class="material-symbols-outlined text-base text-tenant-400">smart_display</span>
+                            Self-Paced Video Stream
+                          </span>
+                          <span class="tabular-nums">
+                            {{ formatMediaTime(itemProg.mediaSeconds || 0) }} / {{ formatMediaTime(itemProg.mediaDuration || getItemDurationMinutes(item) * 60) }}
+                          </span>
+                        </div>
+                        <div class="text-center space-y-2 my-auto">
+                          <button
+                            type="button"
+                            (click)="toggleSimMedia(item, true)"
+                            class="w-16 h-16 rounded-full bg-tenant-600 hover:bg-tenant-500 text-white inline-flex items-center justify-center shadow-lg transition-colors cursor-pointer">
+                            <span class="material-symbols-outlined text-3xl">{{ simMediaPlaying() ? 'pause' : 'play_arrow' }}</span>
+                          </button>
+                          <p class="text-xs text-slate-300">{{ item.title }}</p>
+                        </div>
+                        <div class="space-y-1.5">
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            [value]="itemProg.mediaPercent || 0"
+                            (input)="seekSimMedia(item, +$any($event.target).value, true)"
+                            class="w-full accent-tenant-500 cursor-pointer"
+                            aria-label="Video progress" />
+                          <div class="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                            <span>Watched {{ itemProg.mediaPercent || 0 }}%</span>
+                            <span>Auto-completes at 90%</span>
+                          </div>
+                        </div>
+                      </div>
+                    }
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                      <span class="tabular-nums">
+                        Watched <strong class="text-text-primary">{{ itemProg.mediaPercent || 0 }}%</strong> &middot; Marks complete automatically at 90%
+                      </span>
+                      @if (!itemProg.completed) {
+                        <span class="text-[11px]">Playback position is saved automatically</span>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- 2. AUDIO PLAYER -->
+                @else if (isAudioItem(item)) {
+                  <div class="rounded-xl border border-base-300 bg-base-200/40 p-6 space-y-4">
+                    <div class="flex items-center gap-4">
+                      <div class="w-14 h-14 rounded-2xl bg-tenant-600/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-3xl">headphones</span>
+                      </div>
+                      <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-text-primary">{{ item.title }}</h3>
+                        <p class="text-xs text-text-secondary mt-0.5">
+                          Audio lesson &middot; Completes automatically when playback finishes.
+                        </p>
+                      </div>
+                    </div>
+
+                    @if (resumedTimestampLabel()) {
+                      <div class="text-xs text-tenant-700 dark:text-tenant-300 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-sm">history</span>
+                        <span>Resumed at <strong class="tabular-nums">{{ resumedTimestampLabel() }}</strong></span>
+                      </div>
+                    }
+
+                    @if (!audioErrorFallback()) {
+                      <audio
+                        #audioPlayerRef
+                        class="w-full"
+                        controls
+                        preload="metadata"
+                        [src]="getAudioSource(item)"
+                        (loadedmetadata)="onAudioLoadedMetadata(audioPlayerRef, item)"
+                        (timeupdate)="onAudioTimeUpdate(audioPlayerRef, item)"
+                        (ended)="onAudioEnded(item)"
+                        (error)="audioErrorFallback.set(true)">
+                      </audio>
+                    } @else {
+                      <div class="flex items-center gap-3">
+                        <button
+                          type="button"
+                          (click)="toggleSimMedia(item, false)"
+                          class="w-10 h-10 rounded-full bg-tenant-600 hover:bg-tenant-700 text-white flex items-center justify-center shrink-0 cursor-pointer">
+                          <span class="material-symbols-outlined text-xl">{{ simMediaPlaying() ? 'pause' : 'play_arrow' }}</span>
+                        </button>
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          [value]="itemProg.mediaPercent || 0"
+                          (input)="seekSimMedia(item, +$any($event.target).value, false)"
+                          class="flex-1 accent-tenant-600 cursor-pointer"
+                          aria-label="Audio progress" />
+                        <span class="text-xs font-mono text-text-secondary tabular-nums">{{ itemProg.mediaPercent || 0 }}%</span>
+                      </div>
+                    }
+                  </div>
+                }
+
+                <!-- 3. PDF / DOCUMENT VIEWER -->
+                @else if (isPdfOrDocItem(item)) {
+                  <div class="space-y-4">
+                    <!-- Document Toolbar -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-base-300 bg-base-200/50">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="material-symbols-outlined text-xl text-rose-600 dark:text-rose-400">
+                          {{ getItemIcon(item) }}
+                        </span>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-text-primary truncate">
+                            {{ item.learning?.fileName || item.learning?.attachmentName || (item.title + '.pdf') }}
+                          </div>
+                          @if (item.learning?.fileSizeLabel || item.learning?.attachmentSize) {
+                            <div class="text-[11px] text-text-secondary tabular-nums">
+                              {{ item.learning?.fileSizeLabel || item.learning?.attachmentSize }}
+                            </div>
+                          }
+                        </div>
+                      </div>
+
+                      @if (isDownloadAllowed(item)) {
+                        <button
+                          type="button"
+                          (click)="downloadDocumentItem(item)"
+                          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-semibold text-text-primary transition-colors cursor-pointer">
+                          <span class="material-symbols-outlined text-base">download</span>
+                          <span>Download</span>
+                        </button>
+                      } @else {
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-secondary">
+                          <span class="material-symbols-outlined text-sm">visibility</span>
+                          View online only &middot; Downloads disabled
+                        </span>
+                      }
+                    </div>
+
+                    <!-- In-Page Document Reader Canvas -->
+                    <article class="rounded-xl border border-base-300 bg-base-100 p-6 sm:p-8 space-y-4 leading-relaxed">
+                      <div class="pb-3 border-b border-base-300/70">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">In-page document preview</span>
+                        <h3 class="text-base font-bold text-text-primary mt-1">{{ item.title }}</h3>
+                      </div>
+                      <p class="text-sm text-text-primary/90">
+                        {{ item.learning?.summary || item.learning?.description || 'Review the full operating guidance and key standards outlined in this document before proceeding to the next unit.' }}
+                      </p>
+                      <div class="p-4 rounded-xl bg-base-200/50 space-y-2 text-xs text-text-secondary">
+                        <div class="font-bold text-text-primary">Key takeaways covered in this document</div>
+                        <ul class="list-disc pl-5 space-y-1">
+                          <li>Standard operating procedures and quality checkpoints applicable to daily practice.</li>
+                          <li>Compliance boundaries, documentation standards, and audit-ready record keeping.</li>
+                          <li>Escalation steps when exceptions or edge cases arise in the field.</li>
+                        </ul>
+                      </div>
+                    </article>
+                  </div>
+                }
+
+                <!-- 4. EMBEDDED LINK -->
+                @else if (isLinkItem(item)) {
+                  <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-base-300 bg-base-200/40">
+                      <div class="flex items-center gap-2 min-w-0 text-xs text-text-secondary">
+                        <span class="material-symbols-outlined text-base text-tenant-600">link</span>
+                        <span class="truncate">{{ item.learning?.mediaUrl || 'External learning resource' }}</span>
+                      </div>
+                      @if (item.learning?.mediaUrl) {
+                        <a
+                          [href]="item.learning!.mediaUrl"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold transition-colors">
+                          <span>Open in new tab</span>
+                          <span class="material-symbols-outlined text-sm">open_in_new</span>
+                        </a>
+                      }
+                    </div>
+
+                    @if (activeEmbeddedUrl(); as safeUrl) {
+                      <div class="rounded-xl border border-base-300 overflow-hidden bg-white h-[420px]">
+                        <iframe
+                          [src]="safeUrl"
+                          [title]="item.title"
+                          class="w-full h-full border-0"
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups">
+                        </iframe>
+                      </div>
+                      <p class="text-[11px] text-text-secondary">
+                        If the embedded site does not display above due to browser security settings, use <strong>Open in new tab</strong>.
+                      </p>
+                    }
+                  </div>
+                }
+
+                <!-- 5. READING / TEXT LESSON -->
+                @else {
+                  <article class="rounded-xl border border-base-300 bg-base-100 p-6 sm:p-8 space-y-4 text-sm text-text-primary/90 leading-relaxed">
+                    <p>
+                      {{ item.learning?.summary || item.learning?.description || 'Read through the lesson material carefully and mark complete once you have finished.' }}
+                    </p>
+                    <p class="text-text-secondary text-xs leading-relaxed">
+                      Self-paced guidance: Take your time reviewing the concepts above. When you are confident with the key principles, select <strong>Mark complete</strong> below to record your progress and continue through the course outline.
+                    </p>
+                  </article>
+                }
+
+                <!-- Learning Summary (for video/audio/link) -->
+                @if ((isVideoItem(item) || isAudioItem(item) || isLinkItem(item)) && (item.learning?.summary || item.learning?.description)) {
+                  <div class="pt-3 border-t border-base-300/70">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">Lesson summary</h3>
+                    <p class="text-sm text-text-secondary leading-relaxed">
+                      {{ item.learning?.summary || item.learning?.description }}
+                    </p>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- ============================================================= -->
+            <!-- INLINE 4-STAGE ASSESSMENT PLAYER                              -->
+            <!-- ============================================================= -->
+            @else if (item.family === 'assessment') {
+              @let gradingMode = item.assessment?.gradingMode || 'auto';
+              @let passMark = item.assessment?.passingScorePercent ?? 70;
+              @let maxAttempts = getMaxAttempts(item);
+              @let attemptsUsed = getAttemptsUsed(item);
+              @let latestAttempt = getLatestAttempt(item);
+
+              <div class="p-6 space-y-6">
+
+                <!-- STAGE 1: BRIEF -->
+                @if (assessmentStage() === 'brief') {
+                  <div class="space-y-5">
+                    <div class="space-y-2">
+                      <span class="text-xs font-semibold text-tenant-600 dark:text-tenant-400">
+                        {{ gradingMode === 'manual' ? 'Instructor-graded assessment' : 'System-graded assessment' }}
+                      </span>
+                      <h3 class="text-xl font-bold text-text-primary">{{ item.title }}</h3>
+                      <p class="text-sm text-text-secondary leading-relaxed">
+                        {{ item.assessment?.instructions || 'Complete this assessment to verify your mastery of the section material.' }}
+                      </p>
+                    </div>
+
+                    <!-- Clean Metadata Row -->
+                    <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-y border-base-300 text-xs">
+                      <div>
+                        <dt class="text-text-secondary">Format</dt>
+                        <dd class="font-bold text-text-primary mt-0.5 tabular-nums">
+                          {{ gradingMode === 'manual' ? 'Written response' : (activeAssessmentQuestions().length + ' questions') }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-text-secondary">Time limit</dt>
+                        <dd class="font-bold text-text-primary mt-0.5 tabular-nums">
+                          {{ formatDuration(item.assessment?.durationMinutes || 15) }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-text-secondary">Pass mark</dt>
+                        <dd class="font-bold text-text-primary mt-0.5 tabular-nums">{{ passMark }}%</dd>
+                      </div>
+                      <div>
+                        <dt class="text-text-secondary">Attempts</dt>
+                        <dd class="font-bold text-text-primary mt-0.5 tabular-nums">{{ attemptsUsed }} of {{ maxAttempts }} used</dd>
+                      </div>
+                    </dl>
+
+                    <div class="text-xs text-text-secondary flex items-start gap-2">
+                      <span class="material-symbols-outlined text-base text-tenant-600 shrink-0">info</span>
+                      <span>
+                        Passing this assessment counts toward your course completion requirement
+                        @if (isSequentialProgression()) {
+                          and unlocks subsequent sections
+                        }. Your answers are saved automatically while you work.
+                      </span>
+                    </div>
+
+                    <div>
+                      <button
+                        type="button"
+                        (click)="startAssessment(false)"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-base">play_arrow</span>
+                        <span>Start assessment</span>
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                <!-- STAGE 2: IN PROGRESS -->
+                @else if (assessmentStage() === 'in_progress') {
+                  <div class="space-y-5">
+                    <!-- Timer & Progress Header -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-base-200/60 border border-base-300">
+                      <div class="text-xs font-semibold text-text-primary tabular-nums">
+                        @if (gradingMode === 'manual') {
+                          Written response &middot; Draft saved automatically
+                        } @else {
+                          Answered {{ getAnsweredQuestionsCount(item) }} of {{ activeAssessmentQuestions().length }} questions
+                        }
+                      </div>
+                      <div
+                        class="inline-flex items-center gap-1.5 text-xs font-bold tabular-nums"
+                        [class]="remainingSeconds() < 120 ? 'text-rose-600 dark:text-rose-400' : 'text-text-primary'">
+                        <span class="material-symbols-outlined text-base">timer</span>
+                        <span>{{ formatMediaTime(remainingSeconds()) }} remaining</span>
+                      </div>
+                    </div>
+
+                    @if (gradingMode === 'manual') {
+                      <!-- Manual Assignment Written Submission -->
+                      <div class="space-y-4">
+                        @if (item.assessment?.rubricCriteria && item.assessment!.rubricCriteria!.length > 0) {
+                          <div class="p-4 rounded-xl border border-base-300 bg-base-200/30 space-y-1.5">
+                            <div class="text-xs font-bold text-text-primary">Evaluation criteria</div>
+                            <ul class="list-disc pl-5 text-xs text-text-secondary space-y-1">
+                              @for (crit of item.assessment!.rubricCriteria!; track crit) {
+                                <li>{{ crit }}</li>
+                              }
+                            </ul>
+                          </div>
+                        }
+
+                        <div class="space-y-1.5">
+                          <label class="text-xs font-bold text-text-primary block">Your response</label>
+                          <textarea
+                            rows="7"
+                            [ngModel]="itemProg.draftWrittenResponse || ''"
+                            (ngModelChange)="updateWrittenResponse($event)"
+                            placeholder="Write your response clearly. Your draft is saved automatically if you navigate away and return."
+                            class="w-full px-4 py-3 rounded-xl border border-base-300 bg-base-100 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500/30 focus:border-tenant-500">
+                          </textarea>
+                        </div>
+                      </div>
+                    } @else {
+                      <!-- System-Marked MCQ Questions -->
+                      <div class="space-y-5">
+                        @for (q of activeAssessmentQuestions(); track q.id; let qIdx = $index) {
+                          <div class="p-5 rounded-xl border border-base-300 bg-base-100 space-y-3">
+                            <div class="flex items-start justify-between gap-3">
+                              <p class="text-sm font-bold text-text-primary leading-snug">
+                                <span class="text-text-secondary mr-1.5 tabular-nums">{{ qIdx + 1 }}.</span>
+                                {{ q.question }}
+                              </p>
+                              <span class="text-[11px] text-text-secondary font-medium shrink-0 tabular-nums">{{ q.points }} pts</span>
+                            </div>
+
+                            <div class="space-y-2">
+                              @for (opt of q.options; track opt; let oIdx = $index) {
+                                @let isSelected = (itemProg.draftAnswers || {})[q.id] === oIdx;
+                                <button
+                                  type="button"
+                                  (click)="selectQuestionOption(q.id, oIdx)"
+                                  [class.border-tenant-500]="isSelected"
+                                  [class.bg-tenant-50]="isSelected"
+                                  [class.dark:bg-tenant-950/40]="isSelected"
+                                  [class.border-base-300]="!isSelected"
+                                  class="w-full px-4 py-3 rounded-xl border text-left text-xs font-medium text-text-primary hover:border-tenant-400 transition-colors flex items-center gap-3 cursor-pointer">
+                                  <span
+                                    class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 text-[10px] font-bold"
+                                    [class.bg-tenant-600]="isSelected"
+                                    [class.border-tenant-600]="isSelected"
+                                    [class.text-white]="isSelected"
+                                    [class.border-base-300]="!isSelected">
+                                    {{ ['A', 'B', 'C', 'D', 'E'][oIdx] || (oIdx + 1) }}
+                                  </span>
+                                  <span>{{ opt }}</span>
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <!-- Submit / Confirmation Step -->
+                    @if (!showSubmitConfirm()) {
+                      <div class="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          (click)="requestSubmitAssessment()"
+                          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                          <span class="material-symbols-outlined text-base">task_alt</span>
+                          <span>Submit assessment</span>
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="p-4 rounded-xl border border-tenant-300 dark:border-tenant-800 bg-tenant-50/70 dark:bg-tenant-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="text-xs text-text-primary space-y-0.5">
+                          <div class="font-bold">Confirm submission</div>
+                          <p class="text-text-secondary">
+                            @if (gradingMode === 'manual') {
+                              Submit your written response for instructor review? This uses attempt {{ attemptsUsed + 1 }} of {{ maxAttempts }}.
+                            } @else {
+                              You answered {{ getAnsweredQuestionsCount(item) }} of {{ activeAssessmentQuestions().length }} questions. This uses attempt {{ attemptsUsed + 1 }} of {{ maxAttempts }}.
+                            }
+                          </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            (click)="cancelSubmitAssessment()"
+                            class="px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 text-xs font-semibold text-text-primary hover:bg-base-200 cursor-pointer">
+                            Keep reviewing
+                          </button>
+                          <button
+                            type="button"
+                            (click)="confirmSubmitAssessment()"
+                            class="px-4 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold cursor-pointer">
+                            Confirm submit
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+
+                <!-- STAGE 3 & 4: RESULT / RETAKE / EXHAUSTED -->
+                @else if (assessmentStage() === 'result' && latestAttempt) {
+                  <div class="space-y-5">
+
+                    <!-- Manual Assessment Pending Review Banner -->
+                    @if (latestAttempt.status === 'pending_review') {
+                      <div class="p-5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 space-y-2">
+                        <div class="flex items-center gap-2 text-indigo-800 dark:text-indigo-300 font-bold text-sm">
+                          <span class="material-symbols-outlined text-xl">hourglass_top</span>
+                          <span>Submitted &mdash; awaiting instructor review</span>
+                        </div>
+                        <p class="text-xs text-text-secondary leading-relaxed">
+                          Submitted on {{ latestAttempt.submittedAt }} (Attempt {{ latestAttempt.attemptNumber }} of {{ maxAttempts }}).
+                          You can continue with any other unlocked items in this course while an instructor reviews your submission.
+                        </p>
+                      </div>
+
+                      @if (latestAttempt.writtenResponse) {
+                        <div class="p-4 rounded-xl border border-base-300 bg-base-200/40 space-y-1.5">
+                          <div class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">Your submitted response</div>
+                          <p class="text-xs text-text-primary whitespace-pre-line leading-relaxed">{{ latestAttempt.writtenResponse }}</p>
+                        </div>
+                      }
+                    }
+
+                    <!-- System-Marked Result -->
+                    @else {
+                      <div
+                        class="p-5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        [class.border-emerald-300]="latestAttempt.status === 'passed'"
+                        [class.bg-emerald-50/70]="latestAttempt.status === 'passed'"
+                        [class.dark:bg-emerald-950/30]="latestAttempt.status === 'passed'"
+                        [class.dark:border-emerald-800]="latestAttempt.status === 'passed'"
+                        [class.border-rose-300]="latestAttempt.status === 'failed'"
+                        [class.bg-rose-50/70]="latestAttempt.status === 'failed'"
+                        [class.dark:bg-rose-950/30]="latestAttempt.status === 'failed'"
+                        [class.dark:border-rose-800]="latestAttempt.status === 'failed'">
+                        <div class="space-y-1">
+                          <div class="flex items-center gap-2">
+                            <span
+                              class="material-symbols-outlined text-2xl"
+                              [class.text-emerald-600]="latestAttempt.status === 'passed'"
+                              [class.text-rose-600]="latestAttempt.status === 'failed'">
+                              {{ latestAttempt.status === 'passed' ? 'verified' : 'cancel' }}
+                            </span>
+                            <h3 class="text-lg font-extrabold text-text-primary">
+                              {{ latestAttempt.status === 'passed' ? 'Passed' : 'Not passed' }}
+                            </h3>
+                          </div>
+                          <p class="text-xs text-text-secondary tabular-nums">
+                            Attempt {{ latestAttempt.attemptNumber }} of {{ maxAttempts }} &middot;
+                            {{ latestAttempt.correctCount }} of {{ latestAttempt.totalQuestions }} correct &middot;
+                            Pass mark {{ passMark }}%
+                          </p>
+                        </div>
+
+                        <div class="text-left sm:text-right">
+                          <div class="text-3xl font-extrabold tabular-nums text-text-primary">
+                            {{ latestAttempt.scorePercent }}%
+                          </div>
+                          <div class="text-[11px] text-text-secondary">{{ latestAttempt.submittedAt }}</div>
+                        </div>
+                      </div>
+
+                      <!-- Stage 4: Retake or Exhausted -->
+                      @if (latestAttempt.status === 'failed') {
+                        @if (canRetakeAssessment(item)) {
+                          <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-base-300 bg-base-200/40">
+                            <div class="text-xs text-text-secondary tabular-nums">
+                              You have <strong class="text-text-primary">{{ maxAttempts - attemptsUsed }}</strong> retake attempt(s) remaining.
+                            </div>
+                            <button
+                              type="button"
+                              (click)="startAssessment(true)"
+                              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold cursor-pointer">
+                              <span class="material-symbols-outlined text-base">refresh</span>
+                              <span>Retake assessment</span>
+                            </button>
+                          </div>
+                        } @else {
+                          <div class="p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20 text-xs text-rose-800 dark:text-rose-300 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base">block</span>
+                            <span>
+                              <strong>Not passed &mdash; no attempts remaining.</strong>
+                              Best score: <span class="tabular-nums">{{ getBestScore(item) }}%</span> (required {{ passMark }}%).
+                            </span>
+                          </div>
+                        }
+                      }
+
+                      <!-- Answer Breakdown -->
+                      <div class="space-y-3 pt-1">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-text-secondary">Question review</h4>
+                        @for (q of activeAssessmentQuestions(); track q.id; let qIdx = $index) {
+                          @let chosen = latestAttempt.answers[q.id];
+                          @let isRight = chosen === q.correctAnswerIndex;
+                          <div class="p-4 rounded-xl border border-base-300 bg-base-100 space-y-1.5 text-xs">
+                            <div class="flex items-start justify-between gap-2">
+                              <span class="font-bold text-text-primary">{{ qIdx + 1 }}. {{ q.question }}</span>
+                              <span
+                                class="font-bold shrink-0"
+                                [class.text-emerald-600]="isRight"
+                                [class.text-rose-600]="!isRight">
+                                {{ isRight ? 'Correct' : 'Incorrect' }}
+                              </span>
+                            </div>
+                            <p class="text-text-secondary">
+                              Your answer: <strong class="text-text-primary">{{ chosen !== undefined ? q.options[chosen] : 'Not answered' }}</strong>
+                            </p>
+                            @if (!isRight && q.explanation) {
+                              <p class="text-text-secondary">{{ q.explanation }}</p>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- ============================================================= -->
+            <!-- PLAYER FOOTER BAR (MARK COMPLETE + PREVIOUS / NEXT)           -->
+            <!-- ============================================================= -->
+            <div class="px-6 py-4 border-t border-base-300 bg-base-200/30 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                (click)="goToPreviousItem()"
+                [disabled]="!previousEntry()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-text-primary transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-base">arrow_back</span>
+                <span>Previous</span>
+              </button>
+
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <!-- Self-Reported Completion Button for Readings, PDFs, Documents & Links -->
+                @if (isSelfReportedLearningItem(item)) {
+                  @if (!itemProg.completed) {
+                    <button
+                      type="button"
+                      (click)="markCurrentItemComplete()"
+                      class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer">
+                      <span class="material-symbols-outlined text-base">check_circle</span>
+                      <span>Mark complete</span>
+                    </button>
+                  } @else {
+                    <span class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      <span class="material-symbols-outlined text-base">check_circle</span>
+                      Completed
+                    </span>
+                  }
+                }
+
+                <!-- Next Item Button -->
+                @if (nextEntry()) {
+                  <button
+                    type="button"
+                    (click)="goToNextItem()"
+                    [disabled]="isNextEntryLocked()"
+                    [title]="isNextEntryLocked() ? (nextEntryLockReason() || 'Complete the current section first.') : 'Go to next item'"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-tenant-600 hover:bg-tenant-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer">
+                    <span>Next</span>
+                    <span class="material-symbols-outlined text-base">
+                      {{ isNextEntryLocked() ? 'lock' : 'arrow_forward' }}
+                    </span>
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+        }
+      </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. BELOW THE FOLD: ABOUT THIS COURSE                                  -->
+    <!-- ===================================================================== -->
+    <section class="rounded-2xl border border-base-300 bg-base-100 p-6 sm:p-8 shadow-xs space-y-8">
+      <div class="border-b border-base-300 pb-4">
+        <h2 class="text-lg font-extrabold text-text-primary">About this course</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Left Column: Description, Skills, Instructors -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="space-y-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary">Description</h3>
+            <p class="text-sm text-text-primary/90 leading-relaxed">{{ crs.description }}</p>
+          </div>
+
+          @if (resolvedSkills().length > 0) {
+            <div class="space-y-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary">Skills you will gain</h3>
+              <div class="divide-y divide-base-300/60 border border-base-300 rounded-xl overflow-hidden">
+                @for (skill of resolvedSkills(); track skill.name) {
+                  <div class="px-4 py-2.5 flex items-center justify-between gap-3 text-xs bg-base-100">
+                    <span class="font-semibold text-text-primary">{{ skill.name }}</span>
+                    <span class="text-text-secondary">{{ skill.cluster }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @if (courseInstructors().length > 0) {
+            <div class="space-y-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary">Instructors</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                @for (inst of courseInstructors(); track inst.id) {
+                  <div class="flex items-center gap-3 p-3 rounded-xl border border-base-300 bg-base-200/30">
+                    @if (inst.avatar) {
+                      <img [src]="inst.avatar" [alt]="inst.name" class="w-10 h-10 rounded-full object-cover shrink-0" />
+                    } @else {
+                      <div class="w-10 h-10 rounded-full bg-tenant-600/15 text-tenant-700 dark:text-tenant-300 font-bold text-xs flex items-center justify-center shrink-0">
+                        {{ inst.name.slice(0, 2).toUpperCase() }}
+                      </div>
+                    }
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-text-primary truncate">{{ inst.name }}</div>
+                      <div class="text-[11px] text-text-secondary truncate">{{ inst.title || inst.department }}</div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Right Column: What you need to pass & What you earn -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- What you need to pass -->
+          <div class="p-5 rounded-xl border border-base-300 bg-base-200/30 space-y-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary">What you need to pass</h3>
+            <p class="text-sm font-semibold text-text-primary">{{ evalState.plainLanguageRule }}</p>
+            @if (evalState.isCoursePassed) {
+              <p class="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 pt-1">
+                <span class="material-symbols-outlined text-sm">check_circle</span>
+                All passing requirements met.
+              </p>
+            } @else if (evalState.notEarnedReason) {
+              <p class="text-xs text-rose-700 dark:text-rose-400 flex items-start gap-1.5 pt-1">
+                <span class="material-symbols-outlined text-sm mt-0.5 shrink-0">info</span>
+                <span>{{ evalState.notEarnedReason }}</span>
+              </p>
+            }
+          </div>
+
+          <!-- What you earn -->
+          @if (creds.certificate || creds.badge) {
+            <div class="space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-text-secondary">What you earn</h3>
+
+              @if (creds.certificate; as cert) {
+                <div class="p-4 rounded-xl border border-base-300 bg-base-100 flex items-start justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-xl">workspace_premium</span>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-text-primary">{{ cert.name }}</div>
+                      <div class="text-[11px] text-text-secondary mt-0.5">
+                        @if (evalState.isCoursePassed) {
+                          Earned on {{ progressMap().completedAt || 'Today' }}
+                        } @else if (evalState.notEarnedReason) {
+                          Not earned &middot; {{ evalState.notEarnedReason }}
+                        } @else {
+                          Certificate &middot; Unlocked when course requirements are met
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (evalState.isCoursePassed) {
+                    <button
+                      type="button"
+                      (click)="openCredentialModal(cert.credential)"
+                      class="px-3 py-1.5 rounded-lg bg-tenant-600 hover:bg-tenant-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">
+                      View
+                    </button>
+                  } @else {
+                    <span class="text-[11px] font-semibold shrink-0" [class]="evalState.notEarnedReason ? 'text-rose-600 dark:text-rose-400' : 'text-text-secondary'">
+                      {{ evalState.notEarnedReason ? 'Not earned' : 'Locked' }}
+                    </span>
+                  }
+                </div>
+              }
+
+              @if (creds.badge; as badge) {
+                <div class="p-4 rounded-xl border border-base-300 bg-base-100 flex items-start justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-xl">military_tech</span>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-text-primary">{{ badge.name }}</div>
+                      <div class="text-[11px] text-text-secondary mt-0.5">
+                        @if (evalState.isCoursePassed) {
+                          Earned on {{ progressMap().completedAt || 'Today' }}
+                        } @else if (evalState.notEarnedReason) {
+                          Not earned &middot; {{ evalState.notEarnedReason }}
+                        } @else {
+                          Badge &middot; Unlocked when course requirements are met
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (evalState.isCoursePassed) {
+                    <button
+                      type="button"
+                      (click)="openCredentialModal(badge.credential)"
+                      class="px-3 py-1.5 rounded-lg bg-tenant-600 hover:bg-tenant-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">
+                      View
+                    </button>
+                  } @else {
+                    <span class="text-[11px] font-semibold shrink-0" [class]="evalState.notEarnedReason ? 'text-rose-600 dark:text-rose-400' : 'text-text-secondary'">
+                      {{ evalState.notEarnedReason ? 'Not earned' : 'Locked' }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Earned Credential Preview Modal -->
+    @if (previewCredential()) {
+      <app-certificate-preview-modal
+        [credential]="previewCredential()!"
+        (close)="previewCredential.set(null)">
+      </app-certificate-preview-modal>
+    }
+  }
+</div>

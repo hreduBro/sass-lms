@@ -144,10 +144,10 @@ import { TRAINEE_PERSONAS, TraineePersona } from '../../../models/trainee-plan.m
             <div class="shrink-0 flex items-center gap-3">
               @if (!hero.isLocked) {
                 <a 
-                  [routerLink]="['/my-plans', hero.planId]"
+                  [routerLink]="hero.component.type === 'Course' ? ['/my-plans', hero.planId, 'course', hero.component.id] : ['/my-plans', hero.planId]"
                   class="px-5 py-3 rounded-2xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg cursor-pointer transform hover:-translate-y-0.5">
                   <span class="material-symbols-outlined text-base">play_arrow</span>
-                  <span>{{ hero.state === 'In progress' ? 'Resume Interactive Module' : 'Start Next Activity' }}</span>
+                  <span>{{ hero.state === 'In progress' ? 'Resume Course' : 'Start Next Activity' }}</span>
                 </a>
               } @else {
                 <a 

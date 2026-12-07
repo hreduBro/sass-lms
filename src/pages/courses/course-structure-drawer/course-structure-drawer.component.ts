@@ -42,15 +42,12 @@ import { CourseEntity, CourseStructureNode, CourseContentItem, summarizeCourseMe
             <div class="p-4 rounded-2xl bg-base-200/60 border border-base-300 space-y-3">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2.5">
-                  <span class="px-2.5 py-1 rounded-lg bg-tenant-500 text-white font-bold text-xs font-mono">
-                    {{ crs.structureConfig.layerCount }}-Tier
-                  </span>
                   <div>
                     <span class="text-xs font-bold text-text-primary">
-                      {{ crs.structureConfig.layerLabels.join(' → ') }}
+                      Curriculum Outline Summary
                     </span>
                     <p class="text-[11px] text-text-secondary tabular-nums">
-                      {{ metrics.totalNodes }} node(s) &bull; {{ metrics.learningCount }} learning &bull; {{ metrics.assessmentCount }} assessments &bull; {{ formatDuration(crs.durationMinutes) }}
+                      {{ metrics.totalNodes }} section(s) &bull; {{ metrics.learningCount }} learning &bull; {{ metrics.assessmentCount }} assessments &bull; {{ formatDuration(crs.durationMinutes) }}
                     </p>
                   </div>
                 </div>

@@ -78,6 +78,68 @@
     </nav>
   </div>
 
+  <!-- CR-09: Always-visible Assessment Settings Bar (applies to every path: System, Manual Within, Manual Outside) -->
+  @if (!isSurvey()) {
+    <div class="px-6 py-4 bg-white dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-base-300">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+        <div class="space-y-1">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Duration (Minutes)
+          </label>
+          <input
+            type="number"
+            min="1"
+            [ngModel]="timeLimitMinutes()"
+            (ngModelChange)="updateDurationInput($event)"
+            placeholder="Blank = Untimed"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-tenant-500 focus:outline-none" />
+          <p class="text-[10px] text-slate-400">Time limit for the assessment (leave blank for untimed).</p>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Allowed Attempts <span class="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            min="1"
+            max="99"
+            [ngModel]="attemptsAllowed()"
+            (ngModelChange)="attemptsAllowed.set($event)"
+            class="w-full px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-tenant-500 focus:outline-none"
+            [class.border-rose-400]="attemptsAllowed() < 1"
+            [class.border-slate-300]="attemptsAllowed() >= 1"
+            [class.dark:border-slate-700]="attemptsAllowed() >= 1" />
+          <p class="text-[10px]" [class.text-rose-600]="attemptsAllowed() < 1" [class.text-slate-400]="attemptsAllowed() >= 1">
+            {{ attemptsAllowed() < 1 ? 'Allowed attempts must be at least 1.' : 'How many times a trainee may sit it (min 1).' }}
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Pass Mark (%) <span class="text-rose-500">*</span>
+          </label>
+          <div class="relative">
+            <input
+              type="number"
+              min="0"
+              max="100"
+              [ngModel]="passMarkPercent()"
+              (ngModelChange)="passMarkPercent.set($event)"
+              class="w-full px-3.5 py-2 pr-8 rounded-xl border bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-tenant-500 focus:outline-none"
+              [class.border-rose-400]="passMarkPercent() < 0 || passMarkPercent() > 100 || passMarkPercent() === null"
+              [class.border-slate-300]="passMarkPercent() >= 0 && passMarkPercent() <= 100"
+              [class.dark:border-slate-700]="passMarkPercent() >= 0 && passMarkPercent() <= 100" />
+            <span class="absolute right-3 top-2 text-slate-400 font-bold text-xs">%</span>
+          </div>
+          <p class="text-[10px]" [class.text-rose-600]="passMarkPercent() < 0 || passMarkPercent() > 100" [class.text-slate-400]="passMarkPercent() >= 0 && passMarkPercent() <= 100">
+            {{ (passMarkPercent() < 0 || passMarkPercent() > 100) ? 'Pass mark must be between 0 and 100.' : 'Source of truth — read-only in Courses & Offline Trainings.' }}
+          </p>
+        </div>
+      </div>
+    </div>
+  }
+
   <div class="p-6 sm:p-8">
 
     <!-- ========================================================================= -->
@@ -369,31 +431,31 @@
               <!-- Attempts -->
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-2xs">
                 <label class="block text-xs font-bold text-slate-900 dark:text-white">
-                  Attempts Allowed
+                  Allowed Attempts <span class="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
                   max="99"
                   [ngModel]="attemptsAllowed()"
                   (ngModelChange)="attemptsAllowed.set($event)"
                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-tenant-500 focus:outline-none font-bold" />
-                <p class="text-[11px] text-slate-400">Set to 0 for unlimited retakes</p>
+                <p class="text-[11px] text-slate-400">Minimum 1 attempt required (CR-09)</p>
               </div>
 
-              <!-- Time Limit -->
+              <!-- Duration -->
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 shadow-2xs">
                 <label class="block text-xs font-bold text-slate-900 dark:text-white">
-                  Time Limit (Minutes)
+                  Duration (Minutes)
                 </label>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
                   [ngModel]="timeLimitMinutes()"
-                  (ngModelChange)="timeLimitMinutes.set($event)"
+                  (ngModelChange)="updateDurationInput($event)"
                   placeholder="Untimed"
                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-tenant-500 focus:outline-none font-bold" />
-                <p class="text-[11px] text-slate-400">Leave blank or 0 for an untimed assessment</p>
+                <p class="text-[11px] text-slate-400">Leave blank for an untimed assessment</p>
               </div>
             </div>
           </div>
@@ -610,15 +672,21 @@
                       <span class="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {{ mapInternalToV3Type(q.type) }}
                       </span>
-                      @if (!isSurvey() && q.difficulty) {
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-md font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          {{ q.difficulty }}
+                      @if (!isSurvey() && q.points) {
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-tenant-50 dark:bg-tenant-950/50 text-tenant-700 dark:text-tenant-300">
+                          {{ q.points }}m
                         </span>
                       }
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {{ q.authorAttachment ? (q.text || q.authorAttachment.fileName) : (q.text || 'Untitled question prompt...') }}
                     </p>
+                    @if (getQuestionValidationIssue(q); as issue) {
+                      <span class="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                        <span class="material-symbols-outlined text-[12px]">error</span>
+                        <span>{{ issue }}</span>
+                      </span>
+                    }
                   </div>
 
                   <!-- Actions (Up, Down, Delete) -->
@@ -669,19 +737,19 @@
                   <span class="text-sm font-bold text-slate-900 dark:text-white">Question #{{ activeQuestionIndex()! + 1 }}</span>
                 </div>
 
-                <!-- Type Selector -->
+                <!-- Type Selector (CR-09) -->
                 <div class="flex items-center gap-2">
-                  <label class="text-xs font-semibold text-slate-500">Format:</label>
+                  <label class="text-xs font-semibold text-slate-500">Question Type:</label>
                   <app-custom-select
-                    class="w-44 max-w-full"
+                    class="w-48 max-w-full"
                     [options]="availableQuestionTypes()"
                     [value]="mapInternalToV3Type(activeQ.type)"
-                    (valueChange)="updateActiveQuestion({ type: mapV3TypeToInternal($event), manualGraded: markingMethodSig() === 'manual' || $event === 'Q&A' || $event === 'File upload' })"
+                    (valueChange)="changeActiveQuestionType($event)"
                     [clearable]="false"
                     [searchable]="false"
                     size="sm"
                     dropdownAlign="right"
-                    placeholder="Select format">
+                    placeholder="Select type">
                   </app-custom-select>
                 </div>
               </div>
@@ -925,18 +993,27 @@
                   }
                 </div>
 
-                <!-- Options & Answer Key for Single Choice / Multiple Choice -->
+                <!-- Options & Answer Key for Single Choice / Multiple Choice (CR-09) -->
                 @if (mapInternalToV3Type(activeQ.type) === 'Single choice' || mapInternalToV3Type(activeQ.type) === 'Multiple choice') {
                   <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <div class="flex items-center justify-between">
-                      <label class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <span>Options &amp; Answer Key</span>
-                        @if (!isSurvey()) { <span class="text-rose-500">*</span> }
-                      </label>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <span>
+                            {{ mapInternalToV3Type(activeQ.type) === 'Single choice' ? 'Options & Correct Answer (Radio — Exactly 1)' : 'Options & Correct Answers (Checkboxes — 1 or More)' }}
+                          </span>
+                          @if (!isSurvey()) { <span class="text-rose-500">*</span> }
+                        </label>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {{ mapInternalToV3Type(activeQ.type) === 'Single choice'
+                            ? 'Select the radio button beside the single correct answer.'
+                            : 'Check one or more boxes for every correct option.' }}
+                        </p>
+                      </div>
                       <button
                         type="button"
                         (click)="addOption()"
-                        class="text-xs text-tenant-600 hover:text-tenant-700 font-bold flex items-center gap-1 cursor-pointer">
+                        class="px-3 py-1.5 rounded-xl bg-tenant-50 dark:bg-tenant-950/40 text-tenant-700 dark:text-tenant-300 hover:bg-tenant-100 text-xs font-bold flex items-center gap-1 cursor-pointer">
                         <span class="material-symbols-outlined text-xs">add</span>
                         <span>Add Option</span>
                       </button>
@@ -944,25 +1021,34 @@
 
                     <div class="space-y-2">
                       @for (opt of activeQ.options || []; track opt.optionId; let oIdx = $index) {
-                        <div class="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
+                        <div
+                          class="flex items-center gap-2.5 p-2.5 rounded-xl border shadow-2xs transition-colors"
+                          [class]="opt.correct
+                            ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'">
                           @if (!isSurvey()) {
                             <input
                               [type]="mapInternalToV3Type(activeQ.type) === 'Single choice' ? 'radio' : 'checkbox'"
                               [name]="'correctOpt_' + activeQ.questionId"
                               [checked]="opt.correct"
                               (change)="toggleOptionCorrect(oIdx, mapInternalToV3Type(activeQ.type) === 'Multiple choice')"
-                              class="text-tenant-600 focus:ring-tenant-500 ml-1.5 cursor-pointer"
-                              title="Mark correct option" />
+                              class="text-emerald-600 focus:ring-emerald-500 ml-1 cursor-pointer"
+                              [title]="mapInternalToV3Type(activeQ.type) === 'Single choice' ? 'Mark as the single correct answer' : 'Toggle as a correct answer'" />
                           }
+                          <span class="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                            {{ getOptionLetter(oIdx) }}
+                          </span>
                           <input
                             type="text"
                             [value]="opt.text"
                             (input)="updateOptionText(oIdx, $any($event.target).value)"
-                            class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none" />
+                            placeholder="Enter option text..."
+                            class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-tenant-500" />
                           <button
                             type="button"
+                            [disabled]="(activeQ.options || []).length <= 2"
                             (click)="removeOption(oIdx)"
-                            class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            class="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                             title="Remove option">
                             <span class="material-symbols-outlined text-sm">close</span>
                           </button>
@@ -972,18 +1058,51 @@
                   </div>
                 }
 
-                <!-- Fill in the Blank -->
+                <!-- Fill in the Blank: Repeatable Accepted Answers List (CR-09) -->
                 @if (mapInternalToV3Type(activeQ.type) === 'Fill in the blank') {
-                  <div class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                      Accepted Blank Answers (Comma-separated)
-                    </label>
-                    <input
-                      type="text"
-                      [value]="(activeQ.acceptedBlankAnswers || []).join(', ')"
-                      (input)="updateAcceptedBlanks($any($event.target).value)"
-                      placeholder="e.g. Dhaka, Chittagong, Sylhet"
-                      class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none" />
+                  <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <span>Accepted Answers</span>
+                          <span class="text-rose-500">*</span>
+                        </label>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Add one or more acceptable text responses. Matching rule: <strong>case-insensitive &amp; trimmed</strong> of surrounding spaces.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="addAcceptedBlank()"
+                        class="px-3 py-1.5 rounded-xl bg-tenant-50 dark:bg-tenant-950/40 text-tenant-700 dark:text-tenant-300 hover:bg-tenant-100 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                        <span class="material-symbols-outlined text-xs">add</span>
+                        <span>Add Accepted Answer</span>
+                      </button>
+                    </div>
+
+                    <div class="space-y-2">
+                      @for (ans of (activeQ.acceptedBlankAnswers && activeQ.acceptedBlankAnswers.length > 0 ? activeQ.acceptedBlankAnswers : ['']); track $index; let bIdx = $index) {
+                        <div class="flex items-center gap-2">
+                          <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                            {{ bIdx + 1 }}
+                          </span>
+                          <input
+                            type="text"
+                            [value]="ans"
+                            (input)="updateAcceptedBlankAt(bIdx, $any($event.target).value)"
+                            placeholder="Type an accepted response (e.g. dual custody)..."
+                            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-tenant-500" />
+                          <button
+                            type="button"
+                            [disabled]="(activeQ.acceptedBlankAnswers?.length || 1) <= 1"
+                            (click)="removeAcceptedBlankAt(bIdx)"
+                            class="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            title="Remove accepted answer">
+                            <span class="material-symbols-outlined text-sm">close</span>
+                          </button>
+                        </div>
+                      }
+                    </div>
                   </div>
                 }
 

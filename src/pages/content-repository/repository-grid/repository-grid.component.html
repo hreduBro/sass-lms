@@ -1,73 +1,110 @@
 <div class="space-y-6 pb-16">
   
   <!-- ========================================================================= -->
-  <!-- 1. WORKSPACE HEADER & SCOPE BANNER                                        -->
+  <!-- 1. WORKSPACE HEADER & SCOPE BANNER (CR-01 & CR-02)                        -->
   <!-- ========================================================================= -->
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
-      <div class="flex items-center gap-2 mb-1">
-        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-tenant-100 dark:bg-tenant-950/80 text-tenant-700 dark:text-tenant-300 border border-tenant-200 dark:border-tenant-800">
-          Centralized Content Store
-        </span>
-        <span class="text-xs text-text-secondary">
-          Organization: <strong class="font-bold text-text-primary">{{ activeOrg().name }}</strong>
-          &bull; LMS: <strong class="text-text-primary">{{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}</strong>
-        </span>
-      </div>
+      @if (activeKindDef(); as kindDef) {
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <a
+            routerLink="/content-repository"
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-base-200 hover:bg-base-300 text-text-secondary hover:text-text-primary transition-colors">
+            <span class="material-symbols-outlined text-xs">arrow_back</span>
+            <span>All Content Repository</span>
+          </a>
+          <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-tenant-100 dark:bg-tenant-950/80 text-tenant-700 dark:text-tenant-300 border border-tenant-200 dark:border-tenant-800">
+            {{ kindDef.family }} Repository
+          </span>
+          <span class="text-xs text-text-secondary">
+            LMS: <strong class="text-text-primary">{{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}</strong>
+          </span>
+        </div>
 
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight flex items-center gap-2.5">
-        <span class="material-symbols-outlined text-tenant-600 dark:text-tenant-400 text-3xl">folder_special</span>
-        <span>Content Repository & Sharing</span>
-      </h1>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight flex items-center gap-2.5">
+          <span class="material-symbols-outlined text-tenant-600 dark:text-tenant-400 text-3xl">{{ kindDef.icon }}</span>
+          <span>{{ kindDef.label }}</span>
+        </h1>
 
-      <p class="text-xs sm:text-sm text-text-secondary mt-0.5">
-        Manage reusable learning & assessment items. Referenced live across Plans, Phases, and Courses without duplication.
-      </p>
+        <p class="text-xs sm:text-sm text-text-secondary mt-0.5">
+          {{ kindDef.description }}
+        </p>
+      } @else {
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-tenant-100 dark:bg-tenant-950/80 text-tenant-700 dark:text-tenant-300 border border-tenant-200 dark:border-tenant-800">
+            Centralized Content Store
+          </span>
+          <span class="text-xs text-text-secondary">
+            Organization: <strong class="font-bold text-text-primary">{{ activeOrg().name }}</strong>
+            &bull; LMS: <strong class="text-text-primary">{{ activeLms()?.basicInfo?.lmsName || 'Current LMS' }}</strong>
+          </span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight flex items-center gap-2.5">
+          <span class="material-symbols-outlined text-tenant-600 dark:text-tenant-400 text-3xl">folder_special</span>
+          <span>Content Repository &amp; Sharing</span>
+        </h1>
+
+        <p class="text-xs sm:text-sm text-text-secondary mt-0.5">
+          Manage reusable learning &amp; assessment items. Referenced live across Plans, Phases, and Courses without duplication.
+        </p>
+      }
     </div>
 
-    <!-- Top-Right Actions (CR-01: Create Content Dropdown) -->
+    <!-- Top-Right Actions (CR-02: Direct Create New on per-kind page; CR-01 dropdown on main grid) -->
     <div class="relative flex items-center gap-2.5 flex-wrap" (click)="$event.stopPropagation()">
-      <button
-        type="button"
-        id="btn-create-repo-item"
-        (click)="toggleCreateDropdown($event)"
-        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 transition-all cursor-pointer">
-        <span class="material-symbols-outlined text-lg">add_circle</span>
-        <span>Create Content</span>
-        <span
-          class="material-symbols-outlined text-base transition-transform duration-150"
-          [class.rotate-180]="isCreateDropdownOpen()">
-          expand_more
-        </span>
-      </button>
+      @if (activeKind(); as kind) {
+        <button
+          type="button"
+          id="btn-create-new-kind-item"
+          (click)="navigateToCreate(kind)"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-lg">add</span>
+          <span>Create New</span>
+        </button>
+      } @else {
+        <button
+          type="button"
+          id="btn-create-repo-item"
+          (click)="toggleCreateDropdown($event)"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-tenant-500/20 transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-lg">add_circle</span>
+          <span>Create Content</span>
+          <span
+            class="material-symbols-outlined text-base transition-transform duration-150"
+            [class.rotate-180]="isCreateDropdownOpen()">
+            expand_more
+          </span>
+        </button>
 
-      @if (isCreateDropdownOpen()) {
-        <div
-          class="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-base-100 dark:bg-slate-900 border border-base-300 dark:border-slate-700 shadow-2xl p-2 z-50 animate-in fade-in duration-150">
-          <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-tertiary border-b border-base-200 dark:border-slate-800 mb-1">
-            Select Content Kind
-          </div>
-          <div class="space-y-0.5">
-            @for (kindDef of createContentKinds; track kindDef.kind) {
-              <button
-                type="button"
-                (click)="navigateToCreate(kindDef.kind)"
-                class="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-base-200/80 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group">
-                <div class="w-8 h-8 rounded-xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 flex items-center justify-center shrink-0 group-hover:bg-tenant-500 group-hover:text-white transition-colors">
-                  <span class="material-symbols-outlined text-base">{{ kindDef.icon }}</span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-xs font-bold text-text-primary group-hover:text-tenant-600 dark:group-hover:text-tenant-400">
-                    {{ kindDef.label }}
+        @if (isCreateDropdownOpen()) {
+          <div
+            class="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-base-100 dark:bg-slate-900 border border-base-300 dark:border-slate-700 shadow-2xl p-2 z-50 animate-in fade-in duration-150">
+            <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-tertiary border-b border-base-200 dark:border-slate-800 mb-1">
+              Open Content Kind Page
+            </div>
+            <div class="space-y-0.5">
+              @for (kindDef of createContentKinds; track kindDef.kind) {
+                <button
+                  type="button"
+                  (click)="navigateToKindListing(kindDef.kind)"
+                  class="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-base-200/80 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group">
+                  <div class="w-8 h-8 rounded-xl bg-tenant-50 dark:bg-tenant-950/50 text-tenant-600 dark:text-tenant-400 flex items-center justify-center shrink-0 group-hover:bg-tenant-500 group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-base">{{ kindDef.icon }}</span>
                   </div>
-                  <div class="text-[10px] text-text-secondary line-clamp-1 mt-0.5">
-                    {{ kindDef.description }}
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-text-primary group-hover:text-tenant-600 dark:group-hover:text-tenant-400">
+                      {{ kindDef.label }}
+                    </div>
+                    <div class="text-[10px] text-text-secondary line-clamp-1 mt-0.5">
+                      {{ kindDef.description }}
+                    </div>
                   </div>
-                </div>
-              </button>
-            }
+                </button>
+              }
+            </div>
           </div>
-        </div>
+        }
       }
     </div>
   </div>
@@ -233,18 +270,20 @@
           }
         </div>
 
-        <!-- Question Bank Quick View Toggle (§3.2) -->
-        <button
-          type="button"
-          (click)="toggleQuestionBankView()"
-          class="px-3.5 py-2.5 rounded-2xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-2xs active:scale-95"
-          [class]="isQuestionBankView()
-            ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-            : 'bg-slate-50 hover:bg-slate-100 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-900/60 dark:bg-purple-950/30'"
-          title="Question Bank View: Assessments and questions only">
-          <span class="material-symbols-outlined text-base">quiz</span>
-          <span>Question Bank View</span>
-        </button>
+        <!-- Question Bank Quick View Toggle (Main Repository Grid only) -->
+        @if (!activeKind()) {
+          <button
+            type="button"
+            (click)="toggleQuestionBankView()"
+            class="px-3.5 py-2.5 rounded-2xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-2xs active:scale-95"
+            [class]="isQuestionBankView()
+              ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+              : 'bg-slate-50 hover:bg-slate-100 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-900/60 dark:bg-purple-950/30'"
+            title="Question Bank View: Assessments and questions only">
+            <span class="material-symbols-outlined text-base">quiz</span>
+            <span>Question Bank View</span>
+          </button>
+        }
 
         <!-- Filter Option Button (Like LMS Grid) -->
         <button
@@ -317,29 +356,31 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
-          <!-- 1. Family -->
-          <app-filter-section title="1. Content Family">
-            <div class="flex flex-col gap-1.5">
-              @for (fam of familyOptions; track fam.value) {
-                <label class="flex items-center gap-2 text-xs text-text-primary cursor-pointer p-1 rounded-lg hover:bg-white dark:hover:bg-base-200 transition-colors">
-                  <input
-                    type="radio"
-                    name="filter_family"
-                    [value]="fam.value"
-                    [checked]="selectedFamily() === fam.value"
-                    (change)="selectedFamily.set(fam.value)"
-                    class="text-tenant-500 focus:ring-tenant-500 cursor-pointer" />
-                  <span [class.font-bold]="selectedFamily() === fam.value">{{ fam.label }}</span>
-                </label>
-              }
-            </div>
-          </app-filter-section>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5" [class.lg:grid-cols-5]="!activeKind()" [class.lg:grid-cols-4]="!!activeKind()">
+          <!-- 1. Family (Main Grid only) -->
+          @if (!activeKind()) {
+            <app-filter-section title="1. Content Family">
+              <div class="flex flex-col gap-1.5">
+                @for (fam of familyOptions; track fam.value) {
+                  <label class="flex items-center gap-2 text-xs text-text-primary cursor-pointer p-1 rounded-lg hover:bg-white dark:hover:bg-base-200 transition-colors">
+                    <input
+                      type="radio"
+                      name="filter_family"
+                      [value]="fam.value"
+                      [checked]="selectedFamily() === fam.value"
+                      (change)="selectedFamily.set(fam.value)"
+                      class="text-tenant-500 focus:ring-tenant-500 cursor-pointer" />
+                    <span [class.font-bold]="selectedFamily() === fam.value">{{ fam.label }}</span>
+                  </label>
+                }
+              </div>
+            </app-filter-section>
+          }
 
           <!-- 2. Content Type -->
-          <app-filter-section title="2. Content Type">
+          <app-filter-section [title]="activeKind() ? '1. Content Type' : '2. Content Type'">
             <div class="flex flex-col gap-1.5 max-h-52 overflow-y-auto pr-1">
-              @for (typ of typeOptions; track typ.value) {
+              @for (typ of effectiveTypeOptions(); track typ.value) {
                 <label class="flex items-center gap-2 text-xs text-text-primary cursor-pointer p-1 rounded-lg hover:bg-white dark:hover:bg-base-200 transition-colors">
                   <input
                     type="radio"
@@ -797,17 +838,45 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="9" class="py-12 text-center text-text-secondary">
+                <td colspan="10" class="py-12 text-center text-text-secondary">
                   <div class="flex flex-col items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">folder_off</span>
-                    <span class="font-bold text-sm text-text-primary">No repository items match your filters</span>
-                    <span class="text-xs text-text-tertiary">Try clearing your search query or reset active filters.</span>
-                    <button
-                      type="button"
-                      (click)="resetFilters()"
-                      class="mt-2 px-3.5 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold cursor-pointer">
-                      Reset Filters
-                    </button>
+                    @if (activeKindDef(); as kindDef) {
+                      <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">{{ kindDef.icon }}</span>
+                      @if (hasActiveFilters()) {
+                        <span class="font-bold text-sm text-text-primary">No {{ kindDef.label }} items match your filters</span>
+                        <span class="text-xs text-text-tertiary">Try clearing your search query or resetting active filters.</span>
+                      } @else {
+                        <span class="font-bold text-sm text-text-primary">No {{ kindDef.label }} content yet.</span>
+                        <span class="text-xs text-text-tertiary">Get started by creating your first {{ kindDef.label.toLowerCase() }} item.</span>
+                      }
+                      <div class="mt-2 flex items-center gap-2">
+                        @if (hasActiveFilters()) {
+                          <button
+                            type="button"
+                            (click)="resetFilters()"
+                            class="px-3.5 py-2 rounded-xl border border-base-300 text-text-primary hover:bg-base-200 text-xs font-semibold cursor-pointer">
+                            Reset Filters
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          (click)="navigateToCreate(kindDef.kind)"
+                          class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                          <span class="material-symbols-outlined text-sm">add</span>
+                          <span>Create New</span>
+                        </button>
+                      </div>
+                    } @else {
+                      <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">folder_off</span>
+                      <span class="font-bold text-sm text-text-primary">No repository items match your filters</span>
+                      <span class="text-xs text-text-tertiary">Try clearing your search query or reset active filters.</span>
+                      <button
+                        type="button"
+                        (click)="resetFilters()"
+                        class="mt-2 px-3.5 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold cursor-pointer">
+                        Reset Filters
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>
@@ -919,6 +988,15 @@
                   <span class="material-symbols-outlined text-base">event</span>
                 </button>
               }
+              @if (isOutsideSystemPaper(item)) {
+                <button
+                  type="button"
+                  (click)="openPrintModal(item)"
+                  class="p-1 rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                  title="Print Question Paper">
+                  <span class="material-symbols-outlined text-base">print</span>
+                </button>
+              }
             </div>
 
             @if (isOwner(item) && item.status === 'Draft') {
@@ -932,6 +1010,47 @@
             }
           </div>
 
+        </div>
+      } @empty {
+        <div class="md:col-span-2 lg:col-span-3 py-14 px-6 rounded-3xl bg-white dark:bg-base-100 border border-slate-200/80 dark:border-base-300 text-center">
+          <div class="flex flex-col items-center justify-center gap-2">
+            @if (activeKindDef(); as kindDef) {
+              <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">{{ kindDef.icon }}</span>
+              @if (hasActiveFilters()) {
+                <span class="font-bold text-sm text-text-primary">No {{ kindDef.label }} items match your filters</span>
+                <span class="text-xs text-text-tertiary">Try clearing your search query or resetting active filters.</span>
+              } @else {
+                <span class="font-bold text-sm text-text-primary">No {{ kindDef.label }} content yet.</span>
+                <span class="text-xs text-text-tertiary">Get started by creating your first {{ kindDef.label.toLowerCase() }} item.</span>
+              }
+              <div class="mt-2 flex items-center gap-2">
+                @if (hasActiveFilters()) {
+                  <button
+                    type="button"
+                    (click)="resetFilters()"
+                    class="px-3.5 py-2 rounded-xl border border-base-300 text-text-primary hover:bg-base-200 text-xs font-semibold cursor-pointer">
+                    Reset Filters
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="navigateToCreate(kindDef.kind)"
+                  class="px-4 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm">add</span>
+                  <span>Create New</span>
+                </button>
+              </div>
+            } @else {
+              <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">folder_off</span>
+              <span class="font-bold text-sm text-text-primary">No repository items match your filters</span>
+              <button
+                type="button"
+                (click)="resetFilters()"
+                class="mt-2 px-3.5 py-2 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-semibold cursor-pointer">
+                Reset Filters
+              </button>
+            }
+          </div>
         </div>
       }
     </div>

@@ -66,12 +66,12 @@ export class AssessmentBuilderComponent {
     () => this.markingMethodSig() === 'manual' && this.manualLocationSig() === 'outside_system'
   );
 
-  // 4 internal sub-steps
-  currentPart = signal<1 | 2 | 3 | 4>(1);
+  // 4 internal sub-steps (default to Question Studio so CR-09 settings + questions appear immediately)
+  currentPart = signal<1 | 2 | 3 | 4>(3);
   readonly studioSections = [
-    { id: 1, label: 'Basic Info', icon: 'info' },
-    { id: 2, label: 'Scoring & Rules', icon: 'tune' },
-    { id: 3, label: 'Question Studio', icon: 'quiz' },
+    { id: 3, label: 'Questions', icon: 'quiz' },
+    { id: 2, label: 'Settings & Rules', icon: 'tune' },
+    { id: 1, label: 'Instructions & Modes', icon: 'info' },
     { id: 4, label: 'Preview', icon: 'visibility' }
   ] as const;
 
@@ -113,12 +113,11 @@ export class AssessmentBuilderComponent {
   ];
 
   availableQuestionTypes = computed<V3QuestionType[]>(() => {
-    if (this.markingMethodSig() === 'system') {
+    // CR-09: System marking and Manual outside-system use the exact three CR-09 question types
+    if (this.markingMethodSig() === 'system' || this.isOutsideSystemPaper()) {
       return ['Single choice', 'Multiple choice', 'Fill in the blank'];
     }
-    if (this.isOutsideSystemPaper()) {
-      return ['Single choice', 'Multiple choice', 'Fill in the blank', 'Q&A'];
-    }
+    // CR-08: Manual marking taken within the system preserves all existing question formats
     return this.questionTypes;
   });
 
@@ -351,6 +350,53 @@ export class AssessmentBuilderComponent {
     );
   }
 
+  changeActiveQuestionType(newV3Type: V3QuestionType) {
+    const idx = this.activeQuestionIndex();
+    if (idx === null || idx < 0 || idx >= this.questions().length) return;
+    const current = this.questions()[idx];
+    const mapped = this.mapV3TypeToInternal(newV3Type);
+    const isManual =
+      this.markingMethodSig() === 'manual' ||
+      newV3Type === 'Q&A' ||
+      newV3Type === 'File upload';
+
+    const patch: Partial<AssessmentQuestion> = {
+      type: mapped,
+      manualGraded: isManual
+    };
+
+    if (newV3Type === 'Single choice' || newV3Type === 'Multiple choice') {
+      let opts = current.options && current.options.length >= 2
+        ? current.options.map(o => ({ ...o }))
+        : [
+            { optionId: `opt-${Date.now()}-1`, text: 'Option A', correct: true },
+            { optionId: `opt-${Date.now()}-2`, text: 'Option B', correct: false },
+            { optionId: `opt-${Date.now()}-3`, text: 'Option C', correct: false },
+            { optionId: `opt-${Date.now()}-4`, text: 'Option D', correct: false }
+          ];
+
+      if (newV3Type === 'Single choice') {
+        // Ensure exactly one option is marked correct when switching to Single choice
+        const firstCorrectIdx = opts.findIndex(o => o.correct);
+        opts = opts.map((o, i) => ({
+          ...o,
+          correct: i === (firstCorrectIdx >= 0 ? firstCorrectIdx : 0)
+        }));
+      }
+      patch.options = opts;
+    } else if (newV3Type === 'Fill in the blank') {
+      patch.options = [];
+      patch.acceptedBlankAnswers =
+        current.acceptedBlankAnswers && current.acceptedBlankAnswers.length > 0
+          ? [...current.acceptedBlankAnswers]
+          : [''];
+    } else {
+      patch.options = [];
+    }
+
+    this.updateActiveQuestion(patch);
+  }
+
   // Options management for choice questions
   addOption() {
     const idx = this.activeQuestionIndex();
@@ -369,6 +415,7 @@ export class AssessmentBuilderComponent {
     const idx = this.activeQuestionIndex();
     if (idx === null) return;
     const q = this.questions()[idx];
+    if ((q.options || []).length <= 2) return;
     const opts = (q.options || []).filter((_, i) => i !== optIndex);
     this.updateActiveQuestion({ options: opts });
   }
@@ -395,10 +442,68 @@ export class AssessmentBuilderComponent {
     this.updateActiveQuestion({ options: opts });
   }
 
-  // Fill in the blank answers
-  updateAcceptedBlanks(raw: string) {
-    const blanks = raw.split(',').map(s => s.trim()).filter(Boolean);
-    this.updateActiveQuestion({ acceptedBlankAnswers: blanks });
+  // CR-09: Repeatable accepted answers list for Fill in the blank
+  addAcceptedBlank() {
+    const idx = this.activeQuestionIndex();
+    if (idx === null) return;
+    const q = this.questions()[idx];
+    const current = q.acceptedBlankAnswers && q.acceptedBlankAnswers.length > 0 ? q.acceptedBlankAnswers : [''];
+    this.updateActiveQuestion({ acceptedBlankAnswers: [...current, ''] });
+  }
+
+  updateAcceptedBlankAt(blankIdx: number, value: string) {
+    const idx = this.activeQuestionIndex();
+    if (idx === null) return;
+    const q = this.questions()[idx];
+    const current = [...(q.acceptedBlankAnswers && q.acceptedBlankAnswers.length > 0 ? q.acceptedBlankAnswers : [''])];
+    current[blankIdx] = value;
+    this.updateActiveQuestion({ acceptedBlankAnswers: current });
+  }
+
+  removeAcceptedBlankAt(blankIdx: number) {
+    const idx = this.activeQuestionIndex();
+    if (idx === null) return;
+    const q = this.questions()[idx];
+    const current = [...(q.acceptedBlankAnswers || [])];
+    if (current.length <= 1) {
+      this.updateActiveQuestion({ acceptedBlankAnswers: [''] });
+      return;
+    }
+    this.updateActiveQuestion({ acceptedBlankAnswers: current.filter((_, i) => i !== blankIdx) });
+  }
+
+  updateDurationInput(raw: unknown) {
+    if (raw === '' || raw === null || raw === undefined) {
+      this.timeLimitMinutes.set(null);
+      return;
+    }
+    const num = Number(raw);
+    this.timeLimitMinutes.set(isNaN(num) || num <= 0 ? null : Math.round(num));
+  }
+
+  getQuestionValidationIssue(q: AssessmentQuestion): string | null {
+    if (!q.text?.trim() && !q.authorAttachment) return 'Missing prompt';
+    const v3Type = this.mapInternalToV3Type(q.type);
+    if (!this.isSurvey()) {
+      if (v3Type === 'Single choice') {
+        const opts = (q.options || []).filter(o => o.text.trim().length > 0);
+        if (opts.length < 2) return 'Needs 2+ options';
+        const correct = opts.filter(o => o.correct).length;
+        if (correct !== 1) return 'Select 1 correct answer';
+      } else if (v3Type === 'Multiple choice') {
+        const opts = (q.options || []).filter(o => o.text.trim().length > 0);
+        if (opts.length < 2) return 'Needs 2+ options';
+        if (!opts.some(o => o.correct)) return 'Mark >=1 correct answer';
+      } else if (v3Type === 'Fill in the blank') {
+        const accepted = (q.acceptedBlankAnswers || []).map(a => a.trim()).filter(Boolean);
+        if (accepted.length === 0) return 'Add accepted answer';
+      }
+    }
+    return null;
+  }
+
+  getOptionLetter(index: number): string {
+    return String.fromCharCode(65 + index);
   }
 
   resamplePreview() {

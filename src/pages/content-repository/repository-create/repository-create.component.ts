@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -36,6 +37,7 @@ import { StepperComponent, StepItem } from '../../../components/stepper/stepper.
 import { DatePickerComponent } from '../../../components/date-picker/date-picker.component';
 import { CustomSelectComponent, SelectOption } from '../../../components/custom-select/custom-select.component';
 import { CustomSwitchComponent } from '../../../components/custom-switch/custom-switch.component';
+import { AssessmentPrintModalComponent } from '../../../components/assessment-print-modal/assessment-print-modal.component';
 
 interface UploadedFileState {
   fileName: string;
@@ -57,7 +59,8 @@ interface UploadedFileState {
     StepperComponent,
     DatePickerComponent,
     CustomSelectComponent,
-    CustomSwitchComponent
+    CustomSwitchComponent,
+    AssessmentPrintModalComponent
   ],
   templateUrl: './repository-create.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -67,8 +70,10 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
   public lms = inject(LmsDataService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private sanitizer = inject(DomSanitizer);
 
   private querySub?: Subscription;
+  private linkFormSub?: Subscription;
   private uploadTimer: ReturnType<typeof setInterval> | null = null;
 
   // Edit mode tracking
@@ -94,10 +99,10 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
   });
 
   wizardSteps = computed<StepItem[]>(() => [
-    { id: 1, label: 'Basic Info', sublabel: 'Title, Description, Family & Type' },
-    { id: 2, label: this.step2Title(), sublabel: 'Content Payload & Rules' },
-    { id: 3, label: 'Sharing', sublabel: 'Multi-LMS Scope' },
-    { id: 4, label: 'Review & Save', sublabel: 'Draft or Publish' }
+    { id: 1, shortTitle: 'Basic Info', title: 'Basic Info', sublabel: 'Title, Description, Family & Type' },
+    { id: 2, shortTitle: this.step2Title(), title: this.step2Title(), sublabel: 'Content Payload & Rules' },
+    { id: 3, shortTitle: 'Sharing', title: 'Sharing', sublabel: 'Multi-LMS Scope' },
+    { id: 4, shortTitle: 'Review & Save', title: 'Review & Save', sublabel: 'Draft or Publish' }
   ]);
 
   // Step 1: Basic Information (CR-02 no thumbnail, CR-03 mandatory description, CR-04 required Family & Type)
@@ -138,19 +143,22 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
   manualDurationMinutes = signal<number | null>(null);
   pendingRetryFile: File | null = null;
 
-  // Step 2b: Embedded Link Form (CR-05)
+  // Step 2b: Embedded Link Form (CR-07)
   embeddedLinkForm: FormGroup;
+  embeddedUrlSignal = signal<string>('');
+  embeddedOpenModeSignal = signal<'embed' | 'new_tab'>('embed');
   embeddedOpenModeOptions: SelectOption[] = [
-    { value: 'embed', label: 'Embed inside learning player' },
-    { value: 'new_tab', label: 'Open in new browser tab' }
+    { value: 'embed', label: 'Embedded (inside learning player)' },
+    { value: 'new_tab', label: 'New tab (open in browser tab)' }
   ];
 
-  // Step 2c: Assessment Flow (CR-06)
+  // Step 2c: Assessment Flow (CR-08 & CR-09)
   markingMethod = signal<AssessmentMarkingMethod | null>(null);
   manualLocation = signal<ManualAssessmentLocation | null>(null);
   assessmentBuilderState = signal<V3AssessmentBuilderState | null>(null);
+  showReviewPrintModal = signal<boolean>(false);
 
-  // Step 2d: Question Bank Flow (CR-07)
+  // Step 2d: Question Bank Flow (CR-10)
   questionBankInitial = signal<QuestionBankConfig | null>(null);
   questionBankState = signal<QuestionBankBuilderState>({
     questions: [],
@@ -169,13 +177,13 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
   sisterLmsList = computed(() => {
     const activeLmsId = this.activeLms()?.id || this.lms.activeLmsId();
     const activeOrgId = this.activeOrg().id;
-    return this.lms.lmsInstances().filter(l => l.tenantId === activeOrgId && l.id !== activeLmsId);
+    return this.lms.lmsInstances().filter(l => l.organizationId === activeOrgId && l.id !== activeLmsId);
   });
 
   // Validation error store
   validationErrors = signal<Record<string, string>>({});
 
-  // Non-blocking Warnings (Section 7)
+  // Non-blocking Warnings (CR-06, CR-07, CR-09, CR-10)
   largeFileWarning = computed<string | null>(() => {
     const file = this.uploadedFile();
     const def = this.kindDef();
@@ -186,22 +194,68 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
     return null;
   });
 
+  embedHostBlocksIframe = computed<boolean>(() => {
+    if (this.contentKind() !== 'embedded_link') return false;
+    const rawUrl = this.embeddedUrlSignal().trim();
+    if (!rawUrl || !this.isValidHttpUrl(rawUrl)) return false;
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      const framingBlockHosts = [
+        'github.com',
+        'linkedin.com',
+        'www.linkedin.com',
+        'facebook.com',
+        'www.facebook.com',
+        'x.com',
+        'twitter.com',
+        'notion.so',
+        'www.notion.so',
+        'accounts.google.com',
+        'drive.google.com',
+        'docs.google.com',
+        'mail.google.com',
+        'login.microsoftonline.com'
+      ];
+      return framingBlockHosts.some(h => host === h || host.endsWith('.' + h));
+    } catch {
+      return false;
+    }
+  });
+
   embeddedHostWarning = computed<string | null>(() => {
     if (this.contentKind() !== 'embedded_link') return null;
-    const rawUrl = (this.embeddedLinkForm.get('url')?.value || '').trim();
+    const rawUrl = this.embeddedUrlSignal().trim();
     if (!rawUrl || !this.isValidHttpUrl(rawUrl)) return null;
     try {
       const parsed = new URL(rawUrl);
       const host = parsed.hostname.toLowerCase();
       if (parsed.protocol === 'http:') {
-        return `Unencrypted HTTP link (${host}) may be blocked inside HTTPS learning players or corporate networks.`;
+        return `Unencrypted HTTP link (${host}) is typically blocked from iframe embedding inside HTTPS learning players. Switch "Opens in" to New tab.`;
       }
-      const restrictedHosts = ['youtube.com', 'www.youtube.com', 'youtu.be', 'vimeo.com', 'facebook.com', 'docs.google.com', 'drive.google.com'];
-      if (restrictedHosts.some(h => host === h || host.endsWith('.' + h))) {
-        return `External host "${host}" may be restricted on some branch/field networks or block iframe embedding.`;
+      if (this.embedHostBlocksIframe()) {
+        return `Host "${host}" sets X-Frame-Options / CSP headers that block embedded previews. Switch "Opens in" to New tab so trainees can open it reliably.`;
       }
     } catch {
       return null;
+    }
+    return null;
+  });
+
+  embedPreviewSafeUrl = computed<SafeResourceUrl | null>(() => {
+    if (this.contentKind() !== 'embedded_link') return null;
+    if (this.embeddedOpenModeSignal() !== 'embed') return null;
+    if (this.embedHostBlocksIframe()) return null;
+    const raw = this.embeddedUrlSignal().trim();
+    if (!raw || !this.isValidHttpUrl(raw)) return null;
+    const embedUrl = this.toEmbeddableUrl(raw);
+    return this.sanitizer.bypassSecurityTrustResourceUrl(embedUrl);
+  });
+
+  assessmentLowCountWarning = computed<string | null>(() => {
+    if (this.contentKind() !== 'assessment') return null;
+    const count = this.assessmentBuilderState()?.questions?.length || 0;
+    if (count > 0 && count < 3) {
+      return `This assessment currently has only ${count} question(s). Adding at least 3 questions is recommended for reliable evaluation.`;
     }
     return null;
   });
@@ -219,13 +273,14 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
     const list: string[] = [];
     if (this.largeFileWarning()) list.push(this.largeFileWarning()!);
     if (this.embeddedHostWarning()) list.push(this.embeddedHostWarning()!);
+    if (this.assessmentLowCountWarning()) list.push(this.assessmentLowCountWarning()!);
     if (this.questionBankLowCountWarning()) list.push(this.questionBankLowCountWarning()!);
     return list;
   });
 
-  // Parsed host preview for Embedded link
+  // Parsed host preview for Embedded link (CR-07 reactive)
   parsedEmbeddedUrl = computed<{ valid: boolean; protocol: string; host: string; path: string } | null>(() => {
-    const raw = (this.embeddedLinkForm.get('url')?.value || '').trim();
+    const raw = this.embeddedUrlSignal().trim();
     if (!raw) return null;
     if (!this.isValidHttpUrl(raw)) {
       return { valid: false, protocol: '', host: '', path: '' };
@@ -258,6 +313,14 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
       openMode: ['embed', [Validators.required]]
     });
 
+    this.linkFormSub = this.embeddedLinkForm.valueChanges.subscribe(val => {
+      this.embeddedUrlSignal.set((val?.url || '').toString());
+      this.embeddedOpenModeSignal.set(val?.openMode === 'new_tab' ? 'new_tab' : 'embed');
+      if (val?.url) {
+        this.clearError('contentPayload');
+      }
+    });
+
     this.step3Form = this.fb.group({
       sharingMode: ['Private' as SharingMode, [Validators.required]]
     });
@@ -285,7 +348,34 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.querySub?.unsubscribe();
+    this.linkFormSub?.unsubscribe();
     this.clearUploadTimer();
+  }
+
+  switchEmbeddedToNewTab() {
+    this.embeddedLinkForm.patchValue({ openMode: 'new_tab' });
+    this.embeddedOpenModeSignal.set('new_tab');
+  }
+
+  private toEmbeddableUrl(raw: string): string {
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase();
+      if ((host === 'www.youtube.com' || host === 'youtube.com') && u.pathname === '/watch') {
+        const vid = u.searchParams.get('v');
+        if (vid) return `https://www.youtube.com/embed/${vid}`;
+      }
+      if (host === 'youtu.be' && u.pathname.length > 1) {
+        return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+      }
+      if ((host === 'vimeo.com' || host === 'www.vimeo.com') && /^\/\d+/.test(u.pathname)) {
+        const vid = u.pathname.replace('/', '');
+        return `https://player.vimeo.com/video/${vid}`;
+      }
+    } catch {
+      // fall through
+    }
+    return raw;
   }
 
   private clearUploadTimer() {
@@ -800,12 +890,75 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
         errs['manualLocation'] = 'Choose whether this manually marked assessment is taken within the system or outside the system.';
       }
       const bld = this.assessmentBuilderState();
+      const isSurvey = (this.step1Form.get('type')?.value || '') === 'Survey';
+
       if (!bld || !bld.questions || bld.questions.length === 0) {
         errs['contentPayload'] = 'Add at least one question in the Assessment Studio before continuing.';
       } else {
-        const emptyPrompt = bld.questions.some(q => !q.text?.trim() && !q.authorAttachment);
-        if (emptyPrompt) {
-          errs['contentPayload'] = 'Every question must have a question prompt (or attached task file).';
+        // CR-09 Blocking validation on settings (applied to every assessment path except unscored surveys)
+        if (!isSurvey) {
+          const passMark = Number(bld.passMarkPercent);
+          if (
+            bld.passMarkPercent === null ||
+            bld.passMarkPercent === undefined ||
+            String(bld.passMarkPercent).trim() === '' ||
+            isNaN(passMark) ||
+            passMark < 0 ||
+            passMark > 100
+          ) {
+            errs['contentPayload'] = 'Pass mark (%) is required and must be between 0 and 100.';
+          } else {
+            const attempts = Number(bld.attemptsAllowed);
+            if (
+              bld.attemptsAllowed === null ||
+              bld.attemptsAllowed === undefined ||
+              isNaN(attempts) ||
+              attempts < 1
+            ) {
+              errs['contentPayload'] = 'Allowed attempts must be at least 1.';
+            }
+          }
+        }
+
+        // CR-09 Blocking validation per question
+        if (!errs['contentPayload']) {
+          for (let i = 0; i < bld.questions.length; i++) {
+            const q = bld.questions[i];
+            const qNum = i + 1;
+            if (!q.text?.trim() && !q.authorAttachment) {
+              errs['contentPayload'] = `Question #${qNum} is missing its question text.`;
+              break;
+            }
+            const t = String(q.type || '');
+            const isSingle = t === 'singleSelect' || t === 'trueFalse' || t === 'Single choice';
+            const isMulti = t === 'multiSelect' || t === 'Multiple choice';
+            const isBlank = t === 'fillBlank' || t === 'shortText' || t === 'Fill in the blank';
+
+            if (isSingle || isMulti) {
+              const opts = (q.options || []).filter(o => (o.text || '').trim().length > 0);
+              if (opts.length < 2) {
+                errs['contentPayload'] = `Question #${qNum} (${isSingle ? 'Single choice' : 'Multiple choice'}) needs at least 2 non-empty options.`;
+                break;
+              }
+              if (!isSurvey) {
+                const correctCount = opts.filter(o => !!o.correct).length;
+                if (correctCount === 0) {
+                  errs['contentPayload'] = `Question #${qNum} (${isSingle ? 'Single choice' : 'Multiple choice'}) has no correct answer marked.`;
+                  break;
+                }
+                if (isSingle && correctCount > 1) {
+                  errs['contentPayload'] = `Question #${qNum} (Single choice) can only have one correct answer.`;
+                  break;
+                }
+              }
+            } else if (isBlank && !isSurvey) {
+              const accepted = (q.acceptedBlankAnswers || []).map(a => a.trim()).filter(Boolean);
+              if (accepted.length === 0) {
+                errs['contentPayload'] = `Question #${qNum} (Fill in the blank) requires at least one accepted answer.`;
+                break;
+              }
+            }
+          }
         }
       }
     } else if (kind === 'question_bank') {
@@ -1040,7 +1193,7 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
     } else {
       this.lms.createRepositoryItem(payload, true);
     }
-    this.router.navigate(['/content-repository']);
+    this.router.navigate(['/content-repository/kind', this.contentKind()]);
   }
 
   publish() {
@@ -1069,7 +1222,7 @@ export class RepositoryCreateComponent implements OnInit, OnDestroy {
     } else {
       this.lms.createRepositoryItem(payload, false);
     }
-    this.router.navigate(['/content-repository']);
+    this.router.navigate(['/content-repository/kind', this.contentKind()]);
   }
 
   // =========================================================================

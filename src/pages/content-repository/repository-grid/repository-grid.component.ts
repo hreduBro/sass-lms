@@ -1,4 +1,5 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -10,8 +11,12 @@ import {
   RepositoryItem,
   ContentFamily,
   ContentKind,
+  ContentKindDefinition,
   ContentType,
   CONTENT_KIND_DEFINITIONS,
+  getContentKindDefinition,
+  getContentKindForItem,
+  isOutsideSystemPaperAssessment,
   QuestionBankConfig,
   QuestionSetConfig,
   SharingMode,
@@ -48,12 +53,18 @@ export class RepositoryGridComponent implements OnInit {
   router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
+  private destroyRef = inject(DestroyRef);
 
-  // CR-01: Create Content dropdown state
+  // CR-01 & CR-02: Per-kind listing page state + Create Content dropdown
   readonly createContentKinds = CONTENT_KIND_DEFINITIONS;
   isCreateDropdownOpen = signal<boolean>(false);
+  activeKind = signal<ContentKind | null>(null);
+  activeKindDef = computed<ContentKindDefinition | null>(() => {
+    const kind = this.activeKind();
+    return kind ? getContentKindDefinition(kind) : null;
+  });
 
-  // CR-06: Printable paper modal state
+  // CR-08: Printable paper modal state
   itemToPrint = signal<RepositoryItem | null>(null);
 
   toggleCreateDropdown(event: Event) {
@@ -67,15 +78,18 @@ export class RepositoryGridComponent implements OnInit {
     }
   }
 
+  navigateToKindListing(kind: ContentKind) {
+    this.isCreateDropdownOpen.set(false);
+    this.router.navigate(['/content-repository/kind', kind]);
+  }
+
   navigateToCreate(kind: ContentKind) {
     this.isCreateDropdownOpen.set(false);
     this.router.navigate(['/content-repository/create'], { queryParams: { kind } });
   }
 
   isOutsideSystemPaper(item: RepositoryItem): boolean {
-    if (item.family !== 'Assessment') return false;
-    const cfg = item.contentConfig as QuestionSetConfig;
-    return cfg?.markingMethod === 'manual' && cfg?.manualLocation === 'outside_system';
+    return isOutsideSystemPaperAssessment(item);
   }
 
   isQuestionBankItem(item: RepositoryItem): boolean {
@@ -189,9 +203,17 @@ export class RepositoryGridComponent implements OnInit {
     return this.lmsData.activeOrgLmsInstances().filter(l => l.id !== currentId);
   });
 
+  // Base items scoped to active per-kind page (CR-02) or full repository grid
+  scopedRepositoryItems = computed<RepositoryItem[]>(() => {
+    const all = this.lmsData.activeLmsRepositoryItems();
+    const kind = this.activeKind();
+    if (!kind) return all;
+    return all.filter(item => getContentKindForItem(item) === kind);
+  });
+
   // KPI Metrics Computed
   kpiMetrics = computed(() => {
-    const items = this.lmsData.activeLmsRepositoryItems();
+    const items = this.scopedRepositoryItems();
     const currentLmsId = this.activeLmsId();
 
     const total = items.length;
@@ -304,15 +326,42 @@ export class RepositoryGridComponent implements OnInit {
     { value: 'title', label: 'Repository Name (A-Z)' }
   ];
 
+  // Narrow Type filter options to active kind when on a CR-02 per-kind page
+  effectiveTypeOptions = computed<SelectOption[]>(() => {
+    const def = this.activeKindDef();
+    if (!def) return this.typeOptions;
+    return [
+      { value: 'All', label: `All ${def.label} Types` },
+      ...def.allowedTypes.map(t => ({ value: t, label: t }))
+    ];
+  });
+
   ngOnInit() {
-    // Read route param for direct item detail view /content-repository/view/:id
-    const viewId = this.route.snapshot.paramMap.get('id');
-    if (viewId) {
-      const item = this.lmsData.repositoryItems().find(r => r.id === viewId);
-      if (item) {
-        this.selectedItemForView.set(item);
-      }
-    }
+    // Reactively bind to :kind and :id route params (CR-02 per-kind listing pages)
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const rawKind = params.get('kind');
+        const validKinds: ContentKind[] = ['audio', 'video', 'reading', 'embedded_link', 'assessment', 'question_bank'];
+        if (rawKind && (validKinds as string[]).includes(rawKind)) {
+          this.activeKind.set(rawKind as ContentKind);
+          this.isQuestionBankView.set(false);
+          this.appliedFamily.set('All');
+          this.appliedType.set('All');
+          this.draftFamily.set('All');
+          this.draftType.set('All');
+        } else {
+          this.activeKind.set(null);
+        }
+
+        const viewId = params.get('id');
+        if (viewId) {
+          const item = this.lmsData.repositoryItems().find(r => r.id === viewId);
+          if (item) {
+            this.selectedItemForView.set(item);
+          }
+        }
+      });
   }
 
   // Toggle Question Bank View Quick Filter (§3.2)
@@ -322,10 +371,10 @@ export class RepositoryGridComponent implements OnInit {
 
   // Filtered and Sorted Repository Items
   filteredItems = computed(() => {
-    const all = this.lmsData.activeLmsRepositoryItems();
+    const all = this.scopedRepositoryItems();
     const query = this.searchQuery().trim().toLowerCase();
-    const isQb = this.isQuestionBankView();
-    const fam = isQb ? 'Assessment' : this.appliedFamily();
+    const isQb = !this.activeKind() && this.isQuestionBankView();
+    const fam = isQb ? 'Assessment' : (this.activeKind() ? 'All' : this.appliedFamily());
     const typ = this.appliedType();
     const st = this.appliedStatus();
     const src = this.appliedSource();

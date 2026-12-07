@@ -152,7 +152,7 @@
     [showViewSwitcher]="true"
     [itemCountText]="'Showing ' + filteredCourses().length + ' of ' + allCourses().length + ' courses'"
     filterPanelTitle="FILTER COURSES"
-    filterPanelSubtitle="Filter by status, category, hierarchy layer depth, content family, sorting, and grading"
+    filterPanelSubtitle="Filter by status, category, content type, sorting, and grading"
     [emptyStateType]="emptyStateType()"
     emptyTitle="No courses available"
     emptyMessage="No curriculum courses have been created yet. Create your first reusable structured course to get started."
@@ -172,7 +172,7 @@
     itemLabel="courses">
 
     <!-- Filter Panel Drawer Projection -->
-    <div filter-panel class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs pt-1">
+    <div filter-panel class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs pt-1">
       <!-- Status Filter -->
       <div class="space-y-1.5">
         <label class="font-bold text-text-primary block">Status</label>
@@ -194,18 +194,6 @@
           (ngModelChange)="draftCategory.set($event)"
           [clearable]="true"
           placeholder="All">
-        </app-custom-select>
-      </div>
-
-      <!-- Layer Depth -->
-      <div class="space-y-1.5">
-        <label class="font-bold text-text-primary block">Layer Depth</label>
-        <app-custom-select
-          [options]="layerOptions"
-          [ngModel]="draftLayerCount()"
-          (ngModelChange)="draftLayerCount.set($event)"
-          [clearable]="true"
-          placeholder="All Depths">
         </app-custom-select>
       </div>
 
@@ -270,15 +258,6 @@
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-base-200 border border-base-300 text-text-primary">
           <span>Category: <strong>{{ selectedCategory() }}</strong></span>
           <button type="button" (click)="selectedCategory.set('All')" class="hover:text-rose-600 cursor-pointer">
-            <span class="material-symbols-outlined text-xs">close</span>
-          </button>
-        </span>
-      }
-
-      @if (selectedLayerCount() !== 'All') {
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-base-200 border border-base-300 text-text-primary">
-          <span>Tier: <strong>{{ selectedLayerCount() }}-Tier</strong></span>
-          <button type="button" (click)="selectedLayerCount.set('All')" class="hover:text-rose-600 cursor-pointer">
             <span class="material-symbols-outlined text-xs">close</span>
           </button>
         </span>
@@ -373,12 +352,8 @@
               </p>
             </div>
 
-            <!-- Hierarchy & Content Composition Metrics -->
-            <div class="grid grid-cols-3 gap-2 py-2 border-y border-base-300/80 text-xs text-center font-mono">
-              <div class="p-1.5 bg-base-200/50 rounded-xl">
-                <span class="text-[10px] text-text-secondary block">Depth</span>
-                <span class="font-bold text-text-primary">{{ crs.structureConfig.layerCount }}-Tier</span>
-              </div>
+            <!-- Content Composition Metrics (C-23: Depth removed) -->
+            <div class="grid grid-cols-2 gap-2 py-2 border-y border-base-300/80 text-xs text-center font-mono">
               <div class="p-1.5 bg-base-200/50 rounded-xl">
                 <span class="text-[10px] text-text-secondary block">Learning</span>
                 <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ metrics.learningCount }}</span>
@@ -409,6 +384,14 @@
 
               <!-- Quick Action Buttons -->
               <div class="flex items-center gap-1">
+                <!-- Open Trainee Learning Page (C-25) -->
+                <a
+                  [routerLink]="['/courses', crs.courseId, 'learn']"
+                  class="p-2 rounded-xl bg-base-200 hover:bg-emerald-600 hover:text-white text-emerald-600 dark:text-emerald-400 transition-colors cursor-pointer"
+                  title="Open Course Learning Page">
+                  <span class="material-symbols-outlined text-base">play_circle</span>
+                </a>
+
                 <!-- Structure View Button -->
                 <button
                   type="button"
@@ -444,11 +427,10 @@
               <th class="py-3.5 px-4 min-w-[240px] border-b border-base-300">Course Information</th>
               <th class="py-3.5 px-4 min-w-[140px] border-b border-base-300">Category</th>
               <th class="py-3.5 px-4 min-w-[100px] border-b border-base-300">Duration</th>
-              <th class="py-3.5 px-4 min-w-[100px] border-b border-base-300">Structure</th>
               <th class="py-3.5 px-4 min-w-[140px] border-b border-base-300">Composition</th>
               <th class="py-3.5 px-4 min-w-[120px] border-b border-base-300">Access</th>
               <th class="py-3.5 px-4 min-w-[130px] border-b border-base-300">Status</th>
-              <th class="py-3.5 px-4 text-right sticky right-0 bg-base-200 dark:bg-base-300 z-10 w-[140px] min-w-[140px] border-b border-l border-base-300 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">Actions</th>
+              <th class="py-3.5 px-4 text-right sticky right-0 bg-base-200 dark:bg-base-300 z-10 w-[160px] min-w-[160px] border-b border-l border-base-300 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -490,14 +472,7 @@
                   {{ formatDuration(crs.durationMinutes) }}
                 </td>
 
-                <!-- Hierarchy -->
-                <td class="py-3 px-4 border-b border-base-300/60">
-                  <span class="px-2 py-0.5 rounded bg-base-200 border border-base-300 font-mono text-[10px] font-bold">
-                    {{ crs.structureConfig.layerCount }}-Tier
-                  </span>
-                </td>
-
-                <!-- Composition -->
+                <!-- Composition (C-23: Structure depth column removed) -->
                 <td class="py-3 px-4 font-mono text-[11px] text-text-secondary border-b border-base-300/60">
                   <span class="text-emerald-700 dark:text-emerald-400 font-bold">{{ metrics.learningCount }}</span> Learn &bull;
                   <span class="text-indigo-700 dark:text-indigo-400 font-bold">{{ metrics.assessmentCount }}</span> Assess
@@ -534,8 +509,15 @@
                 </td>
 
                 <!-- Actions -->
-                <td class="py-3 px-4 text-right sticky right-0 bg-base-100 dark:bg-base-100 group-hover:bg-slate-50 dark:group-hover:bg-base-200 transition-colors z-10 w-[140px] min-w-[140px] border-b border-l border-base-300/60 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">
+                <td class="py-3 px-4 text-right sticky right-0 bg-base-100 dark:bg-base-100 group-hover:bg-slate-50 dark:group-hover:bg-base-200 transition-colors z-10 w-[160px] min-w-[160px] border-b border-l border-base-300/60 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)] dark:shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.4)]">
                   <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
+                    <a
+                      [routerLink]="['/courses', crs.courseId, 'learn']"
+                      class="p-1.5 rounded-lg bg-base-200 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-emerald-600 hover:text-emerald-700 transition-colors cursor-pointer"
+                      title="Open Course Learning Page">
+                      <span class="material-symbols-outlined text-base">play_circle</span>
+                    </a>
+
                     <button
                       type="button"
                       (click)="openStructureDrawer(crs)"

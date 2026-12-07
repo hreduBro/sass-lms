@@ -103,16 +103,21 @@ export interface PrintableQuestion {
           <div class="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 max-w-3xl mx-auto space-y-6">
             <!-- Header -->
             <div class="border-b-2 border-slate-900 pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div class="space-y-1">
-                <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500">
-                  {{ organizationName() }}
+              <div class="flex items-start gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-extrabold text-sm flex items-center justify-center shrink-0 tracking-tight">
+                  {{ getOrgMonogram() }}
                 </div>
-                <h1 class="text-xl font-extrabold text-slate-900 leading-tight">
-                  {{ assessmentTitle() || 'Untitled Paper Assessment' }}
-                </h1>
-                @if (assessmentCode()) {
-                  <div class="text-xs font-mono text-slate-500">Paper Code: {{ assessmentCode() }}</div>
-                }
+                <div class="space-y-1">
+                  <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500">
+                    {{ organizationName() }}
+                  </div>
+                  <h1 class="text-xl font-extrabold text-slate-900 leading-tight">
+                    {{ assessmentTitle() || 'Untitled Paper Assessment' }}
+                  </h1>
+                  @if (assessmentCode()) {
+                    <div class="text-xs font-mono text-slate-500">Paper Code: {{ assessmentCode() }}</div>
+                  }
+                </div>
               </div>
 
               <div class="shrink-0 grid grid-cols-2 gap-x-5 gap-y-1 text-xs border border-slate-300 rounded-xl px-4 py-2.5 bg-slate-50">
@@ -168,12 +173,24 @@ export interface PrintableQuestion {
                     </span>
                   </div>
 
-                  <!-- Options for MCQ / Choice questions -->
+                  <!-- Options for Single Choice (circle) / Multiple Choice (square checkbox) -->
                   @if (q.options && q.options.length > 0) {
                     <div class="pl-7 space-y-2 pt-1">
+                      @if (isMultiSelect(q.type)) {
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Multiple choice &mdash; tick all that apply
+                        </div>
+                      } @else {
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Single choice &mdash; circle one option
+                        </div>
+                      }
                       @for (opt of q.options; track opt.optionId; let oIdx = $index) {
                         <div class="flex items-start gap-2.5 text-xs text-slate-800">
-                          <span class="w-4 h-4 rounded-full border border-slate-500 inline-flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                          <span
+                            class="w-4 h-4 border border-slate-500 inline-flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5"
+                            [class.rounded-sm]="isMultiSelect(q.type)"
+                            [class.rounded-full]="!isMultiSelect(q.type)">
                             {{ getOptionLetter(oIdx) }}
                           </span>
                           <span class="leading-relaxed">{{ opt.text }}</span>
@@ -272,12 +289,24 @@ export class AssessmentPrintModalComponent {
     this.includeAnswerKey.set(this.defaultIncludeAnswerKey());
   }
 
+  getOrgMonogram(): string {
+    const words = (this.organizationName() || 'ORG').trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return (words[0] || 'ORG').slice(0, 3).toUpperCase();
+  }
+
   getOptionLetter(index: number): string {
     return String.fromCharCode(65 + index);
   }
 
+  isMultiSelect(type: string): boolean {
+    return type === 'multiSelect' || type === 'Multiple choice';
+  }
+
   isShortBlank(type: string): boolean {
-    return type === 'shortText' || type === 'Fill in the blank';
+    return type === 'fillBlank' || type === 'shortText' || type === 'Fill in the blank';
   }
 
   getAnswerKeySummary(q: PrintableQuestion): string {

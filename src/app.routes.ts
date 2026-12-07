@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
 import { authGuard } from './guards/auth.guard';
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { OrganizationDashboardComponent } from './pages/organization-dashboard/organization-dashboard.component';
 import { TenantsComponent } from './pages/tenants/tenants.component';
@@ -13,10 +14,8 @@ import { PlanDashboardComponent } from './pages/plans/plan-dashboard/plan-dashbo
 import { PlanCreateComponent } from './pages/plans/plan-create/plan-create.component';
 import { PlanDetailsComponent } from './pages/plans/plan-details/plan-details.component';
 import { CoursesComponent } from './pages/courses/courses.component';
-import { CoursePlayerComponent } from './pages/course-player/course-player.component';
 import { CourseTemplateGridComponent } from './pages/course-templates/template-grid/course-template-grid.component';
 import { CourseTemplateDashboardComponent } from './pages/course-templates/template-dashboard/course-template-dashboard.component';
-import { CourseTemplateCreateComponent } from './pages/course-templates/template-create/course-template-create.component';
 import { UsersComponent } from './pages/users/users.component';
 import { AnalyticsComponent } from './pages/analytics/analytics.component';
 import { CertificatesComponent } from './pages/certificates/certificates.component';
@@ -225,6 +224,13 @@ export const routes: Routes = [
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
   },
   {
+    path: 'my-plans/:planId/course/:componentId',
+    loadComponent: () => import('./pages/trainee/course-learning/trainee-course-learning.component').then(m => m.TraineeCourseLearningComponent),
+    title: 'Course Learning | Trainee Experience',
+    canActivate: [roleGuard],
+    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
+  },
+  {
     path: 'my-achievements',
     loadComponent: () => import('./pages/trainee/my-achievements/my-achievements.component').then(m => m.MyAchievementsComponent),
     title: 'My Achievements & Credentials | Trainee Experience',
@@ -306,6 +312,13 @@ export const routes: Routes = [
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   {
+    path: 'content-repository/kind/:kind',
+    loadComponent: () => import('./pages/content-repository/repository-grid/repository-grid.component').then(m => m.RepositoryGridComponent),
+    title: 'Content Repository | OneLMS',
+    canActivate: [roleGuard],
+    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
+  },
+  {
     path: 'content-repository/create',
     loadComponent: () => import('./pages/content-repository/repository-create/repository-create.component').then(m => m.RepositoryCreateComponent),
     title: 'Create Repository Item | OneLMS',
@@ -338,6 +351,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/courses/course-create/course-create.component').then(m => m.CourseCreateComponent), 
     title: 'Create Course | Multi-Tenant LMS',
     canActivate: [roleGuard],
+    canDeactivate: [unsavedChangesGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
@@ -345,6 +359,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/courses/course-create/course-create.component').then(m => m.CourseCreateComponent), 
     title: 'Edit Course | Multi-Tenant LMS',
     canActivate: [roleGuard],
+    canDeactivate: [unsavedChangesGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
   },
   { 
@@ -366,10 +381,11 @@ export const routes: Routes = [
   },
   { 
     path: 'courses/templates/edit/:id', 
-    component: CourseTemplateCreateComponent, 
-    title: 'Edit Course Template | Multi-Tenant LMS',
+    loadComponent: () => import('./pages/courses/course-create/course-create.component').then(m => m.CourseCreateComponent), 
+    title: 'Edit Course | Multi-Tenant LMS',
     canActivate: [roleGuard],
-    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'] }
+    canDeactivate: [unsavedChangesGuard],
+    data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'], editSource: 'template' }
   },
   { 
     path: 'courses', 
@@ -380,8 +396,8 @@ export const routes: Routes = [
   },
   { 
     path: 'courses/:id/learn', 
-    component: CoursePlayerComponent, 
-    title: 'Classroom Player | Multi-Tenant LMS',
+    loadComponent: () => import('./pages/trainee/course-learning/trainee-course-learning.component').then(m => m.TraineeCourseLearningComponent), 
+    title: 'Course Learning | Multi-Tenant LMS',
     canActivate: [roleGuard],
     data: { roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor', 'learner'] }
   },

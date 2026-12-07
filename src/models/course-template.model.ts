@@ -81,8 +81,9 @@ export interface CourseTemplate {
   structure: CourseTemplateStructure;
 
   status: CourseTemplateStatus;             // active | inactive | draft
-  sourceCourseId?: string;                  // provenance if saved-from-course (audit only!)
+  sourceCourseId?: string;                  // provenance if saved-from-course
   sourceCourseName?: string;
+  courseSnapshot?: any;                     // Full CourseEntity snapshot for C-22 / C-24 editing via creation stepper
   usedCount: number;                        // derived: # of courses created from this template
   visibility: CourseTemplateVisibility;
 

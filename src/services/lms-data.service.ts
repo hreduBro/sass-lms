@@ -7956,6 +7956,456 @@ export class LmsDataService {
     return duplicated;
   }
 
+  /**
+   * C-24: Resolves a full pre-filled CourseEntity for a CourseTemplate so clicking Edit
+   * in Course Templates opens the exact same course creation stepper pre-populated.
+   */
+  resolveCourseEntityForTemplate(templateId: string): CourseEntity | undefined {
+    const template = this.getCourseTemplateById(templateId);
+    if (!template) return undefined;
+
+    // 1. Prefer live linked CourseEntity if present
+    if (template.sourceCourseId) {
+      const linked = this.getCourseEntityById(template.sourceCourseId);
+      if (linked) {
+        return JSON.parse(JSON.stringify(linked));
+      }
+    }
+
+    // 2. Prefer saved full CourseEntity snapshot on the template
+    if (template.courseSnapshot) {
+      return JSON.parse(JSON.stringify(template.courseSnapshot));
+    }
+
+    // 3. Hydrate a complete CourseEntity from legacy blueprint CourseTemplate fields
+    const user = this.activeUser();
+    const tenant = this.activeTenant();
+    const lms = this.activeLms();
+    const today = formatDateDDMMYYYY(new Date());
+    const defaults = template.structure.structuralDefaults;
+    let totalDuration = 0;
+
+    const structureNodes: CourseStructureNode[] = (template.structure.modules || []).map((mod, mIdx) => {
+      const contentItems: CourseContentItem[] = (mod.contentSlots || []).map((slot, sIdx) => {
+        const mins = slot.estimatedMinutes || 15;
+        totalDuration += mins;
+        const isAssessment = slot.type === 'quiz' || slot.type === 'assignment';
+        const learningSubtype: 'video' | 'reading' | 'audio' | 'document' | 'interactive' =
+          slot.type === 'video' ? 'video' :
+          slot.type === 'interactive_lab' || slot.type === 'simulation' || slot.type === 'scorm' ? 'interactive' :
+          'reading';
+
+        return {
+          contentId: `cnt-${template.id}-${mIdx + 1}-${sIdx + 1}`,
+          title: slot.title,
+          family: isAssessment ? 'assessment' : 'learning',
+          contentSource: 'repository',
+          learning: isAssessment ? null : {
+            subtype: learningSubtype,
+            durationMinutes: mins,
+            summary: slot.description || `Core learning material for ${slot.title}.`,
+            mediaUrl: slot.type === 'video' ? 'https://www.w3schools.com/html/mov_bbb.mp4' : undefined,
+            contentHtml: slot.type !== 'video' ? `<p>${slot.description || `Study guide and reference material for ${slot.title}.`}</p>` : undefined,
+            downloadable: true
+          },
+          assessment: isAssessment ? {
+            subtype: slot.type === 'assignment' ? 'assignment' : 'quiz',
+            gradingMode: slot.type === 'assignment' ? 'manual' : 'auto',
+            passingScorePercent: defaults?.passingScorePercent || 80,
+            durationMinutes: mins,
+            instructions: slot.description || `Complete the assessment for ${slot.title}.`,
+            questions: slot.type === 'quiz' ? [
+              {
+                id: `q-${mIdx + 1}-${sIdx + 1}-1`,
+                question: `Which practice best aligns with "${slot.title}"?`,
+                options: [
+                  'Following verified organizational standards and documented procedures',
+                  'Skipping compliance validation steps to save time',
+                  'Relying solely on informal verbal guidance',
+                  'Deferring review until after program closure'
+                ],
+                correctAnswerIndex: 0,
+                points: 100
+              }
+            ] : undefined
+          } : null,
+          authors: [],
+          order: sIdx + 1
+        };
+      });
+
+      return {
+        nodeId: `node-${template.id}-${mIdx + 1}`,
+        layer: 1,
+        title: mod.title,
+        description: mod.description,
+        order: mIdx + 1,
+        instructorTags: [],
+        content: contentItems
+      };
+    });
+
+    const hasAssessment = structureNodes.some(n => (n.content || []).some(c => c.family === 'assessment'));
+    const hasManualAssessment = structureNodes.some(n => (n.content || []).some(c => c.family === 'assessment' && c.assessment?.gradingMode === 'manual'));
+
+    return {
+      courseId: template.sourceCourseId || `crs-tpl-${template.id}`,
+      code: template.code,
+      title: template.name,
+      description: (template.description || `Standardized curriculum course derived from ${template.name}.`).slice(0, 500),
+      ownerId: template.createdById || user.id,
+      ownerName: template.createdBy || user.name,
+      ownerEmail: user.email,
+      ownerAvatar: user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+      category: template.categoryTags?.[0] || 'Compliance & Security',
+      tags: template.categoryTags?.length ? [...template.categoryTags] : ['Template'],
+      difficulty: 'Intermediate',
+      durationMinutes: totalDuration || 60,
+      coverImage: '',
+      lmsId: template.lmsId || lms?.id || 'LMS-1972-01',
+      lmsName: template.lmsName || lms?.basicInfo?.lmsName || `${tenant.name} Academy`,
+      tenantId: template.organizationId || tenant.id,
+      structureConfig: {
+        layerCount: 1,
+        layerLabels: ['Module']
+      },
+      structure: structureNodes,
+      reviewsConfig: {
+        contentReviewsEnabled: true,
+        instructorReviewsEnabled: true,
+        scale: '5-star-likert',
+        allowComments: true
+      },
+      gradingPolicy: {
+        sectionProgression: defaults?.sequentialUnlock === false ? 'free' : 'sequential'
+      },
+      passingRule: {
+        completeAllContent: defaults?.completionTracking !== 'assessment_only' && defaults?.completionTracking !== 'final_assessment_only',
+        passAssessment: hasAssessment,
+        combinator: 'AND'
+      },
+      courseInstructors: hasManualAssessment ? [this.courseEntities()[0]?.courseInstructors?.[0] || {
+        id: 'inst-tanvir',
+        name: 'Tanvir Hossain',
+        email: 'tanvir.hossain@brac.net',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+        title: 'Lead Program Instructor',
+        department: 'Learning & Development',
+        specialization: ['Field Operations', 'Microfinance Governance']
+      }] : [],
+      courseAuthors: [],
+      userTagging: { accessType: 'open_to_all', taggedUserIds: [], batchIds: [] },
+      courseBatches: [],
+      publishFrom: template.createdAt ? template.createdAt.split(' ')[0] : today,
+      publishUntil: '',
+      skills: ['skl-001'],
+      badgeTemplateId: '',
+      badgeTemplateName: '',
+      certificateTemplateId: '',
+      certificateTemplateName: '',
+      version: {
+        versionNumber: template.version || 1,
+        label: `v${template.version || 1}.0`,
+        state: template.status === 'active' ? 'published-current' : 'draft',
+        publishedAt: template.updatedAt || today,
+        publishedBy: template.createdBy || user.name,
+        changeSummary: 'Loaded from course template library.',
+        lockedInPhasesCount: 0,
+        lockedPhaseNames: []
+      },
+      versionHistory: [],
+      status: template.status === 'active' ? 'published' : template.status === 'inactive' ? 'inactive' : 'draft',
+      usedInPlansCount: 0,
+      usedInPhasesCount: 0,
+      createdFromTemplateId: template.id,
+      createdFromTemplateName: template.name,
+      createdBy: template.createdBy || user.name,
+      createdById: template.createdById || user.id,
+      createdAt: template.createdAt ? template.createdAt.split(' ')[0] : today,
+      updatedAt: template.updatedAt ? template.updatedAt.split(' ')[0] : today
+    };
+  }
+
+  /**
+   * Helper to extract CourseTemplateModule[] from CourseStructureNode[] for template syncing
+   */
+  private extractTemplateModulesFromCourse(course: CourseEntity): CourseTemplateModule[] {
+    const extracted: CourseTemplateModule[] = (course.structure || []).map((node, mIdx) => {
+      const slots: CourseTemplateSlot[] = [];
+      const collectSlots = (n: CourseStructureNode) => {
+        if (n.content && n.content.length > 0) {
+          for (const item of n.content) {
+            let slotType: CourseSlotType = 'reading';
+            if (item.family === 'learning') {
+              if (item.learning?.subtype === 'video') slotType = 'video';
+              else if (item.learning?.subtype === 'interactive') slotType = 'interactive_lab';
+              else slotType = 'reading';
+            } else if (item.family === 'assessment') {
+              slotType = item.assessment?.subtype === 'assignment' ? 'assignment' : 'quiz';
+            }
+            slots.push({
+              slotId: `s-${mIdx + 1}-${slots.length + 1}`,
+              order: slots.length + 1,
+              title: item.title,
+              type: slotType,
+              required: true,
+              estimatedMinutes: item.learning?.durationMinutes || item.assessment?.durationMinutes || 15,
+              description: item.learning?.summary || item.assessment?.instructions || `Extracted from "${course.title}"`
+            });
+          }
+        }
+        if (n.children && n.children.length > 0) {
+          for (const child of n.children) {
+            collectSlots(child);
+          }
+        }
+      };
+      collectSlots(node);
+
+      return {
+        moduleId: `m-${String(mIdx + 1).padStart(2, '0')}`,
+        order: mIdx + 1,
+        title: node.title || `Section ${mIdx + 1}`,
+        description: node.description || `Extracted from ${course.title}`,
+        contentSlots: slots.length > 0 ? slots : [
+          { slotId: `s-${mIdx + 1}-01`, order: 1, title: 'Instructional Content', type: 'reading', required: true, estimatedMinutes: 15 }
+        ]
+      };
+    });
+
+    if (extracted.length === 0) {
+      extracted.push({
+        moduleId: 'm-01',
+        order: 1,
+        title: 'Section 1',
+        contentSlots: [
+          { slotId: 's-01', order: 1, title: 'Overview', type: 'reading', required: true, estimatedMinutes: 15 }
+        ]
+      });
+    }
+    return extracted;
+  }
+
+  /**
+   * C-22 & C-24: Unified save operation for the final step of CourseCreateComponent.
+   * - In create mode (C-22): saves & publishes the course entity AND saves it to Course Templates.
+   * - In edit mode (C-24): creates a new version (bumping version number & snapshotting history)
+   *   and updates both the CourseEntity and linked CourseTemplate safely.
+   */
+  saveCourseAndSyncTemplate(
+    coursePayload: Partial<CourseEntity>,
+    options: {
+      existingCourseId?: string | null;
+      existingTemplateId?: string | null;
+      isEditMode?: boolean;
+      changeSummary?: string;
+    } = {}
+  ): { success: boolean; course?: CourseEntity; template?: CourseTemplate; versionLabel?: string; errors?: string[] } {
+    const now = new Date();
+    const formattedDate = formatDateDDMMYYYY(now);
+    const timestampStr = `${formattedDate} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const user = this.activeUser();
+    const tenant = this.activeTenant();
+    const lms = this.activeLms();
+
+    let savedCourse: CourseEntity;
+
+    const existingCourse = options.existingCourseId ? this.getCourseEntityById(options.existingCourseId) : undefined;
+
+    if (options.isEditMode && existingCourse) {
+      // C-24 (Open Item 2 recommendation): Create a new version while preserving previous history
+      const prevVersionNum = existingCourse.version?.versionNumber || 1;
+      const nextVersionNum = prevVersionNum + 1;
+      const nextVersionLabel = `v${nextVersionNum}.0`;
+
+      const previousSnapshot: CourseVersionSnapshot = {
+        versionNumber: prevVersionNum,
+        label: existingCourse.version?.label || `v${prevVersionNum}.0`,
+        publishedAt: existingCourse.version?.publishedAt || existingCourse.updatedAt || formattedDate,
+        publishedBy: existingCourse.version?.publishedBy || existingCourse.createdBy || user.name,
+        changeSummary: existingCourse.version?.changeSummary || 'Previous version before edit.',
+        structureConfig: JSON.parse(JSON.stringify(existingCourse.structureConfig)),
+        structure: JSON.parse(JSON.stringify(existingCourse.structure)),
+        lockedInPhases: existingCourse.versionHistory?.[0]?.lockedInPhases || []
+      };
+
+      const hasPrevInHistory = (existingCourse.versionHistory || []).some(v => v.versionNumber === prevVersionNum);
+
+      savedCourse = {
+        ...existingCourse,
+        ...coursePayload,
+        courseId: existingCourse.courseId,
+        status: 'published',
+        version: {
+          versionNumber: nextVersionNum,
+          label: nextVersionLabel,
+          state: 'published-current',
+          publishedAt: timestampStr,
+          publishedBy: user.name,
+          changeSummary: options.changeSummary || `Updated via course editor (${nextVersionLabel}).`,
+          lockedInPhasesCount: existingCourse.version?.lockedInPhasesCount || 0,
+          lockedPhaseNames: existingCourse.version?.lockedPhaseNames || []
+        },
+        versionHistory: hasPrevInHistory
+          ? existingCourse.versionHistory
+          : [previousSnapshot, ...(existingCourse.versionHistory || [])],
+        updatedAt: formattedDate
+      };
+
+      this.courseEntities.update(list => list.map(c => c.courseId === savedCourse.courseId ? savedCourse : c));
+    } else if (existingCourse) {
+      // Updating an existing draft from create/resume mode -> publish v1.0
+      const verNum = existingCourse.version?.versionNumber || 1;
+      const verLabel = `v${verNum}.0`;
+      const snapshot: CourseVersionSnapshot = {
+        versionNumber: verNum,
+        label: verLabel,
+        publishedAt: timestampStr,
+        publishedBy: user.name,
+        changeSummary: options.changeSummary || 'Saved as course template.',
+        structureConfig: JSON.parse(JSON.stringify(coursePayload.structureConfig || existingCourse.structureConfig)),
+        structure: JSON.parse(JSON.stringify(coursePayload.structure || existingCourse.structure)),
+        lockedInPhases: []
+      };
+
+      savedCourse = {
+        ...existingCourse,
+        ...coursePayload,
+        status: 'published',
+        version: {
+          versionNumber: verNum,
+          label: verLabel,
+          state: 'published-current',
+          publishedAt: timestampStr,
+          publishedBy: user.name,
+          changeSummary: options.changeSummary || 'Saved as course template.',
+          lockedInPhasesCount: existingCourse.version?.lockedInPhasesCount || 0,
+          lockedPhaseNames: existingCourse.version?.lockedPhaseNames || []
+        },
+        versionHistory: [snapshot, ...(existingCourse.versionHistory || [])],
+        updatedAt: formattedDate
+      };
+
+      this.courseEntities.update(list => list.map(c => c.courseId === savedCourse.courseId ? savedCourse : c));
+    } else {
+      // Brand new course created via C-22 (or hydrated from a legacy template on first edit)
+      const created = this.addCourseEntity(coursePayload);
+      const verNum = options.isEditMode ? 2 : 1;
+      const verLabel = `v${verNum}.0`;
+      const snapshot: CourseVersionSnapshot = {
+        versionNumber: verNum,
+        label: verLabel,
+        publishedAt: timestampStr,
+        publishedBy: user.name,
+        changeSummary: options.isEditMode ? `Edited template and saved ${verLabel}.` : 'Initial course template release.',
+        structureConfig: JSON.parse(JSON.stringify(created.structureConfig)),
+        structure: JSON.parse(JSON.stringify(created.structure)),
+        lockedInPhases: []
+      };
+
+      savedCourse = {
+        ...created,
+        status: 'published',
+        version: {
+          versionNumber: verNum,
+          label: verLabel,
+          state: 'published-current',
+          publishedAt: timestampStr,
+          publishedBy: user.name,
+          changeSummary: snapshot.changeSummary,
+          lockedInPhasesCount: 0,
+          lockedPhaseNames: []
+        },
+        versionHistory: [snapshot],
+        updatedAt: formattedDate
+      };
+
+      this.courseEntities.update(list => list.map(c => c.courseId === savedCourse.courseId ? savedCourse : c));
+    }
+
+    // Sync or create linked CourseTemplate
+    const extractedModules = this.extractTemplateModulesFromCourse(savedCourse);
+    const existingTemplate =
+      (options.existingTemplateId ? this.getCourseTemplateById(options.existingTemplateId) : undefined) ||
+      this.courseTemplates().find(t => t.sourceCourseId === savedCourse.courseId);
+
+    let savedTemplate: CourseTemplate;
+    if (existingTemplate) {
+      savedTemplate = {
+        ...existingTemplate,
+        name: savedCourse.title,
+        description: savedCourse.description,
+        categoryTags: savedCourse.tags?.length ? [...savedCourse.tags] : [savedCourse.category],
+        version: (existingTemplate.version || 1) + 1,
+        sourceCourseId: savedCourse.courseId,
+        sourceCourseName: savedCourse.title,
+        courseSnapshot: JSON.parse(JSON.stringify(savedCourse)),
+        structure: {
+          ...existingTemplate.structure,
+          modules: extractedModules,
+          structuralDefaults: {
+            ...existingTemplate.structure.structuralDefaults,
+            sequentialUnlock: savedCourse.gradingPolicy?.sectionProgression !== 'free',
+            certificateEnabled: !!savedCourse.certificateTemplateId
+          }
+        },
+        status: 'active',
+        updatedAt: timestampStr
+      };
+      this.courseTemplates.update(list => list.map(t => t.id === savedTemplate.id ? savedTemplate : t));
+    } else {
+      const numericRand = Math.floor(1000 + Math.random() * 9000);
+      savedTemplate = {
+        id: `CTMP-${tenant.numericId || '1972'}-${numericRand}`,
+        code: savedCourse.code || `TMP-${savedCourse.category.slice(0, 3).toUpperCase()}-${numericRand}`,
+        name: savedCourse.title,
+        description: savedCourse.description,
+        categoryTags: savedCourse.tags?.length ? [...savedCourse.tags] : [savedCourse.category],
+        scope: 'lms',
+        lmsId: lms?.id || savedCourse.lmsId || 'LMS-1972-01',
+        lmsName: lms?.basicInfo?.lmsName || savedCourse.lmsName || 'Current LMS Workspace',
+        organizationId: tenant.id,
+        organizationName: tenant.name,
+        version: savedCourse.version.versionNumber || 1,
+        structure: {
+          modules: extractedModules,
+          requiredComponents: JSON.parse(JSON.stringify(DEFAULT_REQUIRED_COMPONENTS)),
+          structuralDefaults: {
+            passingScorePercent: 80,
+            completionTracking: savedCourse.passingRule?.passAssessment && !savedCourse.passingRule?.completeAllContent ? 'assessment_only' : 'all_slots',
+            sequentialUnlock: savedCourse.gradingPolicy?.sectionProgression !== 'free',
+            certificateEnabled: !!savedCourse.certificateTemplateId,
+            allowRetakes: true,
+            maxRetakeAttempts: 3,
+            pace: 'self_paced'
+          }
+        },
+        status: 'active',
+        sourceCourseId: savedCourse.courseId,
+        sourceCourseName: savedCourse.title,
+        courseSnapshot: JSON.parse(JSON.stringify(savedCourse)),
+        usedCount: 0,
+        visibility: { mode: 'all_lms_instructors' },
+        createdBy: user.name,
+        createdById: user.id,
+        createdAt: timestampStr,
+        updatedAt: timestampStr
+      };
+      this.courseTemplates.update(list => [savedTemplate, ...list]);
+    }
+
+    const versionLabel = savedCourse.version.label;
+    if (options.isEditMode) {
+      this.logAction('Course Version Saved', `Saved changes to "${savedCourse.title}" as new version ${versionLabel}.`, 'success');
+      this.showToast(`Changes saved to "${savedCourse.title}" (${versionLabel}).`, 'success', 4500, 'Changes Saved');
+    } else {
+      this.logAction('Course Saved as Template', `Saved "${savedCourse.title}" (${versionLabel}) to Course Catalog & Templates.`, 'success');
+      this.showToast(`"${savedCourse.title}" has been saved as a course template.`, 'success', 4500, 'Course Saved');
+    }
+
+    return { success: true, course: savedCourse, template: savedTemplate, versionLabel };
+  }
+
   // -------------------------------------------------------------
   // ENGAGEMENT MODULE: RATINGS, FEEDBACK FORMS & FORUMS
   // -------------------------------------------------------------

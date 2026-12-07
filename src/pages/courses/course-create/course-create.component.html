@@ -1,54 +1,64 @@
-<div class="max-w-6xl mx-auto space-y-6 pb-16">
+<div id="course-wizard-top" class="max-w-6xl mx-auto space-y-6 pb-10">
   <!-- Header & Breadcrumb Context -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 mb-1.5">
-        <a routerLink="/courses" class="text-xs font-semibold text-text-secondary hover:text-tenant-600 transition-colors flex items-center gap-1">
-          <span class="material-symbols-outlined text-sm">school</span>
-          Courses
-        </a>
+        @if (editOrigin() === 'templates') {
+          <a routerLink="/courses/templates" class="text-xs font-semibold text-text-secondary hover:text-tenant-600 transition-colors flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm">dashboard_customize</span>
+            Course Templates
+          </a>
+        } @else {
+          <a routerLink="/courses" class="text-xs font-semibold text-text-secondary hover:text-tenant-600 transition-colors flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm">school</span>
+            Courses
+          </a>
+        }
         <span class="text-text-secondary text-xs">/</span>
         <span class="text-xs font-semibold text-tenant-600 dark:text-tenant-400">
-          @if (isEditMode()) { Edit Course } @else { Creation Wizard }
+          @if (isEditMode()) { Edit course } @else { Create course }
         </span>
       </div>
-      <h1 class="text-2xl font-bold text-text-primary tracking-tight">
-        @if (isEditMode()) {
-          @if (currentStep() === 1) { Edit Course – Basic Details }
-          @else if (currentStep() === 2) { Edit Course – Structure Setup }
-          @else if (currentStep() === 3) { Edit Course – Build, Faculty &amp; Grading }
-          @else if (currentStep() === 4) { Edit Course – Tagging, Users &amp; Publishing }
-          @else if (currentStep() === 5) { Edit Course – Feedback &amp; Audit }
-          @else { Edit Course – Review &amp; Publish }
-        } @else {
-          @if (currentStep() === 1) { Create Course – Basic Details }
-          @else if (currentStep() === 2) { Create Course – Structure Setup }
-          @else if (currentStep() === 3) { Create Course – Build, Faculty &amp; Grading }
-          @else if (currentStep() === 4) { Create Course – Tagging, Users &amp; Publishing }
-          @else if (currentStep() === 5) { Create Course – Feedback &amp; Audit }
-          @else { Create Course – Review &amp; Publish }
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <h1 class="text-2xl font-bold text-text-primary tracking-tight">
+          @if (isEditMode()) {
+            @if (currentStep() === 1) { Edit course &ndash; Basic Information }
+            @else if (currentStep() === 2) { Edit course &ndash; Build }
+            @else if (currentStep() === 3) { Edit course &ndash; Tagging, Users &amp; Publishing }
+            @else { Edit course &ndash; Review &amp; Save }
+          } @else {
+            @if (currentStep() === 1) { Create course &ndash; Basic Information }
+            @else if (currentStep() === 2) { Create course &ndash; Build }
+            @else if (currentStep() === 3) { Create course &ndash; Tagging, Users &amp; Publishing }
+            @else { Create course &ndash; Review &amp; Save }
+          }
+        </h1>
+        @if (isEditMode() && existingCourse()?.version?.label) {
+          <span class="px-2 py-0.5 rounded-md bg-base-200 border border-base-300 text-[11px] font-mono font-semibold text-text-secondary">
+            {{ existingCourse()?.version?.label }}
+          </span>
         }
-      </h1>
+      </div>
       <p class="text-xs text-text-secondary mt-0.5">
-        @if (currentStep() === 1) { Define course title, description, estimated duration, category, and cover image. }
-        @else if (currentStep() === 2) { Select layer depth and configure hierarchical naming conventions. }
-        @else if (currentStep() === 3) { Build curriculum nodes, tag course instructors, and set grading &amp; passing rules. }
-        @else if (currentStep() === 4) { Map skills, credentials, course authors, user access &amp; batches, and publish schedule. }
-        @else if (currentStep() === 5) { Configure learner feedback collection and audit manual grading coverage. }
-        @else { Review blocking validation gates and warnings before publishing. }
+        @if (currentStep() === 1) { Define course details and configure the course structure layers. }
+        @else if (currentStep() === 2) { Build curriculum sections, add learning items and assessments, tag instructors, and configure grading &amp; passing rules. }
+        @else if (currentStep() === 3) { Map competency skills, credentials, course authors, learner access &amp; batches, and publish schedule. }
+        @else { Review course details, structure, and validation checks before saving. }
       </p>
     </div>
 
-    <!-- Save As Incomplete & Cancel Actions (C-01) -->
+    <!-- Save As Incomplete & Cancel Actions -->
     <div class="flex items-center gap-2">
-      <button 
-        type="button"
-        (click)="saveAsDraft()"
-        class="px-3.5 py-2 rounded-xl text-xs font-semibold text-text-primary hover:text-tenant-600 bg-base-100 hover:bg-base-200 border border-base-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-        title="Save progress as Incomplete and resume later from the Courses list">
-        <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">bookmark_border</span>
-        <span>Save as Incomplete</span>
-      </button>
+      @if (!isEditMode()) {
+        <button 
+          type="button"
+          (click)="saveAsDraft()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-text-primary hover:text-tenant-600 bg-base-100 hover:bg-base-200 border border-base-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+          title="Save progress as Incomplete and resume later from the Courses list">
+          <span class="material-symbols-outlined text-base text-tenant-600 dark:text-tenant-400">bookmark_border</span>
+          <span>Save as Incomplete</span>
+        </button>
+      }
 
       <button 
         type="button"
@@ -59,11 +69,12 @@
     </div>
   </div>
 
-  <!-- Custom Stepper Component -->
+  <!-- Custom Stepper Component (C-19, C-20, C-21, C-24 free navigation in edit mode) -->
   <app-stepper
     [steps]="steps"
     [currentStep]="currentStep()"
     [completedSteps]="completedSteps()"
+    [isStepClickable]="isStepNavigable"
     (stepChange)="jumpToStep($event)">
   </app-stepper>
 
@@ -423,209 +434,162 @@
           </div>
         </div>
       </div>
-    </form>
-  }
 
-  <!-- ========================================================================= -->
-  <!-- STEP 2: STRUCTURE CONFIGURATION (BRD Rule Engine #1) -->
-  <!-- ========================================================================= -->
-  @if (currentStep() === 2) {
-    <div class="space-y-6 animate-fade-in">
-      <!-- Layer Depth Selection -->
-      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
-        <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
-          <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
-            <span class="material-symbols-outlined text-base">account_tree</span>
-          </div>
-          <div>
-            <h2 class="text-sm font-bold text-text-primary">1. Hierarchy Depth (Rule Engine #1)</h2>
-            <p class="text-[11px] text-text-secondary">Choose the organizational tier model for your course curriculum</p>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- 1 Tier -->
-          <button 
-            type="button"
-            (click)="changeLayerCount(1)"
-            [class]="selectedLayerCount() === 1 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
-            class="p-5 rounded-2xl border-2 text-left space-y-3 transition-all cursor-pointer">
-            <div class="flex items-center justify-between">
-              <span class="w-8 h-8 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">1</span>
-              @if (selectedLayerCount() === 1) {
-                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
-              }
-            </div>
-            <div>
-              <strong class="text-xs font-bold text-text-primary block">1-Tier Flat Structure</strong>
-              <p class="text-[11px] text-text-secondary mt-1">Single top-level section holding direct learning units and quizzes.</p>
-            </div>
-            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300">
-              {{ layer1Label() }} &rarr; [Leaf Content]
-            </div>
-          </button>
-
-          <!-- 2 Tiers -->
-          <button 
-            type="button"
-            (click)="changeLayerCount(2)"
-            [class]="selectedLayerCount() === 2 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
-            class="p-5 rounded-2xl border-2 text-left space-y-3 transition-all cursor-pointer">
-            <div class="flex items-center justify-between">
-              <span class="w-8 h-8 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">2</span>
-              @if (selectedLayerCount() === 2) {
-                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
-              }
-            </div>
-            <div>
-              <strong class="text-xs font-bold text-text-primary block">2-Tier Standard Structure</strong>
-              <p class="text-[11px] text-text-secondary mt-1">Modules broken into topics containing learning items and tests.</p>
-            </div>
-            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300">
-              {{ layer1Label() }} &rarr; {{ layer2Label() }} &rarr; [Leaf Content]
-            </div>
-          </button>
-
-          <!-- 3 Tiers -->
-          <button 
-            type="button"
-            (click)="changeLayerCount(3)"
-            [class]="selectedLayerCount() === 3 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
-            class="p-5 rounded-2xl border-2 text-left space-y-3 transition-all cursor-pointer">
-            <div class="flex items-center justify-between">
-              <span class="w-8 h-8 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">3</span>
-              @if (selectedLayerCount() === 3) {
-                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
-              }
-            </div>
-            <div>
-              <strong class="text-xs font-bold text-text-primary block">3-Tier Deep Enterprise</strong>
-              <p class="text-[11px] text-text-secondary mt-1">Deep structure with chapters, topics, and sub-units.</p>
-            </div>
-            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300">
-              {{ layer1Label() }} &rarr; {{ layer2Label() }} &rarr; {{ layer3Label() }} &rarr; [Leaf]
-            </div>
-          </button>
-        </div>
-      </div>
-
-      <!-- Layer Nomenclature & Label Customization -->
+      <!-- C-19: Section 4 — Course Structure (Merged from former Structure Setup step) -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-6">
-        <!-- Section Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-base-300">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-base-300">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
-              <span class="material-symbols-outlined text-base">format_shapes</span>
+            <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
+              <span class="material-symbols-outlined text-base">account_tree</span>
             </div>
             <div>
-              <h2 class="text-sm font-bold text-text-primary">2. Layer Nomenclature &amp; Labels</h2>
-              <p class="text-[11px] text-text-secondary">Customize titles for each hierarchy tier</p>
+              <h2 class="text-sm font-bold text-text-primary">4. Course Structure</h2>
+              <p class="text-[11px] text-text-secondary">Choose how many layers this course uses and customize the name of each layer</p>
             </div>
           </div>
 
-          <!-- Active Hierarchy Flow Pill -->
+          <!-- Active Hierarchy Flow Preview -->
           <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-200/80 border border-base-300 text-xs font-mono">
-            <span class="w-2 h-2 rounded-full bg-tenant-500 animate-pulse"></span>
-            <span class="font-semibold text-text-primary">{{ layer1Label() }}</span>
+            <span class="font-semibold text-text-primary">{{ layer1Label() || 'Layer 1' }}</span>
             @if (selectedLayerCount() >= 2) {
               <span class="text-text-secondary">&rarr;</span>
-              <span class="font-semibold text-text-primary">{{ layer2Label() }}</span>
+              <span class="font-semibold text-text-primary">{{ layer2Label() || 'Layer 2' }}</span>
             }
             @if (selectedLayerCount() === 3) {
               <span class="text-text-secondary">&rarr;</span>
-              <span class="font-semibold text-text-primary">{{ layer3Label() }}</span>
+              <span class="font-semibold text-text-primary">{{ layer3Label() || 'Layer 3' }}</span>
             }
             <span class="text-text-secondary">&rarr;</span>
             <span class="text-tenant-600 dark:text-tenant-400 font-semibold">[Content]</span>
           </div>
         </div>
 
-        <div class="space-y-5">
-          <!-- Label Inputs with Specific Tier Icons and Badges -->
-          <div class="space-y-2 pt-1">
+        <!-- Layer Depth Selection -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button 
+            type="button"
+            (click)="changeLayerCount(1)"
+            [class]="selectedLayerCount() === 1 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
+            class="p-4 rounded-2xl border-2 text-left space-y-2.5 transition-all cursor-pointer">
             <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-sm text-tenant-600">edit_note</span>
-                Tier Level Names (Editable)
-              </label>
-              <span class="text-[11px] text-text-secondary">Type custom names for each tier</span>
+              <span class="w-7 h-7 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">1</span>
+              @if (selectedLayerCount() === 1) {
+                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
+              }
+            </div>
+            <div>
+              <strong class="text-xs font-bold text-text-primary block">1 Layer (Flat)</strong>
+              <p class="text-[11px] text-text-secondary mt-0.5">Single top-level section holding learning units and assessments directly.</p>
+            </div>
+            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300 truncate">
+              {{ layer1Label() || 'Module' }} &rarr; [Content]
+            </div>
+          </button>
+
+          <button 
+            type="button"
+            (click)="changeLayerCount(2)"
+            [class]="selectedLayerCount() === 2 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
+            class="p-4 rounded-2xl border-2 text-left space-y-2.5 transition-all cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="w-7 h-7 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">2</span>
+              @if (selectedLayerCount() === 2) {
+                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
+              }
+            </div>
+            <div>
+              <strong class="text-xs font-bold text-text-primary block">2 Layers (Standard)</strong>
+              <p class="text-[11px] text-text-secondary mt-0.5">Top sections broken into sub-sections containing learning items and assessments.</p>
+            </div>
+            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300 truncate">
+              {{ layer1Label() || 'Chapter' }} &rarr; {{ layer2Label() || 'Topic' }} &rarr; [Content]
+            </div>
+          </button>
+
+          <button 
+            type="button"
+            (click)="changeLayerCount(3)"
+            [class]="selectedLayerCount() === 3 ? 'border-tenant-500 ring-2 ring-tenant-500/20 bg-tenant-50/20 dark:bg-tenant-950/20' : 'border-base-300 bg-base-200/40 hover:bg-base-200'"
+            class="p-4 rounded-2xl border-2 text-left space-y-2.5 transition-all cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="w-7 h-7 rounded-xl bg-tenant-500 text-white font-bold text-xs flex items-center justify-center font-mono">3</span>
+              @if (selectedLayerCount() === 3) {
+                <span class="material-symbols-outlined text-tenant-600 text-lg">check_circle</span>
+              }
+            </div>
+            <div>
+              <strong class="text-xs font-bold text-text-primary block">3 Layers (Deep)</strong>
+              <p class="text-[11px] text-text-secondary mt-0.5">Full three-level hierarchy such as chapters, topics, and lessons.</p>
+            </div>
+            <div class="text-[10px] font-mono text-text-secondary px-2.5 py-1 rounded-lg bg-base-100 border border-base-300 truncate">
+              {{ layer1Label() || 'Chapter' }} &rarr; {{ layer2Label() || 'Topic' }} &rarr; {{ layer3Label() || 'Lesson' }}
+            </div>
+          </button>
+        </div>
+
+        <!-- Layer Nomenclature Inputs -->
+        <div class="space-y-2.5 pt-2 border-t border-base-300">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm text-tenant-600">edit_note</span>
+              Layer Names <span class="text-rose-500">*</span>
+            </label>
+            <span class="text-[11px] text-text-secondary">Used in the Build outline and learner course navigation</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-3.5 rounded-2xl bg-base-200/30 border border-base-300 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-text-primary">Layer 1 (Top Level)</label>
+                <span class="text-[10px] font-bold text-tenant-600 bg-tenant-50 dark:bg-tenant-950/60 px-1.5 py-0.5 rounded border border-tenant-200 dark:border-tenant-800">Root</span>
+              </div>
+              <input 
+                type="text" 
+                [value]="layer1Label()"
+                (input)="layer1Label.set($any($event.target).value)"
+                placeholder="e.g., Chapter, Module, Track"
+                class="w-full px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <!-- Layer 1 -->
+            @if (selectedLayerCount() >= 2) {
               <div class="p-3.5 rounded-2xl bg-base-200/30 border border-base-300 space-y-2">
                 <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-1.5">
-                    <span class="w-5 h-5 rounded-md bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 flex items-center justify-center">
-                      <span class="material-symbols-outlined text-xs">folder_open</span>
-                    </span>
-                    <label class="text-xs font-semibold text-text-primary">Layer 1 (Top Tier)</label>
-                  </div>
-                  <span class="text-[10px] font-bold text-tenant-600 bg-tenant-50 dark:bg-tenant-950/60 px-1.5 py-0.5 rounded border border-tenant-200 dark:border-tenant-800">Root</span>
+                  <label class="text-xs font-semibold text-text-primary">Layer 2 (Sub-level)</label>
+                  <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">Mid</span>
                 </div>
                 <input 
                   type="text" 
-                  [value]="layer1Label()"
-                  (input)="layer1Label.set($any($event.target).value)"
-                  placeholder="e.g., Chapter, Module, Track"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
-                <p class="text-[10px] text-text-secondary">Main high-level organizational units</p>
+                  [value]="layer2Label()"
+                  (input)="layer2Label.set($any($event.target).value)"
+                  placeholder="e.g., Topic, Section, Milestone"
+                  class="w-full px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
               </div>
+            }
 
-              <!-- Layer 2 -->
-              @if (selectedLayerCount() >= 2) {
-                <div class="p-3.5 rounded-2xl bg-base-200/30 border border-base-300 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-1.5">
-                      <span class="w-5 h-5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-xs">account_tree</span>
-                      </span>
-                      <label class="text-xs font-semibold text-text-primary">Layer 2 (Mid Tier)</label>
-                    </div>
-                    <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">Sub-level</span>
-                  </div>
-                  <input 
-                    type="text" 
-                    [value]="layer2Label()"
-                    (input)="layer2Label.set($any($event.target).value)"
-                    placeholder="e.g., Topic, Section, Milestone"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
-                  <p class="text-[10px] text-text-secondary">Sub-sections inside top-tier units</p>
+            @if (selectedLayerCount() === 3) {
+              <div class="p-3.5 rounded-2xl bg-base-200/30 border border-base-300 space-y-2">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-semibold text-text-primary">Layer 3 (Leaf Level)</label>
+                  <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">Leaf</span>
                 </div>
-              }
-
-              <!-- Layer 3 -->
-              @if (selectedLayerCount() === 3) {
-                <div class="p-3.5 rounded-2xl bg-base-200/30 border border-base-300 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-1.5">
-                      <span class="w-5 h-5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-xs">article</span>
-                      </span>
-                      <label class="text-xs font-semibold text-text-primary">Layer 3 (Leaf Tier)</label>
-                    </div>
-                    <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">Atomic</span>
-                  </div>
-                  <input 
-                    type="text" 
-                    [value]="layer3Label()"
-                    (input)="layer3Label.set($any($event.target).value)"
-                    placeholder="e.g., Lesson, Unit, Activity"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
-                  <p class="text-[10px] text-text-secondary">Direct container of learning activities & tests</p>
-                </div>
-              }
-            </div>
+                <input 
+                  type="text" 
+                  [value]="layer3Label()"
+                  (input)="layer3Label.set($any($event.target).value)"
+                  placeholder="e.g., Lesson, Unit, Activity"
+                  class="w-full px-3.5 py-2 rounded-xl bg-base-100 border border-base-300 focus:border-tenant-500 focus:outline-none text-xs text-text-primary font-semibold" />
+              </div>
+            }
           </div>
         </div>
       </div>
-    </div>
+    </form>
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 3: BUILD STRUCTURE, COURSE-LEVEL INSTRUCTORS & GRADING POLICY        -->
+  <!-- STEP 2: BUILD (C-20: Renamed from Build & Grading; keeps all policies)    -->
   <!-- ========================================================================= -->
-  @if (currentStep() === 3) {
+  @if (currentStep() === 2) {
     <div class="space-y-6 animate-fade-in">
 
       <!-- 3A. Course-Level Instructor Tagging (C-10) -->
@@ -903,6 +867,7 @@
                   <input 
                     type="text" 
                     [(ngModel)]="node1.title"
+                    (ngModelChange)="bumpStructureDirty()"
                     placeholder="Section title..."
                     class="px-3 py-1.5 rounded-xl bg-base-100 border border-base-300 text-xs font-bold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
                   
@@ -1019,6 +984,7 @@
                           <input 
                             type="text" 
                             [(ngModel)]="node2.title"
+                            (ngModelChange)="bumpStructureDirty()"
                             placeholder="Sub-section title..."
                             class="px-3 py-1 rounded-xl bg-base-200/50 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
                           
@@ -1132,6 +1098,7 @@
                                   <input 
                                     type="text" 
                                     [(ngModel)]="node3.title"
+                                    (ngModelChange)="bumpStructureDirty()"
                                     placeholder="Unit title..."
                                     class="px-2 py-1 rounded-lg bg-base-100 border border-base-300 text-xs font-semibold text-text-primary flex-1 focus:outline-none focus:border-tenant-500" />
                                   
@@ -1234,11 +1201,11 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 4: TAGGING, USERS & PUBLISHING (C-12, C-13, C-14, C-15, C-16, C-17) -->
+  <!-- STEP 3: TAGGING, USERS & PUBLISHING (C-12, C-13, C-14, C-15, C-16, C-17) -->
   <!-- ========================================================================= -->
-  @if (currentStep() === 4) {
+  @if (currentStep() === 3) {
     <div class="space-y-6 animate-fade-in">
-      <!-- Step 4 Header Card -->
+      <!-- Step 3 Header Card -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-base-300">
           <div class="flex items-center gap-3">
@@ -1247,7 +1214,7 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-sm font-bold text-text-primary">Step 4: Tagging, Users &amp; Publishing</h2>
+                <h2 class="text-sm font-bold text-text-primary">Step 3: Tagging, Users &amp; Publishing</h2>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-tenant-500/10 text-tenant-600 dark:text-tenant-400 uppercase tracking-wide">
                   Credentials &amp; Access
                 </span>
@@ -2081,124 +2048,67 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 5: REVIEWS & GRADING MATRIX -->
+  <!-- HIDDEN FEEDBACK SECTION (C-21: Retained behind feature flag, not deleted) -->
   <!-- ========================================================================= -->
-  @if (currentStep() === 5) {
+  @if (enableFeedbackSection && currentStep() === 99) {
     <div class="space-y-6 animate-fade-in">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Review Controls -->
-        <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
-          <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
-            <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
-              <span class="material-symbols-outlined text-base">rate_review</span>
-            </div>
-            <div>
-              <h2 class="text-sm font-bold text-text-primary">Learner Feedback Settings</h2>
-              <p class="text-[11px] text-text-secondary">Configure rating models and review toggles</p>
-            </div>
+      <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
+        <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
+          <div class="w-8 h-8 rounded-xl bg-tenant-100 dark:bg-tenant-900/50 text-tenant-600 dark:text-tenant-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-base">rate_review</span>
           </div>
-
-          <div class="flex items-center justify-between p-3 rounded-2xl bg-base-200/40 border border-base-300">
-            <div>
-              <span class="text-xs font-bold text-text-primary">Content Reviews</span>
-              <p class="text-[11px] text-text-secondary">Allow learners to rate curriculum modules</p>
-            </div>
-            <input 
-              type="checkbox" 
-              [checked]="reviewsConfig().contentReviewsEnabled"
-              (change)="reviewsConfig().contentReviewsEnabled = !reviewsConfig().contentReviewsEnabled"
-              class="w-4 h-4 accent-tenant-500 cursor-pointer" />
-          </div>
-
-          <div class="flex items-center justify-between p-3 rounded-2xl bg-base-200/40 border border-base-300">
-            <div>
-              <span class="text-xs font-bold text-text-primary">Instructor Reviews</span>
-              <p class="text-[11px] text-text-secondary">Allow learners to evaluate tagged instructors</p>
-            </div>
-            <input 
-              type="checkbox" 
-              [checked]="reviewsConfig().instructorReviewsEnabled"
-              (change)="reviewsConfig().instructorReviewsEnabled = !reviewsConfig().instructorReviewsEnabled"
-              class="w-4 h-4 accent-tenant-500 cursor-pointer" />
-          </div>
-
-          <!-- Custom Select for Rating Scale -->
           <div>
-            <app-custom-select
-              label="Rating Scale Model"
-              [options]="scaleOptions"
-              [(value)]="reviewsConfig().scale"
-              placeholder="Select rating scale...">
-            </app-custom-select>
+            <h2 class="text-sm font-bold text-text-primary">Learner Feedback Settings</h2>
+            <p class="text-[11px] text-text-secondary">Configure rating models and review toggles</p>
           </div>
         </div>
 
-        <!-- Rule Engine #3: Manual Grading Audit -->
-        <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
-          <div class="flex items-center gap-2.5 pb-3 border-b border-base-300">
-            <div class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
-              <span class="material-symbols-outlined text-base">gavel</span>
-            </div>
-            <div>
-              <h2 class="text-sm font-bold text-text-primary">Rule Engine #3 Audit</h2>
-              <p class="text-[11px] text-text-secondary">Manual assessments faculty coverage guard</p>
-            </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-base-200/40 border border-base-300">
+          <div>
+            <span class="text-xs font-bold text-text-primary">Content Reviews</span>
+            <p class="text-[11px] text-text-secondary">Allow learners to rate curriculum modules</p>
           </div>
+          <input 
+            type="checkbox" 
+            [checked]="reviewsConfig().contentReviewsEnabled"
+            (change)="reviewsConfig().contentReviewsEnabled = !reviewsConfig().contentReviewsEnabled"
+            class="w-4 h-4 accent-tenant-500 cursor-pointer" />
+        </div>
 
-          <p class="text-xs text-text-secondary">
-            A manually-graded assessment requires at least one instructor tagged on the course in <strong>Step 3</strong> to ensure evaluation coverage.
-          </p>
-
-          <div class="p-4 rounded-2xl bg-base-200/40 border border-base-300 space-y-2.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-text-secondary">Total Assessments:</span>
-              <strong class="text-text-primary font-mono tabular-nums">{{ courseMetrics().assessmentCount }}</strong>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-text-secondary">Manual Graded Assessments:</span>
-              <strong class="text-amber-600 font-mono tabular-nums">{{ courseMetrics().manualGradingCount }}</strong>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-text-secondary">Tagged Course Instructors (Step 3):</span>
-              <strong class="text-text-primary font-mono tabular-nums">{{ selectedCourseInstructors().length }}</strong>
-            </div>
-            <div class="flex items-center justify-between pt-2 border-t border-base-300">
-              <span class="text-text-secondary">Instructor Coverage Status:</span>
-              @if (validationResult().manualGradingCovered) {
-                <strong class="text-emerald-600 font-semibold flex items-center gap-1">
-                  <span class="material-symbols-outlined text-sm">check_circle</span>
-                  <span>Verified Active</span>
-                </strong>
-              } @else {
-                <strong class="text-rose-600 font-semibold flex items-center gap-1">
-                  <span class="material-symbols-outlined text-sm">error</span>
-                  <span>Instructor Required in Step 3</span>
-                </strong>
-              }
-            </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-base-200/40 border border-base-300">
+          <div>
+            <span class="text-xs font-bold text-text-primary">Instructor Reviews</span>
+            <p class="text-[11px] text-text-secondary">Allow learners to evaluate tagged instructors</p>
           </div>
+          <input 
+            type="checkbox" 
+            [checked]="reviewsConfig().instructorReviewsEnabled"
+            (change)="reviewsConfig().instructorReviewsEnabled = !reviewsConfig().instructorReviewsEnabled"
+            class="w-4 h-4 accent-tenant-500 cursor-pointer" />
+        </div>
 
-          @if (!validationResult().manualGradingCovered) {
-            <button
-              type="button"
-              (click)="jumpToStep(3)"
-              class="w-full px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-              <span class="material-symbols-outlined text-sm">school</span>
-              <span>Go to Step 3 to Tag Course Instructor</span>
-            </button>
-          }
+        <div>
+          <app-custom-select
+            label="Rating Scale Model"
+            [options]="scaleOptions"
+            [(value)]="reviewsConfig().scale"
+            placeholder="Select rating scale...">
+          </app-custom-select>
         </div>
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP 6: REVIEW & PUBLISH (§6 Validation & Summary) -->
+  <!-- STEP 4: REVIEW & SAVE (C-19, C-21, C-22, C-24)                            -->
   <!-- ========================================================================= -->
-  @if (currentStep() === 6) {
+  @if (currentStep() === 4) {
     <div class="space-y-6 animate-fade-in">
-      <!-- Live Governance Checklist -->
-      <div class="p-6 rounded-3xl border shadow-xs space-y-4" [class]="validationResult().publishable ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-rose-500/5 border-rose-500/30'">
+      <!-- Live Validation Checklist & Step-Linked Errors (C-22) -->
+      <div
+        id="validation-errors-panel"
+        class="p-6 rounded-3xl border shadow-xs space-y-4"
+        [class]="validationResult().publishable ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-rose-500/5 border-rose-500/30'">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <span class="material-symbols-outlined text-xl" [class]="validationResult().publishable ? 'text-emerald-600' : 'text-rose-600'">
@@ -2206,80 +2116,93 @@
             </span>
             <div>
               <strong class="text-sm font-bold block" [class]="validationResult().publishable ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'">
-                {{ validationResult().publishable ? 'Ready for Live Publication' : 'Publication Gates Blocked' }}
+                {{ validationResult().publishable ? (isEditMode() ? 'Ready to Save Changes' : 'Ready to Save as Template') : 'Validation Issues Found' }}
               </strong>
               <span class="text-[11px] text-text-secondary">
-                {{ validationResult().publishable ? 'All mandatory publishing gates are satisfied.' : 'Resolve the blocking items below before publishing.' }}
+                {{ validationResult().publishable
+                  ? 'All required checks across every step have passed.'
+                  : 'Resolve the items below before saving. Click any item to jump directly to its step.' }}
               </span>
             </div>
           </div>
           <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-md shrink-0" [class]="validationResult().publishable ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200' : 'bg-rose-500/20 text-rose-800 dark:text-rose-200'">
-            {{ validationResult().publishable ? 'GATE PASSED' : 'GATE BLOCKED' }}
+            {{ validationResult().publishable ? 'READY' : validationResult().blockingErrorItems.length + ' TO FIX' }}
           </span>
         </div>
 
         <!-- Gate Matrix -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs pt-1">
           <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-sm" [class]="detailsForm.valid ? 'text-emerald-600' : 'text-rose-600'">
-              {{ detailsForm.valid ? 'check_circle' : 'cancel' }}
+            <span class="material-symbols-outlined text-sm" [class]="detailsForm.valid && layer1Label().trim() ? 'text-emerald-600' : 'text-rose-600'">
+              {{ detailsForm.valid && layer1Label().trim() ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Course Details &amp; Description (&le;500 chars)</span>
+            <span>Basic Information &amp; Structure (Step 1)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm" [class]="validationResult().hasMinStructure ? 'text-emerald-600' : 'text-rose-600'">
               {{ validationResult().hasMinStructure ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Min Structure (&ge;1 layer &amp; &ge;1 item)</span>
+            <span>Curriculum Content &amp; Sections (Step 2)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm" [class]="(sectionProgression() && (passCompleteAllContent() || passAssessmentRule())) ? 'text-emerald-600' : 'text-rose-600'">
               {{ (sectionProgression() && (passCompleteAllContent() || passAssessmentRule())) ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Grading Policy &amp; Passing Rule</span>
+            <span>Grading Policy &amp; Passing Rule (Step 2)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm" [class]="validationResult().manualGradingCovered ? 'text-emerald-600' : 'text-rose-600'">
               {{ validationResult().manualGradingCovered ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Manual Grading Instructor Coverage</span>
+            <span>Manual Grading Instructor Coverage (Step 2)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm" [class]="(accessType() === 'open_to_all' || (accessType() === 'closed_batch' && (selectedTaggedUserIds().length > 0 || selectedBatchIds().length > 0))) ? 'text-emerald-600' : 'text-rose-600'">
               {{ (accessType() === 'open_to_all' || (accessType() === 'closed_batch' && (selectedTaggedUserIds().length > 0 || selectedBatchIds().length > 0))) ? 'check_circle' : 'cancel' }}
             </span>
-            <span>User Tagging &amp; Access Type</span>
+            <span>User Access &amp; Batches (Step 3)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm" [class]="publishFrom().trim() ? 'text-emerald-600' : 'text-rose-600'">
               {{ publishFrom().trim() ? 'check_circle' : 'cancel' }}
             </span>
-            <span>Publish From Date</span>
+            <span>Publish From Date (Step 3)</span>
           </div>
         </div>
 
-        <!-- Blocking Errors Panel (§6) -->
-        @if (validationResult().blockingErrors.length > 0) {
-          <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-1.5 text-xs text-rose-800 dark:text-rose-300">
+        <!-- Blocking Errors Panel with Clickable Step Links (C-22) -->
+        @if (validationResult().blockingErrorItems.length > 0) {
+          <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-xs text-rose-800 dark:text-rose-300">
             <p class="font-bold flex items-center gap-1.5">
               <span class="material-symbols-outlined text-sm">block</span>
-              <span>Blocking Errors ({{ validationResult().blockingErrors.length }})</span>
+              <span>Blocking Errors ({{ validationResult().blockingErrorItems.length }})</span>
             </p>
-            @for (err of validationResult().blockingErrors; track err) {
-              <p class="flex items-start gap-1.5 pl-1">
-                <span class="material-symbols-outlined text-xs mt-0.5 shrink-0">error</span>
-                <span>{{ err }}</span>
-              </p>
-            }
+            <div class="space-y-1.5">
+              @for (item of validationResult().blockingErrorItems; track item.message + item.step) {
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-base-100/80 border border-rose-500/20">
+                  <div class="flex items-start gap-1.5 min-w-0">
+                    <span class="material-symbols-outlined text-xs mt-0.5 text-rose-600 shrink-0">error</span>
+                    <span class="text-text-primary">{{ item.message }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="jumpToStep(item.step)"
+                    class="px-2.5 py-1 rounded-lg bg-rose-600/10 hover:bg-rose-600/20 text-rose-700 dark:text-rose-300 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors">
+                    <span>Go to Step {{ item.step }} ({{ item.stepLabel }})</span>
+                    <span class="material-symbols-outlined text-xs">arrow_forward</span>
+                  </button>
+                </div>
+              }
+            </div>
           </div>
         }
 
-        <!-- Advisory Warnings Panel (§6 — Non-Blocking) -->
+        <!-- Advisory Warnings Panel (Non-Blocking) -->
         @if (validationResult().advisoryWarnings.length > 0) {
           <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-xs text-amber-900 dark:text-amber-300">
             <p class="font-bold flex items-center gap-1.5">
               <span class="material-symbols-outlined text-sm">info</span>
-              <span>Advisory Warnings — Non-Blocking ({{ validationResult().advisoryWarnings.length }})</span>
+              <span>Advisory Warnings &mdash; Non-Blocking ({{ validationResult().advisoryWarnings.length }})</span>
             </p>
             @for (warn of validationResult().advisoryWarnings; track warn) {
               <p class="flex items-start gap-1.5 pl-1">
@@ -2291,46 +2214,69 @@
         }
       </div>
 
-      <!-- Final Course Summary Card (C-04, C-05, C-07, C-09–C-15) -->
+      <!-- Unified Review Summary Card (C-19: Course Details + Structure read as ONE block; C-21: No Feedback) -->
       <div class="p-6 rounded-3xl bg-base-100 border border-base-300 shadow-xs space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-tenant-500/10 text-tenant-600 dark:text-tenant-400">
-                {{ detailsForm.value.category }}
-              </span>
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-base-200 text-text-secondary">
-                {{ detailsForm.value.difficulty }}
-              </span>
-              @if (isPublishFromInFuture()) {
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                  Scheduled
-                </span>
-              }
-            </div>
-            <h3 class="text-base font-bold text-text-primary mt-1">{{ detailsForm.value.title || 'Untitled Course' }}</h3>
-            @if (detailsForm.value.description) {
-              <p class="text-xs text-text-secondary max-w-2xl">{{ detailsForm.value.description }}</p>
-            }
+        <!-- Block 1: Basic Information & Course Structure (Combined Step 1 Block) -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-base-300">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+              Step 1 &bull; Basic Information &amp; Course Structure
+            </span>
+            <button
+              type="button"
+              (click)="jumpToStep(1)"
+              class="text-xs font-semibold text-tenant-600 hover:underline flex items-center gap-1 cursor-pointer">
+              <span class="material-symbols-outlined text-sm">edit</span>
+              <span>Edit</span>
+            </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary shrink-0">
-            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
-              <strong class="text-text-primary tabular-nums">{{ courseMetrics().learningCount }}</strong> Learning Units
-            </span>
-            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
-              <strong class="text-text-primary tabular-nums">{{ courseMetrics().assessmentCount }}</strong> Assessments
-            </span>
-            <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
-              <strong class="text-text-primary tabular-nums">{{ formattedDuration() }}</strong>
-            </span>
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-text-secondary flex flex-wrap items-center gap-1.5">
+                <span class="text-tenant-600 dark:text-tenant-400">{{ detailsForm.value.category }}</span>
+                <span>&middot;</span>
+                <span>{{ detailsForm.value.difficulty }}</span>
+                <span>&middot;</span>
+                <span class="tabular-nums">{{ formattedDuration() }}</span>
+                @if (isPublishFromInFuture()) {
+                  <span>&middot;</span>
+                  <span class="text-blue-600 dark:text-blue-400 font-bold">Scheduled</span>
+                }
+              </div>
+              <h3 class="text-base font-bold text-text-primary">{{ detailsForm.value.title || 'Untitled Course' }}</h3>
+              @if (detailsForm.value.description) {
+                <p class="text-xs text-text-secondary max-w-2xl">{{ detailsForm.value.description }}</p>
+              }
+              <div class="pt-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                <span class="font-semibold text-text-primary">Structure:</span>
+                <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-lg bg-base-200 border border-base-300 text-text-primary">
+                  {{ layer1Label() }}
+                  @if (selectedLayerCount() >= 2) { &rarr; {{ layer2Label() }} }
+                  @if (selectedLayerCount() === 3) { &rarr; {{ layer3Label() }} }
+                </span>
+                <span class="tabular-nums">({{ courseMetrics().totalNodes }} section{{ courseMetrics().totalNodes === 1 ? '' : 's' }})</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 text-xs text-text-secondary shrink-0">
+              <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
+                <strong class="text-text-primary tabular-nums">{{ courseMetrics().learningCount }}</strong> Learning Units
+              </span>
+              <span class="px-3 py-1.5 rounded-xl bg-base-200 border border-base-300">
+                <strong class="text-text-primary tabular-nums">{{ courseMetrics().assessmentCount }}</strong> Assessments
+              </span>
+            </div>
           </div>
         </div>
 
-        <!-- Detailed Governance Summary Grid -->
+        <!-- Block 2 & 3: Build + Tagging, Users & Publishing -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-base-300 text-xs">
           <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Grading &amp; Passing Rule</span>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Step 2 &bull; Build Rules</span>
+              <button type="button" (click)="jumpToStep(2)" class="text-[11px] font-semibold text-tenant-600 hover:underline cursor-pointer">Edit</button>
+            </div>
             <p class="font-semibold text-text-primary">
               {{ sectionProgression() === 'sequential' ? 'Previous section must be completed' : sectionProgression() === 'free' ? 'No sequence required' : 'Not configured' }}
             </p>
@@ -2348,7 +2294,10 @@
           </div>
 
           <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Faculty &amp; Authors</span>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Faculty, Skills &amp; Credentials</span>
+              <button type="button" (click)="jumpToStep(3)" class="text-[11px] font-semibold text-tenant-600 hover:underline cursor-pointer">Edit</button>
+            </div>
             <p class="font-semibold text-text-primary tabular-nums">
               {{ selectedCourseInstructors().length }} Instructor{{ selectedCourseInstructors().length === 1 ? '' : 's' }}
               &bull;
@@ -2360,7 +2309,10 @@
           </div>
 
           <div class="p-3.5 rounded-2xl bg-base-200/40 border border-base-300 space-y-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Access &amp; Publish Schedule</span>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-text-secondary">Step 3 &bull; Access &amp; Schedule</span>
+              <button type="button" (click)="jumpToStep(3)" class="text-[11px] font-semibold text-tenant-600 hover:underline cursor-pointer">Edit</button>
+            </div>
             <p class="font-semibold text-text-primary">
               @if (accessType() === 'open_to_all') {
                 Open to all learners
@@ -2375,74 +2327,90 @@
             </p>
           </div>
         </div>
-
-        <div class="pt-3 border-t border-base-300 flex items-center justify-between">
-          <span class="text-xs text-text-secondary">Save this structure blueprint for other courses?</span>
-          <button 
-            type="button"
-            (click)="openSaveAsTemplateModal()"
-            class="px-3.5 py-1.5 rounded-xl bg-base-200 hover:bg-base-300 border border-base-300 text-xs font-semibold text-text-primary flex items-center gap-1.5 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-sm">dashboard_customize</span>
-            <span>Extract as Template Blueprint</span>
-          </button>
-        </div>
       </div>
     </div>
   }
 
   <!-- ========================================================================= -->
-  <!-- STEP NAVIGATION FOOTER (Identical in position & layout to Organization Create) -->
+  <!-- BOTTOM STEP NAVIGATION BAR (Clean In-Flow Layout like Create Plan/Training)-->
   <!-- ========================================================================= -->
-  <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-base-300">
+  <div class="p-4 sm:p-5 rounded-2xl bg-base-100 border border-base-300 shadow-sm flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2">
       @if (currentStep() === 1) {
         <button 
           type="button" 
           (click)="onCancel()" 
-          class="px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-xs font-semibold text-text-secondary hover:text-text-primary transition-all cursor-pointer">
+          class="px-4 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
           Cancel
         </button>
 
-        <button 
-          type="button" 
-          (click)="onReset()" 
-          class="px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 border border-base-300 text-xs font-semibold text-text-primary transition-all flex items-center gap-1.5 cursor-pointer">
-          <span class="material-symbols-outlined text-sm">restart_alt</span>
-          Reset
-        </button>
+        @if (!isEditMode()) {
+          <button 
+            type="button" 
+            (click)="onReset()" 
+            class="px-4 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary transition-colors flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-base">restart_alt</span>
+            <span>Reset</span>
+          </button>
+        }
       } @else {
         <button 
           type="button" 
           (click)="prevStep()" 
-          class="px-4 py-2.5 rounded-xl bg-base-200 hover:bg-base-300 text-xs font-semibold text-text-primary flex items-center gap-1.5 transition-all cursor-pointer">
-          <span class="material-symbols-outlined text-sm">arrow_back</span>
-          <span>Back</span>
+          class="px-4 py-2.5 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-xs font-bold text-text-primary flex items-center gap-1.5 transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-base">arrow_back</span>
+          <span>Previous</span>
         </button>
       }
     </div>
 
-    <div class="flex items-center gap-2.5">
-      @if (currentStep() < 6) {
+    <div class="hidden sm:flex items-center gap-2 text-xs font-semibold text-text-secondary tabular-nums">
+      <span>
+        Step {{ currentStep() }} of {{ totalSteps }} &mdash; <strong class="text-text-primary">{{ steps[currentStep() - 1].shortTitle }}</strong>
+      </span>
+      @if (isEditMode()) {
+        <span class="text-base-300">&bull;</span>
+        <span [class]="hasUnsavedChanges() ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-text-secondary font-medium'">
+          {{ hasUnsavedChanges() ? 'Unsaved changes' : 'No changes yet' }}
+        </span>
+      }
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (currentStep() < totalSteps) {
         <button 
           type="button" 
           (click)="nextStep()" 
-          class="px-6 py-2.5 rounded-xl bg-tenant-500 hover:bg-tenant-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md active:scale-[0.98] cursor-pointer">
-          <span>Next</span>
-          <span class="material-symbols-outlined text-sm">arrow_forward</span>
+          class="px-5 py-2.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors active:scale-[0.98] cursor-pointer">
+          <span>Continue</span>
+          <span class="material-symbols-outlined text-base">arrow_forward</span>
         </button>
       } @else {
-        <button 
-          type="button" 
-          (click)="publishCourse()" 
-          [disabled]="!validationResult().publishable"
-          class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-lg active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
-          <span class="material-symbols-outlined text-base">
-            {{ isEditMode() ? 'check_circle' : 'rocket_launch' }}
-          </span>
-          <span>
-            {{ isEditMode() ? 'Update & Publish Course' : 'Create & Publish Course' }}
-          </span>
-        </button>
+        @if (isEditMode()) {
+          <div class="relative group inline-block" [title]="!hasUnsavedChanges() ? 'No changes to save.' : 'Save your course updates as a new version'">
+            <button 
+              type="button" 
+              (click)="saveCourseFinal()" 
+              [disabled]="!hasUnsavedChanges()"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
+              <span class="material-symbols-outlined text-base">check_circle</span>
+              <span>Save changes</span>
+            </button>
+            @if (!hasUnsavedChanges()) {
+              <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full right-0 mb-2 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg">
+                No changes to save.
+              </div>
+            }
+          </div>
+        } @else {
+          <button 
+            type="button" 
+            (click)="saveCourseFinal()" 
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors active:scale-[0.98] cursor-pointer">
+            <span class="material-symbols-outlined text-base">save</span>
+            <span>Save as Template</span>
+          </button>
+        }
       }
     </div>
   </div>

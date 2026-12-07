@@ -1,10 +1,11 @@
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, DestroyRef, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
 import { LmsDataService } from '../../../services/lms-data.service';
 import { ConfirmationModalService } from '../../../services/confirmation-modal.service';
+import { CanComponentDeactivate } from '../../../guards/unsaved-changes.guard';
 import {
   CourseEntity,
   CourseStructureNode,
@@ -28,7 +29,7 @@ import {
   validateCourseEntity,
   summarizeCourseMetrics
 } from '../../../models/course.model';
-import { RepositoryItem, ContentFamily, ContentType } from '../../../models/content-repository.model';
+import { RepositoryItem, ContentFamily, ContentType, isOutsideSystemPaperAssessment } from '../../../models/content-repository.model';
 import { Skill } from '../../../models/skill-mapping.model';
 import { BadgeTemplate } from '../../../models/badge-template.model';
 import { CertificateTemplate, CanvasElement, PLACEHOLDER_TOKENS } from '../../../models/certificate-template.model';
@@ -52,7 +53,7 @@ import { BatchAssignmentModalComponent } from '../../offline-trainings/component
   ],
   templateUrl: './course-create.component.html'
 })
-export class CourseCreateComponent implements OnInit {
+export class CourseCreateComponent implements OnInit, CanComponentDeactivate {
   lmsService = inject(LmsDataService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -60,25 +61,47 @@ export class CourseCreateComponent implements OnInit {
   private confirmModal = inject(ConfirmationModalService);
   private destroyRef = inject(DestroyRef);
 
-  // Mode: creating new vs editing existing
+  // C-21: Feature flag to hide Feedback section without deleting fields or data path
+  readonly enableFeedbackSection = false;
+  readonly totalSteps = 4;
+
+  // Mode: creating new vs editing existing course/template (C-24)
   isEditMode = signal<boolean>(false);
+  editOrigin = signal<'courses' | 'templates'>('courses');
   editCourseId = signal<string | null>(null);
+  editTemplateId = signal<string | null>(null);
   existingCourse = signal<CourseEntity | null>(null);
 
-  // Active Wizard Step (1 to 6)
+  // Active Wizard Step (1 to 4: Basic Information, Build, Tagging/Users/Publishing, Review & Save)
   currentStep = signal<number>(1);
   completedSteps = signal<Set<number>>(new Set<number>());
   formErrorAlert = signal<string | null>(null);
+  validationAttempted = signal<boolean>(false);
 
-  // Stepper Definition
+  // C-22 & C-24: Dirty-state tracking & unsaved-changes guard bypass after explicit save/discard
+  initialStateSnapshot = signal<string>('');
+  skipUnsavedGuard = signal<boolean>(false);
+  structureDirtyTick = signal<number>(0);
+
+  // Stepper Definition (C-19, C-20, C-21, C-22)
   steps: StepperStep[] = [
-    { id: 1, shortTitle: 'Course Details', sublabel: 'Identity & Taxonomy', icon: 'info' },
-    { id: 2, shortTitle: 'Structure Setup', sublabel: 'Hierarchy & Tiers', icon: 'account_tree' },
-    { id: 3, shortTitle: 'Build & Grading', sublabel: 'Content, Faculty & Rules', icon: 'format_list_bulleted' },
-    { id: 4, shortTitle: 'Tagging & Access', sublabel: 'Skills, Users & Publish', icon: 'military_tech' },
-    { id: 5, shortTitle: 'Feedback & Audit', sublabel: 'Reviews & Coverage', icon: 'rate_review' },
-    { id: 6, shortTitle: 'Review & Publish', sublabel: 'Validation & Go Live', icon: 'verified' }
+    { id: 1, shortTitle: 'Basic Information', sublabel: 'Details & Structure', icon: 'info' },
+    { id: 2, shortTitle: 'Build', sublabel: 'Content, Faculty & Rules', icon: 'format_list_bulleted' },
+    { id: 3, shortTitle: 'Tagging, Users & Publishing', sublabel: 'Skills, Access & Schedule', icon: 'military_tech' },
+    { id: 4, shortTitle: 'Review & Save', sublabel: 'Validation & Save', icon: 'verified' }
   ];
+
+  // C-24: Unrestricted step navigation in edit mode; standard gated progression in create mode
+  isStepNavigable = (stepId: number): boolean => {
+    if (this.isEditMode()) {
+      return true;
+    }
+    return (
+      stepId <= this.currentStep() ||
+      this.completedSteps().has(stepId) ||
+      this.completedSteps().has(stepId - 1)
+    );
+  };
 
   // Live form reactivity tick for computed signals (snapshot, validation, counters)
   detailsFormTick = signal<number>(0);
@@ -883,15 +906,56 @@ export class CourseCreateComponent implements OnInit {
         this.descriptionCharCount.set((val?.description || '').length);
       });
 
-    const courseId = this.route.snapshot.paramMap.get('id');
-    if (courseId) {
+    const routeId = this.route.snapshot.paramMap.get('id');
+    const isTemplateEdit =
+      this.route.snapshot.data?.['editSource'] === 'template' ||
+      this.router.url.includes('/courses/templates/edit/');
+
+    if (routeId) {
       this.isEditMode.set(true);
-      this.editCourseId.set(courseId);
-      this.loadExistingCourse(courseId);
+      this.editOrigin.set(isTemplateEdit ? 'templates' : 'courses');
+      if (isTemplateEdit) {
+        this.editTemplateId.set(routeId);
+        const resolved = this.lmsService.resolveCourseEntityForTemplate(routeId);
+        if (!resolved) {
+          this.lmsService.showToast(`Course template "${routeId}" not found.`, 'error', 3500, 'Not Found');
+          this.skipUnsavedGuard.set(true);
+          this.router.navigate(['/courses/templates']);
+          return;
+        }
+        this.editCourseId.set(resolved.courseId);
+        this.hydrateCourseEntity(resolved);
+      } else {
+        this.editCourseId.set(routeId);
+        this.loadExistingCourse(routeId);
+      }
+      // Mark all steps accessible & capture initial deep snapshot for C-24 no-change rule
+      this.completedSteps.set(new Set([1, 2, 3, 4]));
+      this.currentStep.set(1);
+      this.captureInitialSnapshot();
     } else {
       this.initDefaultCourse();
+      this.captureInitialSnapshot();
       this.showStepAlert(1, 'entered');
     }
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent) {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  bumpStructureDirty() {
+    this.structureDirtyTick.update(v => v + 1);
+  }
+
+  private captureInitialSnapshot() {
+    this.detailsFormTick.update(v => v + 1);
+    this.structureDirtyTick.update(v => v + 1);
+    this.initialStateSnapshot.set(this.buildComparableStateString());
   }
 
   initDefaultCourse() {
@@ -922,14 +986,14 @@ export class CourseCreateComponent implements OnInit {
     this.layer2Label.set('Topic');
     this.layer3Label.set('Lesson');
 
-    // Default Step 3 Grading Policy, Passing Rule & Course Instructors
+    // Default Step 2 Grading Policy, Passing Rule & Course Instructors
     this.sectionProgression.set('sequential');
     this.passCompleteAllContent.set(true);
     this.passAssessmentRule.set(false);
     const defaultInst = this.lmsService.instructorsRepo()[0];
     this.selectedCourseInstructorIds.set(defaultInst ? [defaultInst.id] : []);
 
-    // Default Step 4 Skills, Credentials, Authors, User Tagging & Publish Dates
+    // Default Step 3 Skills, Credentials, Authors, User Tagging & Publish Dates
     this.selectedSkillIds.set(['skl-001', 'skl-002']);
     this.selectedBadgeId.set('BDG-1001');
     this.selectedCertificateId.set('CERT-TMP-1972-01');
@@ -1007,10 +1071,14 @@ export class CourseCreateComponent implements OnInit {
     const course = this.lmsService.getCourseEntityById(courseId);
     if (!course) {
       this.lmsService.showToast(`Course with ID ${courseId} not found.`, 'error', 3000, 'Error');
+      this.skipUnsavedGuard.set(true);
       this.router.navigate(['/courses']);
       return;
     }
+    this.hydrateCourseEntity(course);
+  }
 
+  private hydrateCourseEntity(course: CourseEntity) {
     this.existingCourse.set(course);
 
     this.detailsForm.patchValue({
@@ -1978,6 +2046,12 @@ export class CourseCreateComponent implements OnInit {
       // Must be Active (§5.1)
       if (item.status !== 'Active') return false;
 
+      // CR-08: Outside-system paper assessments have NO trainee-facing screen and must never appear in online courses / learning player
+      if (isOutsideSystemPaperAssessment(item)) return false;
+
+      // Question Banks are authoring pools, not direct trainee learning items
+      if (item.contentKind === 'question_bank' || item.type === 'Question Bank / Question Set') return false;
+
       // Search match
       if (query) {
         const matchTitle = (item.title || '').toLowerCase().includes(query);
@@ -2835,9 +2909,10 @@ export class CourseCreateComponent implements OnInit {
     }
   }
 
-  // Step 6: Live Validation Check (§6 Blocking Gates + Advisory Warnings)
+  // Live Validation Check & Deep Dirty-State Snapshot (C-22, C-24)
   courseEntitySnapshot = computed<CourseEntity>(() => {
     this.detailsFormTick();
+    this.structureDirtyTick();
     const dVal = this.detailsForm.value;
     const tenant = this.lmsService.activeTenant();
     const lms = this.lmsService.activeLms();
@@ -2863,7 +2938,7 @@ export class CourseCreateComponent implements OnInit {
       tenantId: tenant.id,
       structureConfig: {
         layerCount: this.selectedLayerCount(),
-        layerLabels: [this.layer1Label(), this.layer2Label(), this.layer3Label()]
+        layerLabels: [this.layer1Label(), this.layer2Label(), this.layer3Label()].slice(0, this.selectedLayerCount())
       },
       structure: this.structureNodes(),
       gradingPolicy: {
@@ -2907,6 +2982,56 @@ export class CourseCreateComponent implements OnInit {
     };
   });
 
+  private buildComparableStateString(): string {
+    const dVal = this.detailsForm.getRawValue();
+    return JSON.stringify({
+      title: (dVal.title || '').trim(),
+      description: (dVal.description || '').trim(),
+      category: dVal.category || '',
+      difficulty: dVal.difficulty || '',
+      durationHours: this.durationHours(),
+      durationRemainderMinutes: this.durationRemainderMinutes(),
+      coverImage: (dVal.coverImage || '').trim(),
+      tags: this.courseTags(),
+      layerCount: this.selectedLayerCount(),
+      layerLabels: [this.layer1Label(), this.layer2Label(), this.layer3Label()].slice(0, this.selectedLayerCount()),
+      structure: this.structureNodes(),
+      sectionProgression: this.sectionProgression(),
+      passCompleteAllContent: this.passCompleteAllContent(),
+      passAssessmentRule: this.passAssessmentRule(),
+      courseInstructors: this.selectedCourseInstructorIds(),
+      skills: this.selectedSkillIds(),
+      badgeId: this.selectedBadgeId(),
+      certificateId: this.selectedCertificateId(),
+      courseAuthors: this.courseAuthorRows().map(r => r.personId),
+      accessType: this.accessType(),
+      taggedUserIds: this.selectedTaggedUserIds(),
+      batchIds: this.selectedBatchIds(),
+      publishFrom: this.publishFrom(),
+      publishUntil: this.publishUntil()
+    });
+  }
+
+  currentComparableState = computed<string>(() => {
+    this.detailsFormTick();
+    this.structureDirtyTick();
+    return this.buildComparableStateString();
+  });
+
+  hasUnsavedChanges = computed<boolean>(() => {
+    if (this.skipUnsavedGuard()) return false;
+    const initial = this.initialStateSnapshot();
+    if (!initial) return false;
+    return this.currentComparableState() !== initial;
+  });
+
+  canSaveChanges = computed<boolean>(() => {
+    if (this.isEditMode()) {
+      return this.hasUnsavedChanges();
+    }
+    return true;
+  });
+
   validationResult = computed(() => {
     return validateCourseEntity(this.courseEntitySnapshot());
   });
@@ -2922,73 +3047,88 @@ export class CourseCreateComponent implements OnInit {
   }
 
   /**
-   * Dispatches a prominent step alert mentioning the exact step number and description
+   * Dispatches a clear step alert reflecting the 4-step structure (C-19, C-20, C-21, C-22)
    */
   private showStepAlert(step: number, action: 'entered' | 'completed' | 'back' | 'jump' = 'entered') {
+    const total = this.totalSteps;
     const stepTitles: Record<number, string> = {
-      1: 'Step 1 of 6: Course Details',
-      2: 'Step 2 of 6: Structure Setup',
-      3: 'Step 3 of 6: Build Content, Tagging & Grading',
-      4: 'Step 4 of 6: Tagging, Users & Publishing',
-      5: 'Step 5 of 6: Feedback & Grading Audit',
-      6: 'Step 6 of 6: Review & Publish'
+      1: `Step 1 of ${total}: Basic Information`,
+      2: `Step 2 of ${total}: Build`,
+      3: `Step 3 of ${total}: Tagging, Users & Publishing`,
+      4: `Step 4 of ${total}: Review & Save`
     };
 
     const stepDescriptions: Record<number, string> = {
-      1: 'Step 1 of 6 — Course Details: Enter course title, mandatory description (max 500 chars), duration (hours + minutes), and upload cover image.',
-      2: 'Step 2 of 6 — Structure Setup: Select layer depth and configure hierarchical naming conventions.',
-      3: 'Step 3 of 6 — Build & Grading: Assemble curriculum nodes, tag course-level instructors, and configure grading policy & passing rule.',
-      4: 'Step 4 of 6 — Tagging & Access: Map skills, configure badges/certificates, add course authors, set user access & batches, and schedule publish dates.',
-      5: 'Step 5 of 6 — Feedback & Audit: Configure learner feedback settings and audit manual-grading coverage.',
-      6: 'Step 6 of 6 — Review & Publish: Audit blocking validation gates and warnings before publishing.'
+      1: `Step 1 of ${total} — Basic Information: Enter course details and configure course structure layers.`,
+      2: `Step 2 of ${total} — Build: Assemble curriculum nodes, tag course instructors, and configure grading policy & passing rule.`,
+      3: `Step 3 of ${total} — Tagging, Users & Publishing: Map skills, credentials, course authors, learner access, and publish schedule.`,
+      4: `Step 4 of ${total} — Review & Save: Review course details, structure, and validation before saving.`
     };
 
-    let title = stepTitles[step] || `Step ${step} of 6`;
-    let badge = `STEP ${step} / 6`;
+    let title = stepTitles[step] || `Step ${step} of ${total}`;
+    let badge = `STEP ${step} / ${total}`;
     let type: 'success' | 'info' | 'warning' | 'error' = 'info';
 
-    let msg = stepDescriptions[step] || `Active: Step ${step} of 6`;
+    let msg = stepDescriptions[step] || `Active: Step ${step} of ${total}`;
     if (action === 'completed') {
       const prev = step - 1;
       const prevName = stepTitles[prev]?.split(': ')[1] || `Step ${prev}`;
       const nextName = stepTitles[step]?.split(': ')[1] || `Step ${step}`;
-      title = `Step ${prev} Completed Successfully`;
-      badge = `STEP ${prev} COMPLETED`;
-      msg = `Step ${prev} (${prevName}) saved. Now on Step ${step} of 6: ${nextName}.`;
+      title = `Step ${prev} Completed`;
+      badge = `STEP ${step} / ${total}`;
+      msg = `Step ${prev} (${prevName}) completed. Now on Step ${step} of ${total}: ${nextName}.`;
       type = 'success';
     } else if (action === 'back') {
-      msg = `Navigated back to Step ${step} of 6 (${stepTitles[step]?.split(': ')[1] || ''}).`;
+      msg = `Returned to Step ${step} of ${total} (${stepTitles[step]?.split(': ')[1] || ''}).`;
       type = 'info';
     } else if (action === 'jump') {
-      msg = `Active: Step ${step} of 6 (${stepTitles[step]?.split(': ')[1] || ''}).`;
+      msg = `Switched to Step ${step} of ${total} (${stepTitles[step]?.split(': ')[1] || ''}).`;
       type = 'info';
     }
 
-    this.lmsService.showToast(msg, type, 4000, title, badge);
+    this.lmsService.showToast(msg, type, 3500, title, badge);
   }
 
-  // Navigation between steps
-  jumpToStep(stepId: number) {
-    if (stepId > this.currentStep() && this.currentStep() === 1 && this.detailsForm.invalid) {
+  private validateStep1Fields(): string | null {
+    const totalMins = this.durationHours() * 60 + this.durationRemainderMinutes();
+    this.detailsForm.patchValue({ durationMinutes: totalMins });
+    if (this.detailsForm.invalid || totalMins < 1) {
       this.markFormGroupTouched(this.detailsForm);
       const descVal = (this.detailsForm.get('description')?.value || '').trim();
-      const errMsg = !this.detailsForm.get('title')?.value?.trim()
-        ? 'Course title is required.'
-        : !descVal
-          ? 'Course description is mandatory (max 500 characters).'
-          : descVal.length > 500
-            ? 'Course description must not exceed 500 characters.'
-            : 'Please complete all required fields in Step 1.';
-      this.formErrorAlert.set(errMsg);
-      this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
-      this.scrollToFirstError();
-      return;
+      if (!this.detailsForm.get('title')?.value?.trim()) return 'Course title is required.';
+      if (!descVal) return 'Course description is mandatory (max 500 characters).';
+      if (descVal.length > 500) return 'Course description must not exceed 500 characters.';
+      if (totalMins < 1) return 'Estimated duration must be at least 1 minute.';
+      return 'Please complete all required fields in Step 1.';
+    }
+    if (
+      !this.layer1Label()?.trim() ||
+      (this.selectedLayerCount() >= 2 && !this.layer2Label()?.trim()) ||
+      (this.selectedLayerCount() === 3 && !this.layer3Label()?.trim())
+    ) {
+      return 'All active structure layer names in Course Structure are required.';
+    }
+    return null;
+  }
+
+  // Navigation between steps (C-24: unrestricted in edit mode)
+  jumpToStep(stepId: number) {
+    if (stepId < 1 || stepId > this.totalSteps) return;
+
+    if (!this.isEditMode() && stepId > this.currentStep() && this.currentStep() === 1) {
+      const errMsg = this.validateStep1Fields();
+      if (errMsg) {
+        this.formErrorAlert.set(errMsg);
+        this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', `STEP 1 / ${this.totalSteps}`);
+        this.scrollToFirstError();
+        return;
+      }
     }
     this.formErrorAlert.set(null);
 
     this.completedSteps.update(set => {
       const next = new Set(set);
-      if (this.currentStep() === 1 && this.detailsForm.valid) {
+      if (this.currentStep() === 1 && !this.validateStep1Fields()) {
         next.add(1);
       } else if (this.currentStep() > 1) {
         next.add(this.currentStep());
@@ -3004,127 +3144,80 @@ export class CourseCreateComponent implements OnInit {
   nextStep() {
     this.formErrorAlert.set(null);
     const step = this.currentStep();
+    const total = this.totalSteps;
 
     if (step === 1) {
-      const totalMins = this.durationHours() * 60 + this.durationRemainderMinutes();
-      this.detailsForm.patchValue({ durationMinutes: totalMins });
-      if (this.detailsForm.invalid || totalMins < 1) {
-        this.markFormGroupTouched(this.detailsForm);
-        const descVal = (this.detailsForm.get('description')?.value || '').trim();
-        const errMsg = !this.detailsForm.get('title')?.value?.trim()
-          ? 'Course title is required.'
-          : !descVal
-            ? 'Course description is mandatory (max 500 characters).'
-            : descVal.length > 500
-              ? 'Course description must not exceed 500 characters.'
-              : totalMins < 1
-                ? 'Estimated duration must be at least 1 minute.'
-                : 'Please complete all required fields in Step 1.';
-        this.formErrorAlert.set(errMsg);
-        this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', 'STEP 1 / 6');
-        this.scrollToFirstError();
-        return;
+      if (!this.isEditMode()) {
+        const errMsg = this.validateStep1Fields();
+        if (errMsg) {
+          this.formErrorAlert.set(errMsg);
+          this.lmsService.showToast('Step 1 Validation: ' + errMsg, 'error', 4500, 'Step 1 Error', `STEP 1 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
       }
 
-      this.completedSteps.update(set => {
-        const next = new Set(set);
-        next.add(1);
-        return next;
-      });
-
+      this.completedSteps.update(set => new Set(set).add(1));
       this.currentStep.set(2);
-      this.lmsService.showToast('Step 1 (Course Details) saved. Proceeding to Step 2 of 6: Structure Setup.', 'success', 4500, 'Step 1 Completed', 'STEP 2 / 6');
+      this.showStepAlert(2, 'completed');
       this.scrollTop();
     } else if (step === 2) {
-      if (!this.layer1Label()?.trim() || (this.selectedLayerCount() >= 2 && !this.layer2Label()?.trim()) || (this.selectedLayerCount() === 3 && !this.layer3Label()?.trim())) {
-        this.formErrorAlert.set('Layer label names cannot be empty.');
-        this.lmsService.showToast('Step 2 Validation: Layer labels cannot be empty.', 'error', 4500, 'Step 2 Error', 'STEP 2 / 6');
-        this.scrollToFirstError();
-        return;
+      if (!this.isEditMode()) {
+        if (!this.structureNodes() || this.structureNodes().length === 0) {
+          this.formErrorAlert.set('At least one curriculum section is required.');
+          this.lmsService.showToast('Step 2 Validation: Add at least one curriculum section before proceeding.', 'error', 4500, 'Step 2 Error', `STEP 2 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
+        if (!this.sectionProgression()) {
+          this.formErrorAlert.set('Select a Section Progression rule in Grading Policy.');
+          this.lmsService.showToast('Step 2 Validation: Section progression rule is required.', 'error', 4500, 'Step 2 Error', `STEP 2 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
+        if (!this.passCompleteAllContent() && !this.passAssessmentRule()) {
+          this.formErrorAlert.set('Select at least one Course Passing Rule option.');
+          this.lmsService.showToast('Step 2 Validation: Select at least one Course Passing Rule.', 'error', 4500, 'Step 2 Error', `STEP 2 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
+        if (this.passAssessmentRule() && !this.hasAnyAssessment()) {
+          this.formErrorAlert.set('Passing rule "Pass the assessment" requires at least one assessment in the course.');
+          this.lmsService.showToast('Step 2 Validation: Add an assessment or uncheck "Pass the assessment".', 'error', 4500, 'Step 2 Error', `STEP 2 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
       }
 
-      this.completedSteps.update(set => {
-        const next = new Set(set);
-        next.add(2);
-        return next;
-      });
-
+      this.completedSteps.update(set => new Set(set).add(2));
       this.currentStep.set(3);
-      this.lmsService.showToast('Step 2 (Structure Setup) saved. Proceeding to Step 3 of 6: Build & Grading.', 'success', 4500, 'Step 2 Completed', 'STEP 3 / 6');
+      this.showStepAlert(3, 'completed');
       this.scrollTop();
     } else if (step === 3) {
-      if (!this.structureNodes() || this.structureNodes().length === 0) {
-        this.formErrorAlert.set('At least one curriculum section is required.');
-        this.lmsService.showToast('Step 3 Validation: Add at least one curriculum section before proceeding.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-      if (!this.sectionProgression()) {
-        this.formErrorAlert.set('Select a Section Progression rule in Grading Policy (C-09).');
-        this.lmsService.showToast('Step 3 Validation: Section progression rule is required.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-      if (!this.passCompleteAllContent() && !this.passAssessmentRule()) {
-        this.formErrorAlert.set('Select at least one Course Passing Rule option (C-11).');
-        this.lmsService.showToast('Step 3 Validation: Select at least one Course Passing Rule.', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-      if (this.passAssessmentRule() && !this.hasAnyAssessment()) {
-        this.formErrorAlert.set('Passing rule "Pass the assessment" requires at least one assessment in the course (C-11).');
-        this.lmsService.showToast('Step 3 Validation: Add an assessment or uncheck "Pass the assessment".', 'error', 4500, 'Step 3 Error', 'STEP 3 / 6');
-        this.scrollToFirstError();
-        return;
+      if (!this.isEditMode()) {
+        if (!this.accessType()) {
+          this.formErrorAlert.set('User Tagging: Please select an Access Type (Open to all or Closed batch) before proceeding.');
+          this.lmsService.showToast('Step 3 Validation: Access type is required.', 'error', 4500, 'Step 3 Error', `STEP 3 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
+        if (this.accessType() === 'closed_batch' && this.selectedTaggedUserIds().length === 0 && this.selectedBatchIds().length === 0) {
+          this.formErrorAlert.set('Closed batch access requires at least one tagged user or batch.');
+          this.lmsService.showToast('Step 3 Validation: Tag at least one user or select/create a batch.', 'error', 4500, 'Step 3 Error', `STEP 3 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
+        if (!this.publishFrom().trim()) {
+          this.formErrorAlert.set('Publish From date (DD/MM/YYYY) is required.');
+          this.lmsService.showToast('Step 3 Validation: Publish from date is required.', 'error', 4500, 'Step 3 Error', `STEP 3 / ${total}`);
+          this.scrollToFirstError();
+          return;
+        }
       }
 
-      this.completedSteps.update(set => {
-        const next = new Set(set);
-        next.add(3);
-        return next;
-      });
-
+      this.completedSteps.update(set => new Set(set).add(3));
       this.currentStep.set(4);
-      this.lmsService.showToast('Step 3 (Build & Grading) saved. Proceeding to Step 4 of 6: Tagging, Users & Publishing.', 'success', 4500, 'Step 3 Completed', 'STEP 4 / 6');
-      this.scrollTop();
-    } else if (step === 4) {
-      if (!this.accessType()) {
-        this.formErrorAlert.set('User Tagging: Please select an Access Type (Open to all or Closed batch) before proceeding (C-12, C-17).');
-        this.lmsService.showToast('Step 4 Validation: Access type is required.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-      if (this.accessType() === 'closed_batch' && this.selectedTaggedUserIds().length === 0 && this.selectedBatchIds().length === 0) {
-        this.formErrorAlert.set('Closed batch access requires at least one tagged user or batch (C-12).');
-        this.lmsService.showToast('Step 4 Validation: Tag at least one user or select/create a batch.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-      if (!this.publishFrom().trim()) {
-        this.formErrorAlert.set('Publish From date (DD/MM/YYYY) is required (C-14).');
-        this.lmsService.showToast('Step 4 Validation: Publish from date is required.', 'error', 4500, 'Step 4 Error', 'STEP 4 / 6');
-        this.scrollToFirstError();
-        return;
-      }
-
-      this.completedSteps.update(set => {
-        const next = new Set(set);
-        next.add(4);
-        return next;
-      });
-
-      this.currentStep.set(5);
-      this.lmsService.showToast('Step 4 (Tagging & Access) saved. Proceeding to Step 5 of 6: Feedback & Audit.', 'success', 4500, 'Step 4 Completed', 'STEP 5 / 6');
-      this.scrollTop();
-    } else if (step === 5) {
-      this.completedSteps.update(set => {
-        const next = new Set(set);
-        next.add(5);
-        return next;
-      });
-
-      this.currentStep.set(6);
-      this.lmsService.showToast('Step 5 (Feedback & Audit) saved. Proceeding to Step 6 of 6: Review & Publish.', 'success', 4500, 'Step 5 Completed', 'STEP 6 / 6');
+      this.showStepAlert(4, 'completed');
       this.scrollTop();
     }
   }
@@ -3133,19 +3226,70 @@ export class CourseCreateComponent implements OnInit {
     this.formErrorAlert.set(null);
     const step = this.currentStep();
     if (step > 1) {
-      const prevStep = step - 1;
-      this.currentStep.set(prevStep);
-      this.showStepAlert(prevStep, 'back');
+      const prev = step - 1;
+      this.currentStep.set(prev);
+      this.showStepAlert(prev, 'back');
       this.scrollTop();
     }
   }
 
+  private getExitRoute(): string[] {
+    return this.editOrigin() === 'templates' ? ['/courses/templates'] : ['/courses'];
+  }
+
+  // C-22 & C-24: Route CanDeactivate guard implementation
+  canDeactivate(): boolean | Promise<boolean> {
+    if (!this.hasUnsavedChanges()) {
+      return true;
+    }
+
+    return this.confirmModal
+      .confirmDiscard({
+        title: this.isEditMode() ? 'Leave without saving changes?' : 'Leave without saving course?',
+        message: this.isEditMode()
+          ? 'You have unsaved edits to this course. If you leave now, your changes will be lost.'
+          : 'You have unsaved progress in this course. You can save it as Incomplete to resume later, or discard your work.',
+        showDraftOption: !this.isEditMode(),
+        draftText: 'Save as Incomplete & Exit',
+        discardText: 'Discard & Leave',
+        cancelText: 'Stay on Page'
+      })
+      .then(result => {
+        if (result === 'draft') {
+          this.persistDraftOnly();
+          this.skipUnsavedGuard.set(true);
+          return true;
+        }
+        if (result === 'discard') {
+          this.skipUnsavedGuard.set(true);
+          return true;
+        }
+        return false;
+      });
+  }
+
   onCancel() {
+    // If nothing changed (e.g., edit mode untouched per C-24), exit immediately without warning
+    if (!this.hasUnsavedChanges()) {
+      this.skipUnsavedGuard.set(true);
+      this.router.navigate(this.getExitRoute());
+      return;
+    }
+
     this.confirmModal.confirmDiscard({
-      title: 'Discard Course Changes?',
-      message: 'Are you sure you want to discard your progress? You can save this course as Incomplete to resume later from the Courses list.',
+      title: this.isEditMode() ? 'Discard Course Edits?' : 'Discard Course Changes?',
+      message: this.isEditMode()
+        ? 'You have unsaved changes. Are you sure you want to discard them and leave?'
+        : 'Are you sure you want to discard your progress? You can save this course as Incomplete to resume later from the Courses list.',
+      showDraftOption: !this.isEditMode(),
+      draftText: 'Save as Incomplete & Exit',
+      discardText: 'Discard & Exit',
+      cancelText: 'Continue Editing',
       onDraft: () => this.saveAsDraft(),
-      onDiscard: () => this.router.navigate(['/courses'])
+      onDiscard: () => {
+        this.skipUnsavedGuard.set(true);
+        this.router.navigate(this.getExitRoute());
+      }
     });
   }
 
@@ -3153,11 +3297,11 @@ export class CourseCreateComponent implements OnInit {
     this.initDefaultCourse();
     this.formErrorAlert.set(null);
     this.completedSteps.set(new Set<number>());
-    this.lmsService.showToast('Step 1 form fields have been reset to default state.', 'info', 4000, 'Step 1 Reset', 'STEP 1 / 6');
+    this.captureInitialSnapshot();
+    this.lmsService.showToast('Step 1 form fields have been reset to default state.', 'info', 4000, 'Step 1 Reset', `STEP 1 / ${this.totalSteps}`);
   }
 
-  // Save as Incomplete (C-01) / Publish Actions
-  saveAsDraft() {
+  private persistDraftOnly() {
     const entity = this.courseEntitySnapshot();
     if (this.isEditMode() && this.editCourseId()) {
       this.lmsService.updateCourseEntity(this.editCourseId()!, entity, true);
@@ -3166,47 +3310,60 @@ export class CourseCreateComponent implements OnInit {
     }
     const title = this.detailsForm.value.title || 'Untitled Course';
     this.lmsService.showToast(
-      `Saved "${title}" as Incomplete at Step ${this.currentStep()} of 6. Resume anytime from the Courses list.`,
+      `Saved "${title}" as Incomplete at Step ${this.currentStep()} of ${this.totalSteps}. Resume anytime from the Courses list.`,
       'success',
       5000,
       'Saved as Incomplete',
-      `STEP ${this.currentStep()} / 6`
+      `STEP ${this.currentStep()} / ${this.totalSteps}`
     );
+  }
+
+  // Save as Incomplete (C-01, C-19 step count updated)
+  saveAsDraft() {
+    this.persistDraftOnly();
+    this.skipUnsavedGuard.set(true);
     this.router.navigate(['/courses']);
   }
 
-  publishCourse() {
+  // C-22 (Save as Template) & C-24 (Save changes — new version)
+  saveCourseFinal() {
+    if (this.isEditMode() && !this.hasUnsavedChanges()) {
+      return;
+    }
+
+    this.validationAttempted.set(true);
     const val = this.validationResult();
     if (!val.publishable) {
-      const err = val.blockingErrors[0] || val.warnings[0] || val.missingMandatoryFields[0] || 'Course failed validation gates.';
-      this.formErrorAlert.set(err);
-      this.lmsService.showToast('Publish Validation Failed: ' + err, 'error', 5000, 'Publish Gate Blocked', 'STEP 6 / 6');
+      const firstErr = val.blockingErrorItems[0];
+      const summaryMsg = firstErr
+        ? `Step ${firstErr.step} (${firstErr.stepLabel}): ${firstErr.message}`
+        : val.blockingErrors[0] || 'Course failed validation gates.';
+      this.formErrorAlert.set(
+        `Please resolve ${val.blockingErrors.length} validation error${val.blockingErrors.length === 1 ? '' : 's'} below before saving. Click any error to jump straight to its step.`
+      );
+      this.lmsService.showToast(summaryMsg, 'error', 5000, 'Validation Required', `STEP ${this.totalSteps} / ${this.totalSteps}`);
       this.scrollToFirstError();
       return;
     }
 
-    let targetId = this.editCourseId();
-    if (!this.isEditMode() || !targetId) {
-      const newCourse = this.lmsService.addCourseEntity(this.courseEntitySnapshot());
-      targetId = newCourse.courseId;
-    } else {
-      this.lmsService.updateCourseEntity(targetId, this.courseEntitySnapshot(), true);
-    }
+    const res = this.lmsService.saveCourseAndSyncTemplate(this.courseEntitySnapshot(), {
+      existingCourseId: this.editCourseId(),
+      existingTemplateId: this.editTemplateId(),
+      isEditMode: this.isEditMode(),
+      changeSummary: this.isEditMode()
+        ? 'Updated course configuration via course editor.'
+        : 'Created and saved as course template.'
+    });
 
-    const pub = this.lmsService.publishCourseEntity(targetId);
-    if (pub.success) {
-      const isSched = isCourseDateInFuture(this.publishFrom());
-      this.lmsService.showToast(
-        isSched
-          ? `Course "${this.detailsForm.value.title}" has been published and scheduled for ${this.publishFrom()}.`
-          : `Course "${this.detailsForm.value.title}" has been published and activated successfully!`,
-        'success',
-        5000,
-        isSched ? 'Course Scheduled' : 'Course Published',
-        isSched ? 'SCHEDULED' : 'LIVE'
-      );
-      this.router.navigate(['/courses']);
+    if (res.success) {
+      this.skipUnsavedGuard.set(true);
+      this.router.navigate(this.getExitRoute());
     }
+  }
+
+  // Legacy alias kept for template compatibility
+  publishCourse() {
+    this.saveCourseFinal();
   }
 
   private markFormGroupTouched(formGroup: FormGroup) {
@@ -3219,16 +3376,30 @@ export class CourseCreateComponent implements OnInit {
   }
 
   private scrollTop() {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    if (typeof window === 'undefined') return;
+    const scrollFn = () => {
+      const mainEl = document.querySelector('main');
+      if (mainEl) {
+        mainEl.scrollTo({ top: 0, behavior: 'instant' });
+        mainEl.scrollTop = 0;
+      }
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const topEl = document.getElementById('course-wizard-top');
+      if (topEl) {
+        topEl.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+    };
+    scrollFn();
+    setTimeout(scrollFn, 30);
   }
 
   private scrollToFirstError() {
     if (typeof window === 'undefined') return;
     setTimeout(() => {
       const errorEl = document.querySelector(
-        'input.ng-invalid, select.ng-invalid, textarea.ng-invalid, app-custom-select.ng-invalid, .border-rose-500, .border-red-500, [aria-invalid="true"], [data-error="true"], .text-rose-500:not(:empty), #form-error-banner'
+        '#validation-errors-panel, input.ng-invalid, select.ng-invalid, textarea.ng-invalid, app-custom-select.ng-invalid, .border-rose-500, .border-red-500, [aria-invalid="true"], [data-error="true"], .text-rose-500:not(:empty), #form-error-banner'
       );
       if (errorEl) {
         errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3236,12 +3407,12 @@ export class CourseCreateComponent implements OnInit {
           (errorEl as HTMLElement).focus();
         }
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.scrollTop();
       }
     }, 60);
   }
 
-  // Extract Course Structure as Template Blueprint (§8.3)
+  // Extract Course Structure as Template Blueprint (kept for compatibility)
   openSaveAsTemplateModal() {
     this.tplName.set(`${this.detailsForm.value.title || 'Course'} Blueprint Template`);
     this.showSaveAsTemplateModal.set(true);

@@ -7,7 +7,6 @@ import { Plan, Phase, PlanComponent } from '../../../models/plan.model';
 import { TraineeCredential, TraineeComponentState } from '../../../models/trainee-plan.model';
 
 import { ContentViewerModalComponent } from '../components/content-viewer-modal.component';
-import { CoursePlayerModalComponent } from '../components/course-player-modal.component';
 import { ExamFlowModalComponent } from '../components/exam-flow-modal.component';
 import { SurveyModalComponent } from '../components/survey-modal.component';
 import { TaskMilestoneModalComponent } from '../components/task-milestone-modal.component';
@@ -19,7 +18,6 @@ import { CertificatePreviewModalComponent } from '../components/certificate-prev
     CommonModule,
     RouterModule,
     ContentViewerModalComponent,
-    CoursePlayerModalComponent,
     ExamFlowModalComponent,
     SurveyModalComponent,
     TaskMilestoneModalComponent,
@@ -221,14 +219,6 @@ import { CertificatePreviewModalComponent } from '../components/certificate-prev
         </app-content-viewer-modal>
       }
 
-      @if (activeCourseComponent()) {
-        <app-course-player-modal
-          [component]="activeCourseComponent()!"
-          (close)="activeCourseComponent.set(null)"
-          (completed)="refreshData()">
-        </app-course-player-modal>
-      }
-
       @if (activeExamComponent()) {
         <app-exam-flow-modal
           [component]="activeExamComponent()!"
@@ -265,6 +255,7 @@ import { CertificatePreviewModalComponent } from '../components/certificate-prev
 })
 export class TraineePhaseViewComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private traineeService = inject(TraineePlanService);
 
   planId = signal<string | null>(null);
@@ -312,7 +303,6 @@ export class TraineePhaseViewComponent implements OnInit {
 
   // Active Interactive Modals
   activeContentComponent = signal<PlanComponent | null>(null);
-  activeCourseComponent = signal<PlanComponent | null>(null);
   activeExamComponent = signal<PlanComponent | null>(null);
   activeSurveyComponent = signal<PlanComponent | null>(null);
   activeTaskComponent = signal<PlanComponent | null>(null);
@@ -322,7 +312,12 @@ export class TraineePhaseViewComponent implements OnInit {
     if (comp.type === 'Content') {
       this.activeContentComponent.set(comp);
     } else if (comp.type === 'Course') {
-      this.activeCourseComponent.set(comp);
+      const pid = this.planId();
+      if (pid) {
+        this.router.navigate(['/my-plans', pid, 'course', comp.id]);
+      } else {
+        this.router.navigate(['/courses', comp.id, 'learn']);
+      }
     } else if (comp.type === 'Pre-Test' || comp.type === 'Post-Test') {
       this.activeExamComponent.set(comp);
     } else if (comp.type === 'Survey') {

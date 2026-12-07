@@ -353,6 +353,12 @@ export interface CourseVersionSnapshot {
   lockedInPhases: { phaseId: string; phaseName: string; planName: string; lockedAt: string }[];
 }
 
+export interface CourseValidationErrorItem {
+  step: number;
+  stepLabel: string;
+  message: string;
+}
+
 export interface CourseValidationResult {
   hasMinStructure: boolean;            // Rule Engine #1: >=1 layer + >=1 content item
   instructorExclusivityOk: boolean;    // Legacy compatibility flag (always true under course-level tagging)
@@ -360,7 +366,8 @@ export interface CourseValidationResult {
   manualGradingCovered: boolean;       // C-10: manually-graded assessment requires >=1 course-level instructor
   uncoveredManualAssessments: { contentId: string; title: string; nodeTitle: string }[];
   missingMandatoryFields: string[];    // Missing blocking fields
-  blockingErrors: string[];            // §6 Blocking errors preventing publish
+  blockingErrors: string[];            // §6 Blocking errors preventing save/publish
+  blockingErrorItems: CourseValidationErrorItem[]; // C-22: Step-mapped blocking errors with jump links
   advisoryWarnings: string[];          // §6 Non-blocking advisory warnings
   publishable: boolean;
   warnings: string[];                  // Combined blocking reasons for legacy consumers
@@ -656,30 +663,49 @@ export const MOCK_CREATORS_REPO: CreatorRef[] = [
 export function validateCourseEntity(course: CourseEntity): CourseValidationResult {
   const missingMandatoryFields: string[] = [];
   const blockingErrors: string[] = [];
+  const blockingErrorItems: CourseValidationErrorItem[] = [];
   const advisoryWarnings: string[] = [];
 
-  // 1. Course Title
+  const pushError = (step: number, stepLabel: string, message: string) => {
+    blockingErrors.push(message);
+    blockingErrorItems.push({ step, stepLabel, message });
+  };
+
+  // STEP 1: Basic Information (Course Details + Structure Setup per C-19)
   if (!course.title?.trim()) {
     missingMandatoryFields.push('Course Title');
-    blockingErrors.push('Course title is required.');
+    pushError(1, 'Basic Information', 'Course title is required.');
   }
 
-  // 2. C-06: Course Description mandatory & max 500 chars
   const trimmedDesc = course.description?.trim() || '';
   if (!trimmedDesc) {
     missingMandatoryFields.push('Course Description');
-    blockingErrors.push('Course description is required (max 500 characters).');
+    pushError(1, 'Basic Information', 'Course description is required (max 500 characters).');
   } else if (trimmedDesc.length > 500) {
-    blockingErrors.push(`Course description exceeds 500 characters (${trimmedDesc.length} / 500).`);
+    pushError(1, 'Basic Information', `Course description exceeds 500 characters (${trimmedDesc.length} / 500).`);
   }
 
-  // Category
   if (!course.category?.trim()) {
     missingMandatoryFields.push('Category');
-    blockingErrors.push('Course category is required.');
+    pushError(1, 'Basic Information', 'Course category is required.');
   }
 
-  // 3. Structure, assessments, and manual-graded inspection
+  // C-19: Structure Setup validation inside Step 1
+  const layerCount = course.structureConfig?.layerCount;
+  if (layerCount !== 1 && layerCount !== 2 && layerCount !== 3) {
+    missingMandatoryFields.push('Structure Depth');
+    pushError(1, 'Basic Information', 'Choose a structure depth (1, 2, or 3 layers) in Course Structure.');
+  } else {
+    const labels = course.structureConfig?.layerLabels || [];
+    for (let i = 0; i < layerCount; i++) {
+      if (!labels[i]?.trim()) {
+        missingMandatoryFields.push(`Layer ${i + 1} Label`);
+        pushError(1, 'Basic Information', `Layer ${i + 1} name is required in Course Structure.`);
+      }
+    }
+  }
+
+  // STEP 2: Build (Content, Instructors, Section Progression & Passing Rule per C-20)
   let totalLayerNodes = 0;
   let totalContentItems = 0;
   let totalAssessments = 0;
@@ -704,7 +730,7 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
           if (item.family === 'learning' && item.contentSource === 'uploaded') {
             const label = item.title?.trim() || 'Untitled uploaded content';
             if (!item.title?.trim()) {
-              blockingErrors.push(`Uploaded learning content in "${node.title}" is missing a title (C-18).`);
+              pushError(2, 'Build', `Uploaded learning content in "${node.title}" is missing a title.`);
             }
             const hasFile = !!(
               item.learning?.fileName?.trim() ||
@@ -712,19 +738,19 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
               item.learning?.mediaUrl?.trim()
             );
             if (!hasFile) {
-              blockingErrors.push(`Uploaded content "${label}" in "${node.title}" has no file attached (C-18).`);
+              pushError(2, 'Build', `Uploaded content "${label}" in "${node.title}" has no file attached.`);
             }
             if (item.learning?.uploadStatus === 'uploading') {
-              blockingErrors.push(`Upload for "${label}" is still in progress — wait for completion before publishing (C-18).`);
+              pushError(2, 'Build', `Upload for "${label}" is still in progress — wait for completion before saving.`);
             } else if (item.learning?.uploadStatus === 'failed') {
-              blockingErrors.push(`Upload for "${label}" failed — replace the file or remove the item before publishing (C-18).`);
+              pushError(2, 'Build', `Upload for "${label}" failed — replace the file or remove the item before saving.`);
             }
             const sizeBytes = item.learning?.fileSizeBytes || 0;
             const uType: CourseUploadContentType = item.learning?.uploadContentType || 'other';
             const warnThresholdMB = COURSE_UPLOAD_TYPE_CONFIG[uType]?.mobileWarnMB ?? 10;
             if (sizeBytes > warnThresholdMB * 1024 * 1024) {
               advisoryWarnings.push(
-                `Uploaded file "${item.learning?.fileName || label}" (${formatFileSizeLabel(sizeBytes)}) is large and may be slow for trainees on mobile data (C-18).`
+                `Uploaded file "${item.learning?.fileName || label}" (${formatFileSizeLabel(sizeBytes)}) is large and may be slow for trainees on mobile data.`
               );
             }
           }
@@ -756,27 +782,27 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
 
   const hasMinStructure = totalLayerNodes >= 1 && totalContentItems >= 1;
   if (!hasMinStructure) {
-    blockingErrors.push('A course requires at least one section and at least one content item.');
+    pushError(2, 'Build', 'A course requires at least one section and at least one content item.');
   }
 
-  // 4. C-09: Section progression required
+  // Section progression required
   const progression = course.gradingPolicy?.sectionProgression;
   if (progression !== 'sequential' && progression !== 'free') {
     missingMandatoryFields.push('Section Progression');
-    blockingErrors.push('Select a Section Progression rule in Step 3 Grading Policy.');
+    pushError(2, 'Build', 'Select a Section Progression rule in Step 2 (Build).');
   }
 
-  // 5. C-11: Course passing rule required & assessment consistency
+  // Course passing rule required & assessment consistency
   const rule = course.passingRule;
   const hasAnyRule = !!(rule && (rule.completeAllContent || rule.passAssessment));
   if (!hasAnyRule) {
     missingMandatoryFields.push('Course Passing Rule');
-    blockingErrors.push('Select at least one Course Passing Rule in Step 3 Grading Policy.');
+    pushError(2, 'Build', 'Select at least one Course Passing Rule in Step 2 (Build).');
   } else if (rule?.passAssessment && totalAssessments === 0) {
-    blockingErrors.push('Passing rule includes "Pass the assessment", but the course contains no assessment.');
+    pushError(2, 'Build', 'Passing rule includes "Pass the assessment", but the course contains no assessment.');
   }
 
-  // 6. C-10: Course-level instructor required if any manually-graded assessment exists
+  // Course-level instructor required if any manually-graded assessment exists
   const courseLevelInstructors =
     course.courseInstructors !== undefined
       ? course.courseInstructors.filter(i => i.id && i.id !== '__none__')
@@ -786,44 +812,46 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
     manualAssessments.length > 0 && courseLevelInstructors.length === 0 ? manualAssessments : [];
   const manualGradingCovered = uncoveredManualAssessments.length === 0;
   if (!manualGradingCovered) {
-    blockingErrors.push(
-      `Publishing is blocked: ${uncoveredManualAssessments.length} manually-graded assessment(s) require at least one instructor tagged on the course (Step 3).`
+    pushError(
+      2,
+      'Build',
+      `${uncoveredManualAssessments.length} manually-graded assessment(s) require at least one instructor tagged on the course in Step 2 (Build).`
     );
   }
 
-  // 7. C-12 & C-17: User tagging / Access type required
+  // STEP 3: Tagging, Users & Publishing (Feedback section hidden per C-21 — never validated)
   const accessType = course.userTagging?.accessType;
   if (accessType !== 'open_to_all' && accessType !== 'closed_batch') {
     missingMandatoryFields.push('Access Type (User Tagging)');
-    blockingErrors.push('Select an Access Type (Open to all or Closed batch) in Step 4 User Tagging.');
+    pushError(3, 'Tagging, Users & Publishing', 'Select an Access Type (Open to all or Closed batch) in Step 3.');
   } else if (accessType === 'closed_batch') {
     const userCount = course.userTagging?.taggedUserIds?.length || 0;
     const batchCount = course.userTagging?.batchIds?.length || 0;
     if (userCount === 0 && batchCount === 0) {
-      blockingErrors.push('Closed batch access requires at least one tagged user or batch in Step 4.');
+      pushError(3, 'Tagging, Users & Publishing', 'Closed batch access requires at least one tagged user or batch in Step 3.');
     }
   }
 
-  // 8. C-14: Publish from date required; optional publish until must not precede publish from
+  // Publish from date required; optional publish until must not precede publish from
   const publishFromDate = parseCourseDate(course.publishFrom);
   if (!course.publishFrom?.trim() || !publishFromDate) {
     missingMandatoryFields.push('Publish From Date');
-    blockingErrors.push('Publish from date (DD/MM/YYYY) is required in Step 4.');
+    pushError(3, 'Tagging, Users & Publishing', 'Publish from date (DD/MM/YYYY) is required in Step 3.');
   } else {
     if (isCourseDateInPast(course.publishFrom)) {
-      advisoryWarnings.push('Publish from date is in the past — the course will go live immediately upon publishing.');
+      advisoryWarnings.push('Publish from date is in the past — the course will go live immediately upon saving.');
     }
     if (course.publishUntil?.trim()) {
       const publishUntilDate = parseCourseDate(course.publishUntil);
       if (!publishUntilDate) {
-        blockingErrors.push('Publish until date must use DD/MM/YYYY format.');
+        pushError(3, 'Tagging, Users & Publishing', 'Publish until date must use DD/MM/YYYY format.');
       } else if (publishUntilDate.getTime() < publishFromDate.getTime()) {
-        blockingErrors.push('Publish until date cannot be earlier than Publish from date.');
+        pushError(3, 'Tagging, Users & Publishing', 'Publish until date cannot be earlier than Publish from date.');
       }
     }
   }
 
-  // Non-blocking warnings (§6)
+  // Non-blocking warnings
   if (!course.coverImage?.trim()) {
     advisoryWarnings.push('No cover image uploaded.');
   }
@@ -841,6 +869,7 @@ export function validateCourseEntity(course: CourseEntity): CourseValidationResu
     uncoveredManualAssessments,
     missingMandatoryFields,
     blockingErrors,
+    blockingErrorItems,
     advisoryWarnings,
     publishable,
     warnings: blockingErrors

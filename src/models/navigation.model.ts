@@ -254,58 +254,52 @@ export const APP_NAV_ITEMS: NavItem[] = [
       },
       {
         label: 'Create Content',
-        route: '/content-repository/create',
+        route: '/content-repository/kind/audio',
         icon: 'add_circle',
-        description: 'Choose a content kind to launch its guided creation flow',
+        description: 'Open a content kind listing page to browse or create new items',
         roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor'],
-        matchPatterns: ['/content-repository/create', '/content-repository/edit/**'],
+        matchPatterns: ['/content-repository/kind/**', '/content-repository/create', '/content-repository/edit/**'],
         children: [
           {
             label: 'Audio',
-            route: '/content-repository/create',
-            queryParams: { kind: 'audio' },
+            route: '/content-repository/kind/audio',
             icon: 'graphic_eq',
-            description: 'Upload audio lecture, podcast, or briefing',
+            description: 'Browse existing audio content or create new audio',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           },
           {
             label: 'Video',
-            route: '/content-repository/create',
-            queryParams: { kind: 'video' },
+            route: '/content-repository/kind/video',
             icon: 'smart_display',
-            description: 'Upload video lesson or recorded session',
+            description: 'Browse existing videos or upload new video content',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           },
           {
             label: 'Reading content',
-            route: '/content-repository/create',
-            queryParams: { kind: 'reading' },
+            route: '/content-repository/kind/reading',
             icon: 'article',
-            description: 'Upload PDF, document, slides, or e-book',
+            description: 'Browse reading materials or upload new documents',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           },
           {
             label: 'Embedded link',
-            route: '/content-repository/create',
-            queryParams: { kind: 'embedded_link' },
+            route: '/content-repository/kind/embedded_link',
             icon: 'link',
-            description: 'Attach a validated external resource URL',
+            description: 'Browse embedded links or attach a new resource URL',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           },
           {
             label: 'Assessment',
-            route: '/content-repository/create',
-            queryParams: { kind: 'assessment' },
+            route: '/content-repository/kind/assessment',
             icon: 'quiz',
-            description: 'System-marked or manual assessment (online or paper)',
+            description: 'Browse assessments or author system/manual assessments',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           },
           {
             label: 'Question Bank',
-            route: '/content-repository/create',
-            queryParams: { kind: 'question_bank' },
+            route: '/content-repository/kind/question_bank',
             icon: 'library_books',
-            description: 'Author reusable questions via single entry or bulk CSV',
+            description: 'Browse question banks or add questions via single/bulk CSV',
             roles: ['system_admin', 'super_admin', 'tenant_admin', 'lms_admin', 'instructor']
           }
         ]
@@ -633,9 +627,12 @@ export function isNavChildActive(currentUrl: string, child: NavChildItem | strin
     }
   }
 
-  // Handle items with specific kind query parameter (CR-01 Create Content dropdown)
-  if (childQueryParams && childQueryParams['kind']) {
-    const kindVal = childQueryParams['kind'];
+  // Handle per-kind listing routes and their corresponding create flows (CR-01 & CR-02)
+  if (cleanChildRoute.startsWith('/content-repository/kind/')) {
+    const kindVal = cleanChildRoute.replace('/content-repository/kind/', '');
+    if (cleanUrl === cleanChildRoute) {
+      return true;
+    }
     if (cleanUrl === '/content-repository/create') {
       const hasKindParam = currentUrl.includes('kind=');
       if (currentUrl.includes(`kind=${kindVal}`)) {
@@ -644,14 +641,17 @@ export function isNavChildActive(currentUrl: string, child: NavChildItem | strin
       if (!hasKindParam && kindVal === 'reading') {
         return true;
       }
-      return false;
     }
     return false;
   }
 
-  // Disambiguation for Content Repository Grid vs Create / Edit
+  // Disambiguation for Content Repository Grid vs Per-Kind Listing / Create / Edit
   if (cleanChildRoute === '/content-repository') {
-    if (cleanUrl.startsWith('/content-repository/create') || cleanUrl.startsWith('/content-repository/edit')) {
+    if (
+      cleanUrl.startsWith('/content-repository/kind/') ||
+      cleanUrl.startsWith('/content-repository/create') ||
+      cleanUrl.startsWith('/content-repository/edit')
+    ) {
       return false;
     }
   }

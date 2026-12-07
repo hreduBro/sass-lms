@@ -6,9 +6,9 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div class="flex items-start gap-3">
       <a
-        routerLink="/content-repository"
+        [routerLink]="['/content-repository/kind', contentKind()]"
         class="p-2 rounded-xl bg-base-100 border border-base-300 text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0 mt-0.5"
-        title="Back to Repository Grid">
+        [title]="'Back to ' + kindDef().label + ' listing'">
         <span class="material-symbols-outlined text-lg">arrow_back</span>
       </a>
       <div>
@@ -18,7 +18,7 @@
           </h1>
           <span
             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tenant-50 dark:bg-tenant-950/40 border border-tenant-200/80 dark:border-tenant-800 text-tenant-700 dark:text-tenant-300 text-xs font-bold"
-            title="Content kind is chosen from the Create Content menu and cannot be changed inside this flow">
+            title="Content kind is set by the listing page and cannot be changed inside this flow">
             <span class="material-symbols-outlined text-sm">{{ kindDef().icon }}</span>
             <span>{{ kindDef().label }}</span>
             <span class="material-symbols-outlined text-xs opacity-70">lock</span>
@@ -32,7 +32,7 @@
 
     <div class="flex items-center gap-2">
       <a
-        routerLink="/content-repository"
+        [routerLink]="['/content-repository/kind', contentKind()]"
         class="px-4 py-2 rounded-xl border border-base-300 bg-base-100 hover:bg-base-200 text-text-secondary hover:text-text-primary text-xs font-semibold transition-colors cursor-pointer">
         Cancel
       </a>
@@ -45,9 +45,9 @@
   <div class="bg-base-100 rounded-3xl border border-base-300/80 p-4 sm:p-5 shadow-2xs">
     <app-stepper
       [steps]="wizardSteps()"
-      [activeStepId]="currentStep()"
-      [allowClickNavigation]="true"
-      (stepSelected)="onStepSelected($event)">
+      [currentStep]="currentStep()"
+      [allowDirectNavigation]="true"
+      (stepChange)="onStepSelected($event)">
     </app-stepper>
   </div>
 
@@ -495,38 +495,98 @@
               </div>
             </div>
 
-            <!-- Non-blocking Host Warning -->
+            <!-- Non-blocking Host Warning with 1-Click Switch to New Tab (CR-07) -->
             @if (embeddedHostWarning()) {
-              <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
-                <span class="material-symbols-outlined text-amber-600 text-base shrink-0 mt-0.5">warning</span>
-                <div>
-                  <strong>Host Accessibility Notice (Non-blocking):</strong> {{ embeddedHostWarning() }}
+              <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-2.5 flex-1 min-w-[220px]">
+                  <span class="material-symbols-outlined text-amber-600 text-base shrink-0 mt-0.5">warning</span>
+                  <div>
+                    <strong>Embedding Notice (Non-blocking):</strong> {{ embeddedHostWarning() }}
+                  </div>
                 </div>
+                @if (embeddedOpenModeSignal() === 'embed') {
+                  <button
+                    type="button"
+                    (click)="switchEmbeddedToNewTab()"
+                    class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm">open_in_new</span>
+                    <span>Switch to New tab</span>
+                  </button>
+                }
               </div>
             }
 
-            <!-- Live URL Preview Card -->
+            <!-- Live URL & Embedded Frame Preview Card (CR-07) -->
             @if (parsedEmbeddedUrl(); as info) {
               @if (info.valid) {
-                <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-900/50 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
-                  <div class="flex items-center justify-between gap-2">
+                <div class="p-5 rounded-2xl bg-base-50 dark:bg-slate-900/50 border border-emerald-200 dark:border-emerald-800/60 space-y-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                       <span class="material-symbols-outlined text-sm">check_circle</span>
                       <span>Valid Link Preview</span>
                     </span>
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-base-200 dark:bg-slate-800 text-text-secondary">
-                      {{ info.protocol }} &bull; {{ embeddedLinkForm.get('openMode')?.value === 'embed' ? 'Embedded Frame' : 'New Tab' }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-base-200 dark:bg-slate-800 text-text-secondary">
+                        {{ info.protocol }} &bull; {{ embeddedOpenModeSignal() === 'embed' ? 'Embedded Frame' : 'New Tab' }}
+                      </span>
+                      <a
+                        [href]="embeddedUrlSignal()"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-[11px] font-bold text-tenant-600 hover:underline inline-flex items-center gap-1">
+                        <span>Test link</span>
+                        <span class="material-symbols-outlined text-xs">open_in_new</span>
+                      </a>
+                    </div>
                   </div>
+
                   <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-base-200 dark:border-slate-800 flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-tenant-50 dark:bg-tenant-950/40 text-tenant-600 flex items-center justify-center shrink-0">
                       <span class="material-symbols-outlined text-xl">language</span>
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="font-bold text-text-primary truncate">{{ step1Form.get('title')?.value || info.host }}</div>
-                      <div class="text-[11px] text-tenant-600 dark:text-tenant-400 truncate">{{ embeddedLinkForm.get('url')?.value }}</div>
+                      <div class="text-[11px] text-tenant-600 dark:text-tenant-400 truncate">{{ embeddedUrlSignal() }}</div>
                     </div>
                   </div>
+
+                  @if (embedPreviewSafeUrl(); as safeSrc) {
+                    <div class="space-y-2">
+                      <div class="flex items-center justify-between text-[11px] text-text-secondary">
+                        <span class="font-semibold">Live Embedded Frame Preview</span>
+                        <button
+                          type="button"
+                          (click)="switchEmbeddedToNewTab()"
+                          class="text-tenant-600 hover:underline font-semibold cursor-pointer">
+                          Blank or blocked by host? Switch to New tab
+                        </button>
+                      </div>
+                      <div class="rounded-2xl overflow-hidden border border-base-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        <iframe
+                          [src]="safeSrc"
+                          title="Embedded link preview"
+                          class="w-full h-72 border-0"
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups">
+                        </iframe>
+                      </div>
+                    </div>
+                  } @else if (embeddedOpenModeSignal() === 'embed' && embedHostBlocksIframe()) {
+                    <div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-dashed border-amber-300 dark:border-amber-800 text-center space-y-2">
+                      <span class="material-symbols-outlined text-2xl text-amber-600">web_asset_off</span>
+                      <div class="text-xs font-bold text-text-primary">Embedded preview unavailable for {{ info.host }}</div>
+                      <p class="text-[11px] text-text-secondary max-w-md mx-auto">
+                        This host refuses iframe embedding. Switch the display mode to <strong>New tab</strong> so trainees can access the link smoothly.
+                      </p>
+                      <button
+                        type="button"
+                        (click)="switchEmbeddedToNewTab()"
+                        class="px-3.5 py-1.5 rounded-xl bg-tenant-600 hover:bg-tenant-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-sm">open_in_new</span>
+                        <span>Use New Tab Instead</span>
+                      </button>
+                    </div>
+                  }
                 </div>
               } @else {
                 <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
@@ -882,9 +942,23 @@
           }
 
           @if (contentKind() === 'assessment') {
-            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center gap-4">
-              <span><strong>Marking &amp; Delivery:</strong> {{ getMarkingSummary() }}</span>
-              <span><strong>Questions:</strong> {{ assessmentBuilderState()?.questions?.length || 0 }}</span>
+            <div class="sm:col-span-2 lg:col-span-3 pt-3 border-t border-base-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-4">
+                <span><strong>Marking &amp; Delivery:</strong> {{ getMarkingSummary() }}</span>
+                <span><strong>Questions:</strong> {{ assessmentBuilderState()?.questions?.length || 0 }}</span>
+                <span><strong>Duration:</strong> {{ assessmentBuilderState()?.timeLimitMinutes ? assessmentBuilderState()!.timeLimitMinutes + ' mins' : 'Untimed' }}</span>
+                <span><strong>Allowed Attempts:</strong> {{ assessmentBuilderState()?.attemptsAllowed ?? 1 }}</span>
+                <span><strong>Pass Mark:</strong> {{ assessmentBuilderState()?.passMarkPercent ?? 60 }}%</span>
+              </div>
+              @if (markingMethod() === 'manual' && manualLocation() === 'outside_system' && (assessmentBuilderState()?.questions?.length || 0) > 0) {
+                <button
+                  type="button"
+                  (click)="showReviewPrintModal.set(true)"
+                  class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm">print</span>
+                  <span>Print Question Paper</span>
+                </button>
+              }
             </div>
           }
 
@@ -949,5 +1023,20 @@
       }
     </div>
   </div>
+
+  <!-- CR-08 Print Question Paper Modal from Review Step -->
+  @if (showReviewPrintModal() && assessmentBuilderState(); as bld) {
+    <app-assessment-print-modal
+      [assessmentTitle]="step1Form.get('title')?.value || 'Untitled Paper Assessment'"
+      [assessmentCode]="bld.assessmentId"
+      [organizationName]="activeOrg().name"
+      [instructions]="bld.traineeInstructions"
+      [timeLimitMinutes]="bld.timeLimitMinutes"
+      [passMarkPercent]="bld.passMarkPercent"
+      [questions]="bld.questions"
+      [defaultIncludeAnswerKey]="true"
+      (close)="showReviewPrintModal.set(false)">
+    </app-assessment-print-modal>
+  }
 
 </div>

@@ -15,6 +15,7 @@ export interface BulkValidationRow {
   questionType: string;
   options: string[];
   correctAnswerRaw: string;
+  acceptedAnswersRaw: string;
   marksRaw: string;
   difficultyRaw: string;
   status: 'ready' | 'error' | 'duplicate';
@@ -186,14 +187,22 @@ export interface QuestionBankBuilderState {
                   class="w-full px-4 py-3 rounded-2xl border border-base-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-text-primary focus:ring-2 focus:ring-tenant-500 focus:outline-none"></textarea>
               </div>
 
-              <!-- Options & Correct Answer (Multiple choice & True / False) -->
-              @if (draftType() === 'Multiple choice' || draftType() === 'True / False') {
+              <!-- Options & Correct Answer(s) (CR-09/CR-10: Single choice = radios, Multiple choice = checkboxes) -->
+              @if (draftType() === 'Single choice' || draftType() === 'Multiple choice') {
                 <div class="space-y-2.5 pt-2 border-t border-base-200 dark:border-slate-800">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-text-primary">
-                      Options &amp; Correct Answer <span class="text-rose-500">*</span>
-                    </label>
-                    @if (draftType() === 'Multiple choice' && draftOptions().length < 6) {
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label class="text-xs font-bold text-text-primary">
+                        {{ draftType() === 'Single choice' ? 'Options & Correct Answer (Radio — Exactly 1)' : 'Options & Correct Answers (Checkboxes — 1 or More)' }}
+                        <span class="text-rose-500">*</span>
+                      </label>
+                      <p class="text-[11px] text-text-secondary mt-0.5">
+                        {{ draftType() === 'Single choice'
+                          ? 'Select the radio button next to the single correct option.'
+                          : 'Check one or more boxes for every correct option.' }}
+                      </p>
+                    </div>
+                    @if (draftOptions().length < 6) {
                       <button
                         type="button"
                         (click)="addDraftOption()"
@@ -210,21 +219,20 @@ export interface QuestionBankBuilderState {
                         class="flex items-center gap-2.5 p-2 rounded-xl border transition-colors"
                         [class]="opt.isCorrect ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800' : 'bg-white dark:bg-slate-900 border-base-200 dark:border-slate-800'">
                         <input
-                          type="radio"
+                          [type]="draftType() === 'Single choice' ? 'radio' : 'checkbox'"
                           name="qbSingleCorrectOpt"
                           [checked]="opt.isCorrect"
-                          (change)="markDraftOptionCorrect(idx)"
+                          (change)="toggleDraftOptionCorrect(idx)"
                           class="ml-1.5 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                          title="Mark as correct answer" />
+                          [title]="draftType() === 'Single choice' ? 'Mark as the single correct answer' : 'Toggle as a correct answer'" />
                         <span class="text-[11px] font-bold text-text-tertiary w-4 shrink-0">{{ getOptionLetter(idx) }}.</span>
                         <input
                           type="text"
                           [value]="opt.text"
-                          [readonly]="draftType() === 'True / False'"
                           (input)="updateDraftOptionText(idx, $any($event.target).value)"
                           [placeholder]="'Option ' + getOptionLetter(idx)"
                           class="flex-1 px-3 py-1.5 rounded-lg border border-base-300 dark:border-slate-700 bg-base-50 dark:bg-slate-800 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500" />
-                        @if (draftType() === 'Multiple choice' && draftOptions().length > 2) {
+                        @if (draftOptions().length > 2) {
                           <button
                             type="button"
                             (click)="removeDraftOption(idx)"
@@ -236,26 +244,51 @@ export interface QuestionBankBuilderState {
                       </div>
                     }
                   </div>
-                  <p class="text-[11px] text-text-secondary">
-                    Select the radio button next to the correct option. Minimum 2 options required.
-                  </p>
-                </div>
-              } @else if (draftType() === 'Short answer') {
-                <div class="space-y-1.5 pt-2 border-t border-base-200 dark:border-slate-800">
-                  <label class="block text-xs font-bold text-text-primary">
-                    Reference / Expected Answer (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    [value]="draftCorrectText()"
-                    (input)="draftCorrectText.set($any($event.target).value)"
-                    placeholder="Key phrase or expected short answer for reviewers..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-base-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500" />
                 </div>
               } @else {
-                <div class="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200 flex items-start gap-2">
-                  <span class="material-symbols-outlined text-base text-purple-600 shrink-0 mt-0.5">edit_note</span>
-                  <span>Descriptive questions are open-ended and graded manually when attached to an assessment.</span>
+                <!-- Fill in the blank: Repeatable Accepted Answers List (CR-09 / CR-10) -->
+                <div class="space-y-2.5 pt-2 border-t border-base-200 dark:border-slate-800">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label class="text-xs font-bold text-text-primary">
+                        Accepted Answers <span class="text-rose-500">*</span>
+                      </label>
+                      <p class="text-[11px] text-text-secondary mt-0.5">
+                        Supply one or more acceptable text responses (matched <strong>case-insensitively &amp; trimmed</strong>).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="addDraftAcceptedAnswer()"
+                      class="text-xs font-bold text-tenant-600 hover:text-tenant-700 flex items-center gap-1 cursor-pointer">
+                      <span class="material-symbols-outlined text-xs">add</span>
+                      <span>Add Accepted Answer</span>
+                    </button>
+                  </div>
+
+                  <div class="space-y-2">
+                    @for (ans of draftAcceptedAnswers(); track $index; let aIdx = $index) {
+                      <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {{ aIdx + 1 }}
+                        </span>
+                        <input
+                          type="text"
+                          [value]="ans"
+                          (input)="updateDraftAcceptedAnswer(aIdx, $any($event.target).value)"
+                          placeholder="Type an accepted response (e.g. dual custody)..."
+                          class="flex-1 px-3.5 py-2 rounded-xl border border-base-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-tenant-500" />
+                        <button
+                          type="button"
+                          [disabled]="draftAcceptedAnswers().length <= 1"
+                          (click)="removeDraftAcceptedAnswer(aIdx)"
+                          class="p-1 text-text-tertiary hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                          title="Remove accepted answer">
+                          <span class="material-symbols-outlined text-sm">close</span>
+                        </button>
+                      </div>
+                    }
+                  </div>
                 </div>
               }
 
@@ -317,6 +350,22 @@ export interface QuestionBankBuilderState {
                       <div class="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
+                          [disabled]="idx === 0 || bankSearch().trim().length > 0"
+                          (click)="moveBankQuestion(idx, idx - 1)"
+                          class="p-1 text-text-tertiary hover:text-text-primary disabled:opacity-30 cursor-pointer"
+                          title="Move up">
+                          <span class="material-symbols-outlined text-sm">arrow_upward</span>
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="idx === filteredQuestions().length - 1 || bankSearch().trim().length > 0"
+                          (click)="moveBankQuestion(idx, idx + 1)"
+                          class="p-1 text-text-tertiary hover:text-text-primary disabled:opacity-30 cursor-pointer"
+                          title="Move down">
+                          <span class="material-symbols-outlined text-sm">arrow_downward</span>
+                        </button>
+                        <button
+                          type="button"
                           (click)="editBankQuestion(q)"
                           class="p-1 text-text-tertiary hover:text-tenant-600 cursor-pointer"
                           title="Edit question">
@@ -336,11 +385,9 @@ export interface QuestionBankBuilderState {
                       {{ q.text }}
                     </p>
 
-                    @if (q.options.length > 0) {
-                      <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold truncate">
-                        Correct: {{ getCorrectOptionLabel(q) }}
-                      </div>
-                    }
+                    <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold truncate">
+                      {{ q.type === 'Fill in the blank' ? 'Accepted: ' : 'Correct: ' }}{{ getAnswerSummary(q) }}
+                    </div>
                   </div>
                 } @empty {
                   <div class="p-8 text-center rounded-3xl border-2 border-dashed border-base-300 dark:border-slate-800 text-xs text-text-tertiary space-y-2">
@@ -367,7 +414,7 @@ export interface QuestionBankBuilderState {
                 <div>
                   <h4 class="text-sm font-bold text-text-primary">Bulk CSV Question Upload</h4>
                   <p class="text-xs text-text-secondary mt-0.5">
-                    Supports Multiple choice and True / False rows. All-or-nothing import: every error row must be resolved before committing.
+                    Covers all three question types (<strong>Single choice</strong>, <strong>Multiple choice</strong>, and <strong>Fill in the blank</strong>) with unused columns left blank per row. All-or-nothing import: every error row must be resolved before committing.
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -383,7 +430,7 @@ export interface QuestionBankBuilderState {
                     (click)="loadSampleCsvWithErrors()"
                     class="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 cursor-pointer">
                     <span class="material-symbols-outlined text-sm">science</span>
-                    <span>Test Demo CSV (with Error)</span>
+                    <span>Test Demo CSV (with Errors)</span>
                   </button>
                   <button
                     type="button"
@@ -420,7 +467,7 @@ export interface QuestionBankBuilderState {
                     class="hidden" />
                 </p>
                 <p class="text-[11px] text-text-secondary">
-                  Columns: Question Text, Question Type, Option A, Option B, Option C, Option D, Correct Answer (A/B/C/D or option text), Marks, Difficulty
+                  Columns: Question Text, Question Type, Option A, Option B, Option C, Option D, Correct Answer (e.g. A or A;C), Accepted Answers (semicolon-separated for Fill in the blank), Marks, Difficulty
                 </p>
               </div>
             </div>
@@ -562,13 +609,13 @@ export class QuestionBankBuilderComponent implements OnInit {
   questions = signal<QuestionBankQuestion[]>([]);
   sourceMode = signal<'single' | 'bulk' | 'mixed'>('single');
 
-  // Single Add Form signals
+  // Single Add Form signals (CR-10 using CR-09's exact three types)
   editingQuestionId = signal<string | null>(null);
   draftText = signal<string>('');
-  draftType = signal<QuestionBankQuestionType>('Multiple choice');
+  draftType = signal<QuestionBankQuestionType>('Single choice');
   draftDifficulty = signal<V3AssessmentDifficulty>('Beginner');
   draftMarks = signal<number>(1);
-  draftCorrectText = signal<string>('');
+  draftAcceptedAnswers = signal<string[]>(['']);
   draftOptions = signal<QuestionBankOption[]>([
     { id: 'opt-1', text: '', isCorrect: true },
     { id: 'opt-2', text: '', isCorrect: false },
@@ -585,10 +632,9 @@ export class QuestionBankBuilderComponent implements OnInit {
   bulkImportNotice = signal<string | null>(null);
 
   questionTypeOptions: SelectOption[] = [
-    { value: 'Multiple choice', label: 'Multiple choice' },
-    { value: 'True / False', label: 'True / False' },
-    { value: 'Short answer', label: 'Short answer' },
-    { value: 'Descriptive', label: 'Descriptive' }
+    { value: 'Single choice', label: 'Single choice (Radio — 1 correct)' },
+    { value: 'Multiple choice', label: 'Multiple choice (Checkboxes — 1+ correct)' },
+    { value: 'Fill in the blank', label: 'Fill in the blank (Accepted answers)' }
   ];
 
   difficultyOptions: SelectOption[] = [
@@ -618,7 +664,13 @@ export class QuestionBankBuilderComponent implements OnInit {
   ngOnInit() {
     const cfg = this.initialConfig();
     if (cfg && Array.isArray(cfg.questions) && cfg.questions.length > 0) {
-      this.questions.set(cfg.questions.map(q => ({ ...q, options: q.options ? q.options.map(o => ({ ...o })) : [] })));
+      this.questions.set(
+        cfg.questions.map(q => ({
+          ...q,
+          options: q.options ? q.options.map(o => ({ ...o })) : [],
+          acceptedAnswers: q.acceptedAnswers ? [...q.acceptedAnswers] : undefined
+        }))
+      );
       if (cfg.sourceMode) {
         this.sourceMode.set(cfg.sourceMode);
       }
@@ -640,9 +692,15 @@ export class QuestionBankBuilderComponent implements OnInit {
     return String.fromCharCode(65 + idx);
   }
 
-  getCorrectOptionLabel(q: QuestionBankQuestion): string {
-    const correct = q.options.filter(o => o.isCorrect).map(o => o.text);
-    return correct.length > 0 ? correct.join(', ') : 'Not marked';
+  getAnswerSummary(q: QuestionBankQuestion): string {
+    if (q.type === 'Fill in the blank') {
+      const accepted = q.acceptedAnswers && q.acceptedAnswers.length > 0
+        ? q.acceptedAnswers
+        : (q.correctAnswerText ? [q.correctAnswerText] : []);
+      return accepted.length > 0 ? accepted.join(' / ') : 'Not set';
+    }
+    const correct = (q.options || []).filter(o => o.isCorrect).map(o => o.text);
+    return correct.length > 0 ? correct.join(' | ') : 'Not marked';
   }
 
   onDraftTypeChange(val: string) {
@@ -650,19 +708,33 @@ export class QuestionBankBuilderComponent implements OnInit {
     this.draftType.set(type);
     this.singleError.set(null);
 
-    if (type === 'True / False') {
-      this.draftOptions.set([
-        { id: 'tf-true', text: 'True', isCorrect: true },
-        { id: 'tf-false', text: 'False', isCorrect: false }
-      ]);
-    } else if (type === 'Multiple choice') {
-      if (this.draftOptions().length < 2 || this.draftOptions()[0]?.id === 'tf-true') {
+    if (type === 'Single choice') {
+      const current = this.draftOptions();
+      if (current.length < 2) {
         this.draftOptions.set([
           { id: `opt-${Date.now()}-1`, text: '', isCorrect: true },
           { id: `opt-${Date.now()}-2`, text: '', isCorrect: false },
           { id: `opt-${Date.now()}-3`, text: '', isCorrect: false },
           { id: `opt-${Date.now()}-4`, text: '', isCorrect: false }
         ]);
+      } else {
+        const firstCorrectIdx = current.findIndex(o => o.isCorrect);
+        this.draftOptions.set(
+          current.map((o, i) => ({ ...o, isCorrect: i === (firstCorrectIdx >= 0 ? firstCorrectIdx : 0) }))
+        );
+      }
+    } else if (type === 'Multiple choice') {
+      if (this.draftOptions().length < 2) {
+        this.draftOptions.set([
+          { id: `opt-${Date.now()}-1`, text: '', isCorrect: true },
+          { id: `opt-${Date.now()}-2`, text: '', isCorrect: false },
+          { id: `opt-${Date.now()}-3`, text: '', isCorrect: false },
+          { id: `opt-${Date.now()}-4`, text: '', isCorrect: false }
+        ]);
+      }
+    } else if (type === 'Fill in the blank') {
+      if (this.draftAcceptedAnswers().length === 0) {
+        this.draftAcceptedAnswers.set(['']);
       }
     }
   }
@@ -690,9 +762,29 @@ export class QuestionBankBuilderComponent implements OnInit {
     this.singleError.set(null);
   }
 
-  markDraftOptionCorrect(index: number) {
-    this.draftOptions.update(list => list.map((o, i) => ({ ...o, isCorrect: i === index })));
+  toggleDraftOptionCorrect(index: number) {
+    if (this.draftType() === 'Multiple choice') {
+      this.draftOptions.update(list =>
+        list.map((o, i) => (i === index ? { ...o, isCorrect: !o.isCorrect } : o))
+      );
+    } else {
+      this.draftOptions.update(list => list.map((o, i) => ({ ...o, isCorrect: i === index })));
+    }
     this.singleError.set(null);
+  }
+
+  addDraftAcceptedAnswer() {
+    this.draftAcceptedAnswers.update(list => [...list, '']);
+  }
+
+  updateDraftAcceptedAnswer(index: number, value: string) {
+    this.draftAcceptedAnswers.update(list => list.map((item, i) => (i === index ? value : item)));
+    this.singleError.set(null);
+  }
+
+  removeDraftAcceptedAnswer(index: number) {
+    if (this.draftAcceptedAnswers().length <= 1) return;
+    this.draftAcceptedAnswers.update(list => list.filter((_, i) => i !== index));
   }
 
   saveSingleQuestion() {
@@ -704,8 +796,9 @@ export class QuestionBankBuilderComponent implements OnInit {
 
     const type = this.draftType();
     let options: QuestionBankOption[] = [];
+    let acceptedAnswers: string[] | undefined;
 
-    if (type === 'Multiple choice' || type === 'True / False') {
+    if (type === 'Single choice' || type === 'Multiple choice') {
       options = this.draftOptions()
         .map(o => ({ ...o, text: o.text.trim() }))
         .filter(o => o.text.length > 0);
@@ -714,8 +807,26 @@ export class QuestionBankBuilderComponent implements OnInit {
         this.singleError.set('Provide at least 2 non-empty answer options.');
         return;
       }
-      if (!options.some(o => o.isCorrect)) {
-        this.singleError.set('Mark one option as the correct answer before saving.');
+      const correctCount = options.filter(o => o.isCorrect).length;
+      if (correctCount === 0) {
+        this.singleError.set(
+          type === 'Single choice'
+            ? 'Select one option as the correct answer before saving.'
+            : 'Check at least one option as a correct answer before saving.'
+        );
+        return;
+      }
+      if (type === 'Single choice' && correctCount > 1) {
+        this.singleError.set('Single choice questions allow exactly one correct answer.');
+        return;
+      }
+    } else if (type === 'Fill in the blank') {
+      acceptedAnswers = this.draftAcceptedAnswers()
+        .map(a => a.trim())
+        .filter(Boolean);
+
+      if (acceptedAnswers.length === 0) {
+        this.singleError.set('Add at least one accepted answer for Fill in the blank.');
         return;
       }
     }
@@ -734,7 +845,7 @@ export class QuestionBankBuilderComponent implements OnInit {
       text,
       type,
       options,
-      correctAnswerText: type === 'Short answer' ? this.draftCorrectText().trim() : undefined,
+      acceptedAnswers,
       marks: Math.max(1, Number(this.draftMarks()) || 1),
       difficulty: this.draftDifficulty()
     };
@@ -759,11 +870,26 @@ export class QuestionBankBuilderComponent implements OnInit {
     this.draftType.set(q.type);
     this.draftDifficulty.set(q.difficulty);
     this.draftMarks.set(q.marks);
-    this.draftCorrectText.set(q.correctAnswerText || '');
-    if (q.options && q.options.length > 0) {
+    if (q.type === 'Fill in the blank') {
+      const existing = q.acceptedAnswers && q.acceptedAnswers.length > 0
+        ? [...q.acceptedAnswers]
+        : (q.correctAnswerText ? [q.correctAnswerText] : ['']);
+      this.draftAcceptedAnswers.set(existing);
+    } else if (q.options && q.options.length > 0) {
       this.draftOptions.set(q.options.map(o => ({ ...o })));
     }
     this.singleError.set(null);
+  }
+
+  moveBankQuestion(fromIdx: number, toIdx: number) {
+    if (toIdx < 0 || toIdx >= this.questions().length) return;
+    this.questions.update(list => {
+      const next = [...list];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+    this.emitState();
   }
 
   deleteBankQuestion(id: string) {
@@ -778,32 +904,26 @@ export class QuestionBankBuilderComponent implements OnInit {
     this.editingQuestionId.set(null);
     this.draftText.set('');
     this.draftMarks.set(1);
-    this.draftCorrectText.set('');
+    this.draftAcceptedAnswers.set(['']);
     this.singleError.set(null);
-    if (this.draftType() === 'True / False') {
-      this.draftOptions.set([
-        { id: 'tf-true', text: 'True', isCorrect: true },
-        { id: 'tf-false', text: 'False', isCorrect: false }
-      ]);
-    } else {
-      this.draftOptions.set([
-        { id: `opt-${Date.now()}-1`, text: '', isCorrect: true },
-        { id: `opt-${Date.now()}-2`, text: '', isCorrect: false },
-        { id: `opt-${Date.now()}-3`, text: '', isCorrect: false },
-        { id: `opt-${Date.now()}-4`, text: '', isCorrect: false }
-      ]);
-    }
+    this.draftOptions.set([
+      { id: `opt-${Date.now()}-1`, text: '', isCorrect: true },
+      { id: `opt-${Date.now()}-2`, text: '', isCorrect: false },
+      { id: `opt-${Date.now()}-3`, text: '', isCorrect: false },
+      { id: `opt-${Date.now()}-4`, text: '', isCorrect: false }
+    ]);
   }
 
   // =========================================================================
-  // BULK CSV UPLOAD LOGIC (CR-07)
+  // BULK CSV UPLOAD LOGIC (CR-10: ALL THREE QUESTION TYPES)
   // =========================================================================
 
   downloadCsvTemplate() {
     const csvContent = [
-      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Marks,Difficulty',
-      '"What is the required dual-custody check before closing a branch vault?",Multiple choice,"Both Branch Manager and Accountant verify cash tally","Cashier closes alone","Defer count to next week","Skip tally on Fridays",A,2,Beginner',
-      '"Original NID cards may be held by staff as informal loan collateral.",True / False,True,False,,,B,1,Beginner'
+      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Accepted Answers,Marks,Difficulty',
+      '"What is the required dual-custody check before closing a branch vault?",Single choice,"Both Branch Manager and Accountant verify cash tally","Cashier closes alone","Defer count to next week","Skip tally on Fridays",A,,2,Beginner',
+      '"Select ALL disclosures required before a borrower signs a loan agreement:",Multiple choice,"Effective interest rate & fees","Full repayment schedule","Staff personal phone balance","Grievance helpline details",A;B;D,,3,Advanced',
+      '"Retaining a borrower’s original National ID card as informal collateral is strictly ________.",Fill in the blank,,,,,,prohibited;forbidden;not allowed,2,Beginner'
     ].join('\n');
 
     this.triggerCsvDownload(csvContent, 'OneLMS_Question_Bank_Template.csv');
@@ -812,23 +932,24 @@ export class QuestionBankBuilderComponent implements OnInit {
   loadSampleCsvWithErrors() {
     const existingFirst = this.questions()[0]?.text || 'Sample existing question for duplicate demo';
     const sample = [
-      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Marks,Difficulty',
-      '"Which safeguard protects client data on field tablets?",Multiple choice,"PIN lock & encrypted sync","Shared password on sticky note","Disable lock screen","Public Wi-Fi auto upload",A,2,Beginner',
-      '"Field officers must disclose total repayment schedules prior to disbursement.",True / False,True,False,,,A,1,Beginner',
-      '"Question missing a valid correct answer option",Multiple choice,"Option One","Option Two","Option Three","",Z,2,Advanced',
-      `"${existingFirst.replace(/"/g, '""')}",True / False,True,False,,,A,1,Beginner`
+      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Accepted Answers,Marks,Difficulty',
+      '"Which safeguard protects client data on field tablets?",Single choice,"PIN lock & encrypted sync","Shared password on sticky note","Disable lock screen","Public Wi-Fi auto upload",A,,2,Beginner',
+      '"Select ALL mandatory controls during offline collection sync:",Multiple choice,"Encrypted offline buffer","Same-day supervisor verification","Shared staff credentials","",A;B,,3,Advanced',
+      '"Question missing a valid correct answer option",Single choice,"Option One","Option Two","Option Three","",Z,,2,Advanced',
+      '"Fill in the blank missing accepted answers: The vault requires ________.",Fill in the blank,,,,,,,2,Beginner',
+      `"${existingFirst.replace(/"/g, '""')}",Single choice,"Option A","Option B","","",A,,1,Beginner`
     ].join('\n');
-    this.uploadedCsvName.set('demo_question_batch_with_error.csv');
+    this.uploadedCsvName.set('demo_question_batch_with_errors.csv');
     this.bulkImportNotice.set(null);
     this.parseAndValidateCsv(sample);
   }
 
   loadCleanSampleCsv() {
     const sample = [
-      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Marks,Difficulty',
-      '"Which safeguard protects client data on field tablets?",Multiple choice,"PIN lock & encrypted sync","Shared password on sticky note","Disable lock screen","Public Wi-Fi auto upload",A,2,Beginner',
-      '"Field officers must disclose total repayment schedules prior to disbursement.",True / False,True,False,,,A,1,Beginner',
-      '"How quickly must an unexplained branch cash variance be escalated?",Multiple choice,"Same business day","Within 30 days","At annual audit","Never required",A,2,Advanced'
+      'Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Accepted Answers,Marks,Difficulty',
+      '"Which safeguard protects client data on field tablets?",Single choice,"PIN lock & encrypted sync","Shared password on sticky note","Disable lock screen","Public Wi-Fi auto upload",A,,2,Beginner',
+      '"Select ALL mandatory disclosures before microfinance loan disbursement:",Multiple choice,"Total interest & service charges","Installment schedule","Branch utility bills","Early settlement terms",A;B;D,,3,Advanced',
+      '"The two-person verification rule for opening a branch vault is called ________.",Fill in the blank,,,,,,dual custody;two-person verification,2,Beginner'
     ].join('\n');
     this.uploadedCsvName.set('demo_clean_question_batch.csv');
     this.bulkImportNotice.set(null);
@@ -931,6 +1052,7 @@ export class QuestionBankBuilderComponent implements OnInit {
           questionType: '',
           options: [],
           correctAnswerRaw: '',
+          acceptedAnswersRaw: '',
           marksRaw: '',
           difficultyRaw: '',
           status: 'error',
@@ -948,13 +1070,16 @@ export class QuestionBankBuilderComponent implements OnInit {
     for (let i = 1; i < parsed.length; i++) {
       const cols = parsed[i];
       const qText = (cols[0] || '').trim();
-      const qTypeRaw = (cols[1] || 'Multiple choice').trim();
+      const qTypeRaw = (cols[1] || 'Single choice').trim();
       const optCols = [cols[2], cols[3], cols[4], cols[5]]
         .map(v => (v || '').trim())
         .filter(v => v.length > 0);
       const correctRaw = (cols[6] || '').trim();
-      const marksRaw = (cols[7] || '1').trim();
-      const diffRaw = (cols[8] || 'Beginner').trim();
+      // Support 10-column v2.0 template (with Accepted Answers) as well as legacy 9-column CSV
+      const hasAcceptedCol = parsed[0].length >= 10 || cols.length >= 10;
+      const acceptedRaw = hasAcceptedCol ? (cols[7] || '').trim() : '';
+      const marksRaw = (hasAcceptedCol ? cols[8] : cols[7])?.trim() || '1';
+      const diffRaw = (hasAcceptedCol ? cols[9] : cols[8])?.trim() || 'Beginner';
 
       const reasons: string[] = [];
 
@@ -962,36 +1087,59 @@ export class QuestionBankBuilderComponent implements OnInit {
         reasons.push('Missing question text.');
       }
 
-      let normalizedType: QuestionBankQuestionType = 'Multiple choice';
+      let normalizedType: QuestionBankQuestionType = 'Single choice';
       const lowerType = qTypeRaw.toLowerCase();
-      if (lowerType === 'multiple choice' || lowerType === 'mcq') {
+      if (lowerType === 'single choice' || lowerType === 'single_choice' || lowerType === 'single') {
+        normalizedType = 'Single choice';
+      } else if (lowerType === 'multiple choice' || lowerType === 'multiple_choice' || lowerType === 'mcq') {
         normalizedType = 'Multiple choice';
-      } else if (lowerType === 'true / false' || lowerType === 'true/false' || lowerType === 'boolean') {
-        normalizedType = 'True / False';
+      } else if (lowerType === 'fill in the blank' || lowerType === 'fill_in_the_blank' || lowerType === 'fill blank') {
+        normalizedType = 'Fill in the blank';
       } else {
-        reasons.push(`Unsupported bulk type "${qTypeRaw}" (use "Multiple choice" or "True / False").`);
+        reasons.push(`Unsupported question type "${qTypeRaw}" (use "Single choice", "Multiple choice", or "Fill in the blank").`);
       }
 
-      if (optCols.length < 2) {
-        reasons.push('At least 2 answer options are required.');
-      }
+      const correctIndices: number[] = [];
+      let acceptedAnswers: string[] = [];
 
-      // Resolve correct answer index from letter (A/B/C/D) or exact option text
-      let correctIndex = -1;
-      if (!correctRaw) {
-        reasons.push('No correct answer specified.');
-      } else {
-        const upper = correctRaw.toUpperCase();
-        if (upper === 'A') correctIndex = 0;
-        else if (upper === 'B') correctIndex = 1;
-        else if (upper === 'C') correctIndex = 2;
-        else if (upper === 'D') correctIndex = 3;
-        else {
-          correctIndex = optCols.findIndex(o => o.toLowerCase() === correctRaw.toLowerCase());
+      if (normalizedType === 'Single choice' || normalizedType === 'Multiple choice') {
+        if (optCols.length < 2 || optCols.length > 6) {
+          reasons.push('Option count out of range (2 to 6 options required).');
         }
 
-        if (correctIndex < 0 || correctIndex >= optCols.length) {
-          reasons.push(`Correct answer "${correctRaw}" does not match any provided option (A–${this.getOptionLetter(Math.max(0, optCols.length - 1))}).`);
+        if (!correctRaw) {
+          reasons.push('No correct answer marked.');
+        } else {
+          const tokens = correctRaw.split(/[;|]/).map(t => t.trim()).filter(Boolean);
+          for (const tok of tokens) {
+            const upper = tok.toUpperCase();
+            let idx = -1;
+            if (upper === 'A') idx = 0;
+            else if (upper === 'B') idx = 1;
+            else if (upper === 'C') idx = 2;
+            else if (upper === 'D') idx = 3;
+            else {
+              idx = optCols.findIndex(o => o.toLowerCase() === tok.toLowerCase());
+            }
+
+            if (idx < 0 || idx >= optCols.length) {
+              reasons.push(`Correct answer "${tok}" does not match any provided option (A–${this.getOptionLetter(Math.max(0, optCols.length - 1))}).`);
+            } else if (!correctIndices.includes(idx)) {
+              correctIndices.push(idx);
+            }
+          }
+
+          if (normalizedType === 'Single choice' && correctIndices.length > 1) {
+            reasons.push('Single choice questions allow only one correct answer.');
+          }
+        }
+      } else if (normalizedType === 'Fill in the blank') {
+        acceptedAnswers = acceptedRaw
+          .split(/[;|]/)
+          .map(a => a.trim())
+          .filter(Boolean);
+        if (acceptedAnswers.length === 0) {
+          reasons.push('Fill in the blank requires at least one accepted answer.');
         }
       }
 
@@ -1013,6 +1161,7 @@ export class QuestionBankBuilderComponent implements OnInit {
           questionType: qTypeRaw,
           options: optCols,
           correctAnswerRaw: correctRaw,
+          acceptedAnswersRaw: acceptedRaw,
           marksRaw,
           difficultyRaw: diffRaw,
           status: 'error',
@@ -1025,6 +1174,7 @@ export class QuestionBankBuilderComponent implements OnInit {
           questionType: normalizedType,
           options: optCols,
           correctAnswerRaw: correctRaw,
+          acceptedAnswersRaw: acceptedRaw,
           marksRaw,
           difficultyRaw: validDifficulty,
           status: 'duplicate',
@@ -1038,18 +1188,28 @@ export class QuestionBankBuilderComponent implements OnInit {
           type: normalizedType,
           marks: parsedMarks,
           difficulty: validDifficulty,
-          options: optCols.map((optText, oIdx) => ({
-            id: `opt-${i}-${oIdx}`,
-            text: optText,
-            isCorrect: oIdx === correctIndex
-          }))
+          options: normalizedType === 'Fill in the blank'
+            ? []
+            : optCols.map((optText, oIdx) => ({
+                id: `opt-${i}-${oIdx}`,
+                text: optText,
+                isCorrect: correctIndices.includes(oIdx)
+              })),
+          acceptedAnswers: normalizedType === 'Fill in the blank' ? acceptedAnswers : undefined
         };
+
+        const displayAnswer =
+          normalizedType === 'Fill in the blank'
+            ? acceptedAnswers.join(' / ')
+            : correctIndices.map(ci => `${this.getOptionLetter(ci)} (${optCols[ci]})`).join(' | ');
+
         validated.push({
           rowNumber: i + 1,
           rawText: qText,
           questionType: normalizedType,
           options: optCols,
-          correctAnswerRaw: `${this.getOptionLetter(correctIndex)} (${optCols[correctIndex]})`,
+          correctAnswerRaw: displayAnswer,
+          acceptedAnswersRaw: acceptedRaw,
           marksRaw: String(parsedMarks),
           difficultyRaw: validDifficulty,
           status: 'ready',
@@ -1068,7 +1228,7 @@ export class QuestionBankBuilderComponent implements OnInit {
     if (errRows.length === 0) return;
 
     const escapeCsv = (val: string) => `"${(val || '').replace(/"/g, '""')}"`;
-    const header = 'Row Number,Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Marks,Difficulty,Error Reasons';
+    const header = 'Row Number,Question Text,Question Type,Option A,Option B,Option C,Option D,Correct Answer,Accepted Answers,Marks,Difficulty,Error Reasons';
     const lines = errRows.map(r =>
       [
         String(r.rowNumber),
@@ -1079,6 +1239,7 @@ export class QuestionBankBuilderComponent implements OnInit {
         escapeCsv(r.options[2] || ''),
         escapeCsv(r.options[3] || ''),
         escapeCsv(r.correctAnswerRaw),
+        escapeCsv(r.acceptedAnswersRaw),
         escapeCsv(r.marksRaw),
         escapeCsv(r.difficultyRaw),
         escapeCsv(r.reasons.join('; '))
